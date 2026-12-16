@@ -6,7 +6,7 @@ import subprocess
 import unittest
 from pathlib import Path
 
-from rakugaki import check, review, scenes
+from rakugaki import check, review, scenes, voice
 
 ROOT = Path(__file__).resolve().parent.parent
 EXAMPLES = sorted((ROOT / 'examples').glob('*/video.json'))
@@ -141,6 +141,59 @@ class Parts(unittest.TestCase):
         q = load(next(p for p in EXAMPLES if 'dns' in str(p)))
         rows = check.density(q)
         self.assertGreaterEqual(max(m for _, m, _, _ in rows), 40)
+
+
+class Reproducible(unittest.TestCase):
+    """合格した見本と同じものが、いまのコードからも出ること。"""
+
+    def test_examples_pass_the_quality_gate(self):
+        for p in EXAMPLES:
+            q = load(p)
+            self.assertEqual(check.quality(q, voice.load_timing(p.parent, q)), [], p)
+
+    def test_examples_have_a_voice_lock_that_matches_the_script(self):
+        for p in EXAMPLES:
+            lock = p.parent / voice.LOCK
+            self.assertTrue(lock.exists(), f'{lock} がない。voice を実行して Git に入れる')
+            self.assertTrue(voice.matches(load(lock), load(p)), f'{lock} が台本と合わない。voice --update-lock')
+
+    def test_golden(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('update_golden', ROOT / 'scripts' / 'update_golden.py')
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        want = load(ROOT / 'tests' / 'golden' / 'golden.json')
+        got = mod.snapshot()
+        self.assertEqual(sorted(got), sorted(want))
+        for name in want:
+            self.assertEqual(got[name]['scenes'], want[name]['scenes'], f'{name}: 要素の数が変わった')
+            self.assertEqual(got[name]['html_sha256'], want[name]['html_sha256'],
+                             f'{name}: 絵が変わった。意図した変更なら、書き出してコマを確かめてから python3 scripts/update_golden.py')
+
+    def test_stale_timing_is_not_used(self):
+        p = next(p for p in EXAMPLES if 'dns' in str(p))
+        q = load(p)
+        q['scenes'][0]['phrases'][0]['text'] += '（直した）'
+        self.assertFalse(voice.matches(load(p.parent / voice.LOCK), q))
+
+    def test_layout_check_finds_overlap_and_crossing(self):
+        sc = {'id': 's01', 'type': 'graph', 'headline': '重なり', 'phrases': [{'text': 'あいうえおかきくけこ'}],
+              'nodes': [{'id': 'a', 'kind': 'box', 'label': '左', 'pos': [0, 1], 'at': [0, 'あ']},
+                        {'id': 'b', 'kind': 'box', 'label': '右', 'pos': [2, 1], 'at': [0, 'い']},
+                        {'id': 'mid', 'kind': 'box', 'label': 'まんなか', 'pos': [1, 1], 'at': [0, 'う']},
+                        {'id': 'dup', 'kind': 'box', 'label': '重ね', 'pos': [0.1, 1.1], 'at': [0, 'え']}],
+              'edges': [{'from': 'a', 'to': 'b', 'at': [0, 'お']}]}
+        q = {'slug': 'x', 'title': 'x', 'scenes': [sc]}
+        text = '\n'.join(scenes.layout_issues(q, sc, check.estimate_segments(q)['slides'][0]))
+        self.assertIn('「a」と「dup」が重なっている', text)
+        self.assertIn('矢印「a→b」が「mid」の上を通っている', text)
+
+    def test_versions_lock_matches_requirements_and_package(self):
+        lock = load(ROOT / 'versions.lock.json')
+        req = (ROOT / 'requirements.txt').read_text(encoding='utf-8')
+        for pkg, v in lock['python'].items():
+            self.assertRegex(req, rf'(?m)^{re.escape(pkg)}(\[\w+\])?=={re.escape(v)}$')
+        self.assertEqual(load(ROOT / 'package.json')['devDependencies']['hyperframes'], lock['node']['hyperframes'])
 
 
 class Design(unittest.TestCase):

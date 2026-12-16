@@ -1,0 +1,132 @@
+{
+ "provider": "kokoro-onnx v1.0 jm_kumo",
+ "scene_gap": 0.4,
+ "slides": [
+  {
+   "id": "s01",
+   "phrases": [
+    {
+     "text": "ブラウザに example.com と打つと、ページが開きます。",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 4.753
+    },
+    {
+     "text": "でも、コンピュータが相手を探すのに使うのは、",
+     "role": "narration",
+     "offset": 5.523,
+     "duration": 3.503
+    },
+    {
+     "text": "名前ではなく、数字の住所です。",
+     "role": "narration",
+     "offset": 9.346,
+     "duration": 2.479
+    },
+    {
+     "text": "この2つを結びつけるのが、DNS。",
+     "role": "narration",
+     "offset": 12.146,
+     "duration": 2.913
+    },
+    {
+     "text": "インターネットの電話帳、と呼ばれます。",
+     "role": "narration",
+     "offset": 15.379,
+     "duration": 2.679
+    }
+   ],
+   "slide_duration": 18.958
+  },
+  {
+   "id": "s02",
+   "phrases": [
+    {
+     "text": "パソコンは、まずリゾルバという係にたずねます。",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 3.923
+    },
+    {
+     "text": "でもリゾルバは、まだ答えを知りません。",
+     "role": "narration",
+     "offset": 4.693,
+     "duration": 3.168
+    },
+    {
+     "text": "そこで、まずルートサーバーに聞きます。",
+     "role": "narration",
+     "offset": 8.181,
+     "duration": 2.814
+    },
+    {
+     "text": "ルートは、ドットコムの担当を教えてくれます。",
+     "role": "narration",
+     "offset": 11.315,
+     "duration": 3.385
+    },
+    {
+     "text": "次に、ドットコムの担当に聞くと、",
+     "role": "narration",
+     "offset": 15.02,
+     "duration": 2.659
+    },
+    {
+     "text": "example.com の担当を教えてくれます。",
+     "role": "narration",
+     "offset": 17.998,
+     "duration": 3.631
+    },
+    {
+     "text": "最後に、その担当が住所を答えます。",
+     "role": "narration",
+     "offset": 21.949,
+     "duration": 2.777
+    },
+    {
+     "text": "リゾルバは、住所をパソコンに返し、",
+     "role": "narration",
+     "offset": 25.047,
+     "duration": 2.85
+    },
+    {
+     "text": "しばらくのあいだ、覚えておきます。",
+     "role": "narration",
+     "offset": 28.216,
+     "duration": 2.502
+    },
+    {
+     "text": "だから二度目は、たずねて回らずに、すぐ答えられます。",
+     "role": "narration",
+     "offset": 31.038,
+     "duration": 4.132
+    }
+   ],
+   "slide_duration": 36.07
+  },
+  {
+   "id": "s03",
+   "phrases": [
+    {
+     "text": "名前を、数字の住所に直す。それが DNS の仕事です。",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 5.348
+    },
+    {
+     "text": "たずねる相手は、ルート、ドットコム、そして担当の3つ。",
+     "role": "narration",
+     "offset": 6.118,
+     "duration": 4.205
+    },
+    {
+     "text": "ページを開くたびに、見えないところで働いています。",
+     "role": "narration",
+     "offset": 10.643,
+     "duration": 4.155
+    }
+   ],
+   "slide_duration": 15.698
+  }
+ ]
+}

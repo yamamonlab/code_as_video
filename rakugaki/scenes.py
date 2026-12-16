@@ -76,6 +76,7 @@ class Stage:
 
     def __init__(self, sid, ph, dur):
         self.sid, self.ph, self.dur = sid, ph, dur
+        self.boxes, self.labels, self.lines, self.under = {}, [], [], {}
         self.svg, self.html, self.items, self.focus = [], [], [], []
 
     def at(self, spec, default=0.2):
@@ -179,6 +180,9 @@ def node_box(st, n, t):
     st.typed(n['label'], x + ic, cy - size * 0.68, size, t + 0.15, width=w - ic - 24, align='center')
     if n.get('sub'):
         st.typed(n['sub'], x - 60, y + h + 14, 34, t + 0.5, width=w + 120, align='center', cls='mute')
+        sw_ = tw(n['sub'], 34)
+        st.under[n['id']] = 62
+        st.labels.append((f"{n['id']} の下の字", (cx - sw_ / 2, y + h + 14, sw_, 46)))
     st.seen(t, x, y, w, h + (60 if n.get('sub') else 0))
     return (x, y, w, h)
 
@@ -343,13 +347,22 @@ def clip(a, b, gap=16):
 
 def edge(st, e, boxes, k):
     t = st.at(e.get('at'))
-    (x1, y1), (x2, y2) = clip(boxes[e['from']], boxes[e['to']])
+    a, b = boxes[e['from']], boxes[e['to']]
+    (x1, y1), (x2, y2) = clip(a, b)
+    # 箱の下に小さい字があり、線が箱の下から出入りするときは、その字の下で線を止める
+    if e['from'] in st.under and y1 > a[1] + a[3]:
+        a = (a[0], a[1], a[2], a[3] + st.under[e['from']])
+    if e['to'] in st.under and y2 > b[1] + b[3]:
+        b = (b[0], b[1], b[2], b[3] + st.under[e['to']])
+    (x1, y1), (x2, y2) = clip(a, b)
     color = PAL[e['color']][1] if e.get('color') else INK
     if e.get('bend'):   # 曲げた矢印（行きと戻りを分けるとき）
         st.svg.append(drawn(S.curve_arrow(x1, y1, x2, y2, bend=e['bend'], seed=400 + k, stroke=color, sw=SW, head=22), t, 0.4))
     else:
         st.svg.append(drawn(S.arrow([(x1, y1), (x2, y2)], seed=400 + k, stroke=color, sw=SW, head=22, dash='12 10' if e.get('dash') else None), t, 0.4))
     st.seen(t, min(x1, x2), min(y1, y2), abs(x2 - x1), abs(y2 - y1))
+    if not e.get('bend'):
+        st.lines.append((e['from'], e['to'], x1, y1, x2, y2))
     if e.get('label'):   # 伸びきるとラベルが付く
         w = tw(e['label'], 40)
         # ラベルは線の脇に置く（線と重ならないよう、線に直角の向きへずらす。曲げた線はふくらんだ側）
@@ -361,6 +374,7 @@ def edge(st, e, boxes, k):
         off = ln * abs(bend) * 0.5 + 40 + w / 2 * abs(nx)
         lx, ly = (x1 + x2) / 2 + nx * off, (y1 + y2) / 2 + ny * off
         st.typed(e['label'], lx - w / 2, ly - 27, 40, t + 0.4, cls='mute')
+        st.labels.append((f"{e['from']}→{e['to']} の字", (lx - w / 2, ly - 27, w, 54)))
         st.seen(t + 0.4, lx - w / 2, ly - 27, w, 54)
     if e.get('flow'):    # 線の上を青い点が流れ続ける
         for j in range(2):
@@ -407,6 +421,7 @@ def scene_graph(q, sc, st, idx):
         edge(st, e, boxes, k)
     for k, s in enumerate(sc.get('states', [])):
         state(st, s, boxes, nodes, k)
+    st.boxes = boxes   # 重なりの点検（layout_issues）が使う
 
 
 def scene_quote(q, sc, st, idx):
@@ -493,3 +508,39 @@ def render_scene(q, sc, seg, idx):
                     + '\n  '.join(st.html) + '\n  </div>\n  ' + '\n  '.join(subs(st)) + '\n</section>\n')
 
 
+
+
+def layout_issues(q, sc, seg, idx=0):
+    """組んだ場面の、部品どうしの重なりと、カメラに収まらない広がりを文で返す（graph の場面だけ）。"""
+    if sc.get('type') != 'graph':
+        return []
+    st = Stage(sc['id'], seg['phrases'], seg['slide_duration'])
+    heading(st, idx, sc['headline'], sc.get('color', SCENE_COLOR[idx % 5]))
+    head = st.items[-1]
+    scene_graph(q, sc, st, idx)
+    out = []
+
+    def hit(a, b, m=6):   # m: これより浅い重なりは見逃す
+        return a[0] + m < b[0] + b[2] and b[0] + m < a[0] + a[2] and a[1] + m < b[1] + b[3] and b[1] + m < a[1] + a[3]
+    named = list(st.boxes.items()) + st.labels + [('見出し', (head[1], head[2], head[3] - head[1], head[4] - head[2]))]
+    for i, (na, a) in enumerate(named):
+        for nb, b in named[i + 1:]:
+            if hit(a, b):
+                out.append(f'{sc["id"]}: 「{na}」と「{nb}」が重なっている')
+    for f, t, ax, ay, bx, by in st.lines:   # 矢印が、つないでいない部品の上を通っていないか
+        for nb, b in list(st.boxes.items()) + [l for l in st.labels if l[0] != f'{f}→{t} の字']:
+            if nb in (f, t):
+                continue
+            for k in range(1, 20):
+                px, py = ax + (bx - ax) * k / 20, ay + (by - ay) * k / 20
+                if b[0] + 6 < px < b[0] + b[2] - 6 and b[1] + 6 < py < b[1] + b[3] - 6:
+                    out.append(f'{sc["id"]}: 矢印「{f}→{t}」が「{nb}」の上を通っている')
+                    break
+    x0, y0 = min(b[1] for b in st.items), min(b[2] for b in st.items)
+    x1, y1 = max(b[3] for b in st.items), max(b[4] for b in st.items)
+    need = min(VW / (x1 - x0 + 2 * PAD), VH / (y1 - y0 + 2 * PAD))
+    if need < MIN_SCALE:
+        out.append(f'{sc["id"]}: 図が広すぎて画面に収まらない（必要な縮小 {need:.2f}、下限 {MIN_SCALE}）。pos を詰める')
+    elif need * LABEL < 28:
+        out.append(f'{sc["id"]}: 図が広く、箱の字が {need * LABEL:.0f}px になる（28px 以上にする）。pos を詰めるか、場面を分ける')
+    return out

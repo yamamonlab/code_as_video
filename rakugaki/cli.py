@@ -1,34 +1,102 @@
 """使い方:  python -m rakugaki <命令> <動画のフォルダ> [--tts kokoro|silent|command] [--tts-opt 名前=値 ...]
 
 命令:
-  check   video.json を確かめる
+  new     見本を写して、新しい動画のフォルダを作る（--like explainer|quote）
+  check   video.json を確かめる。--strict を付けると、合格の基準（密度・重なり・収まり）も判定する
   script  人が読む台本 script.md を書く
-  voice   句ごとに声を録る（build/audio/, build/segments.json）
+  voice   句ごとに声を録る（build/audio/, build/segments.json）。時刻の記録 voice.lock.json と比べる
   build   場面を組む（build/video/）
   render  MP4 に書き出す（build/<slug>.mp4）
-  all     check から render まで通す
+  frames  書き出した動画から、場面ごとの途中と終わりのコマを取り出す（build/frames/）
+  doctor  手元の道具が、固定した版（versions.lock.json）と同じかを確かめる（フォルダは書かない）
+  all     check --strict から frames まで通す（基準に届かなければ止まる。--draft で止めずに進む）
 """
 import argparse
 import json
+import shutil
+import subprocess
 import sys
 from pathlib import Path
+
+LIKE = {'explainer': 'dns-no-shikumi', 'quote': 'yozan-nasebanaru'}
+
+
+def _new(proj, like):
+    from .scenes import ROOT
+    if proj.exists() and any(proj.iterdir()):
+        print(f'NG  {proj} にはもう中身がある', file=sys.stderr)
+        return 1
+    proj.mkdir(parents=True, exist_ok=True)
+    q = json.loads((ROOT / 'examples' / LIKE[like] / 'video.json').read_text(encoding='utf-8'))
+    q['slug'] = proj.name
+    (proj / 'video.json').write_text(json.dumps(q, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    print(f'OK  {proj / "video.json"}（見本 {LIKE[like]} の写し。中身を書き換える）')
+    return 0
+
+
+def _frames(build, slug):
+    """場面ごとに、途中（6割の所）と終わりのコマを取り出し、1枚に並べる。"""
+    mp4 = build / f'{slug}.mp4'
+    timing = json.loads((build / 'timing.json').read_text(encoding='utf-8'))
+    out = build / 'frames'
+    out.mkdir(exist_ok=True)
+    shots = []
+    for s in timing['slides']:
+        for name, t in (('mid', s['start'] + s['duration'] * 0.6), ('end', s['start'] + s['duration'] - 0.5)):
+            f = out / f'{s["id"]}_{name}.png'
+            subprocess.check_call(['ffmpeg', '-v', 'error', '-y', '-ss', f'{t:.2f}', '-i', str(mp4), '-frames:v', '1', str(f)])
+            shots.append(f)
+    ins = [a for f in shots for a in ('-i', str(f))]
+    rows = -(-len(shots) // 2)
+    subprocess.check_call(['ffmpeg', '-v', 'error', '-y', *ins, '-filter_complex',
+                           ''.join(f'[{i}]scale=960:-1[v{i}];' for i in range(len(shots)))
+                           + ''.join(f'[v{i}]' for i in range(len(shots))) + f'xstack=inputs={len(shots)}:layout='
+                           + '|'.join(f'{(i % 2) * 960}_{(i // 2) * 540}' for i in range(len(shots))) if len(shots) > 1 else '[0]scale=960:-1',
+                           str(out / 'sheet.png')])
+    return out / 'sheet.png', rows
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog='rakugaki', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('command', choices=['check', 'script', 'voice', 'build', 'render', 'all'])
-    ap.add_argument('project', help='video.json があるフォルダ')
+    ap.add_argument('command', choices=['new', 'check', 'script', 'voice', 'build', 'render', 'frames', 'all', 'doctor'])
+    ap.add_argument('project', nargs='?', help='video.json があるフォルダ')
+    ap.add_argument('--like', choices=sorted(LIKE), default='explainer', help='new で写す見本')
+    ap.add_argument('--strict', action='store_true', help='check で、合格の基準に届かなければ失敗にする')
+    ap.add_argument('--draft', action='store_true', help='all で、基準に届かなくても先へ進む')
+    ap.add_argument('--update-lock', action='store_true', help='voice で、時刻の記録 voice.lock.json を録り直した値に書き換える')
     ap.add_argument('--tts', default='kokoro', help='声の道具: kokoro / silent / command（既定 kokoro）')
     ap.add_argument('--tts-opt', action='append', default=[], metavar='名前=値', help='声の道具に渡す設定（何度でも）')
     ap.add_argument('--font-dir', default=None, help='書体の TTF がある所（既定 .cache/fonts）')
     ap.add_argument('--no-lint', action='store_true', help='render の前の HyperFrames lint を省く')
     a = ap.parse_args(argv)
 
+    if a.command == 'doctor':
+        from . import doctor
+        rows = doctor.report()
+        for mark, text in rows:
+            print(f'{mark:<3} {text}')
+        return 1 if any(m == '違う' for m, _ in rows) else 0
+    if not a.project:
+        ap.error('動画のフォルダを書く')
     from . import assemble, check, review, render, tts, voice
     proj = Path(a.project)
+    if a.command == 'new':
+        return _new(proj, a.like)
     q = json.loads((proj / 'video.json').read_text(encoding='utf-8'))
     build = proj / 'build'
-    steps = ['check', 'script', 'voice', 'build', 'render'] if a.command == 'all' else [a.command]
+    steps = ['check', 'script', 'voice', 'build', 'render', 'frames'] if a.command == 'all' else [a.command]
+    strict = a.strict or (a.command == 'all' and not a.draft)
+
+    def gate(seg, stop):
+        """合格の基準を判定して表示する。stop が真なら、届かないとき 1 を返す。"""
+        bad = check.quality(q, seg)
+        for sid, m, d, per in check.density(q, seg):
+            print(f'    {sid}: 要素 {m} 個 / {d} 秒{"" if seg else "（見積もり）"} = 10秒あたり {per}')
+        for b in bad:
+            print(('NG  ' if stop else '注意 ') + b, file=sys.stderr if stop else sys.stdout)
+        if not bad:
+            print(f'OK  合格の基準（10秒あたり {check.DENSE} 以上、濃い場面 {check.BIG} 個以上、重なりなし）')
+        return 1 if bad and stop else 0
 
     for step in steps:
         if step == 'check' or a.command in ('voice', 'build') and step == a.command:
@@ -38,10 +106,8 @@ def main(argv=None):
                 return 1
             if step == 'check':
                 print(f'OK  {proj / "video.json"}（{len(q["scenes"])} 場面）')
-                seg = json.loads((build / 'segments.json').read_text(encoding='utf-8')) if (build / 'segments.json').exists() else None
-                for sid, m, d, per in check.density(q, seg):
-                    mark = '    ' if per >= check.DENSE else '薄い'
-                    print(f'{mark}  {sid}: 要素 {m} 個 / {d} 秒{"" if seg else "（見積もり）"} = 10秒あたり {per}（目安 {check.DENSE} 以上）')
+                if gate(voice.load_timing(proj, q), strict):
+                    return 1
         if step == 'script':
             review.write(q, proj / 'script.md')
             print(f'OK  {proj / "script.md"}')
@@ -49,6 +115,18 @@ def main(argv=None):
             opts = dict(o.split('=', 1) for o in a.tts_opt)
             seg = voice.record(q, build, tts.get(a.tts, **opts))
             print(f'OK  声 {seg["provider"]}: ' + ' '.join(f'{s["id"]}={s["slide_duration"]}s' for s in seg['slides']))
+            lock = proj / voice.LOCK
+            if a.tts != 'silent':
+                if lock.exists() and not a.update_lock and voice.matches(json.loads(lock.read_text(encoding='utf-8')), q):
+                    d = voice.drift(seg, json.loads(lock.read_text(encoding='utf-8')))
+                    big = {k: v for k, v in d.items() if abs(v) > 0.3}
+                    print(('注意 記録（voice.lock.json）と長さが違う場面: ' + ' '.join(f'{k}{v:+}秒' for k, v in big.items())
+                           + '。台本か声を変えたなら --update-lock で記録を更新する') if big else 'OK  声の長さは記録（voice.lock.json）と同じ（差 0.3 秒以内）')
+                else:
+                    voice.write_lock(proj, seg)
+                    print(f'OK  {lock}（声の時刻の記録。Git に入れる）')
+            if a.command == 'all' and gate(seg, strict):   # 実測でもう一度判定する
+                return 1
         if step == 'build':
             kw = {'font_dir': a.font_dir} if a.font_dir else {}
             total = assemble.assemble(q, build, **kw)
@@ -56,4 +134,10 @@ def main(argv=None):
         if step == 'render':
             out = render.render(build, build / f'{q["slug"]}.mp4', lint=not a.no_lint)
             print(f'OK  {out}')
+        if step == 'frames':
+            if not shutil.which('ffmpeg'):
+                print('NG  ffmpeg がない', file=sys.stderr)
+                return 1
+            sheet, _ = _frames(build, q['slug'])
+            print(f'OK  {sheet}（場面ごとの途中と終わり。目で見て、重なり・はみ出し・誤字を確かめる）')
     return 0

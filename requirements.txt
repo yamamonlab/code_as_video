@@ -1,7 +1,8 @@
+# 版は versions.lock.json と同じにそろえる（python3 -m rakugaki doctor が比べる）
 # 必須（場面を組む・書体を絞る）
-fonttools>=4.50
-brotli>=1.1
+fonttools==4.69.1
+brotli==1.2.1
 # 声の道具（--tts kokoro を使うとき）
-kokoro-onnx>=0.4
-misaki[ja]>=0.9
-soundfile>=0.12
+kokoro-onnx==0.6.1
+misaki[ja]==0.7.4
+soundfile==0.14.0

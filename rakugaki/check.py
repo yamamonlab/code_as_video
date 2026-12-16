@@ -110,13 +110,45 @@ def marks(sc):
 
 
 def density(q, seg=None):
-    """場面ごとの (id, 要素の数, 秒, 10秒あたり)。seg がなければ字数から秒を見積もる（1秒に約5字）。"""
+    """場面ごとの (id, 要素の数, 秒, 10秒あたり)。seg がなければ字数から秒を見積もる（1秒に約5.5字）。"""
     dur = {s['id']: s['slide_duration'] for s in seg['slides']} if seg else {}
     out = []
     for sc in q['scenes']:
         m = marks(sc)
         if m is None:
             continue
-        d = dur.get(sc['id']) or sum(len(p['text']) for p in sc['phrases']) / 5.0
+        d = dur.get(sc['id']) or sum(len(p['text']) for p in sc['phrases']) / 5.5
         out.append((sc['id'], m, round(d, 1), round(m / d * 10, 1)))
+    return out
+
+
+BIG = 40     # いちばん濃い場面の終わりに画面にある要素の目安（手本の動画で 40〜50）
+
+
+def estimate_segments(q):
+    """声を録る前の、句の時刻の見積もり（1秒に約5.5字、句の間 0.32 秒）。"""
+    slides = []
+    for sc in q['scenes']:
+        t, ph = 0.45, []
+        for p in sc['phrases']:
+            d = max(len(p['text']) / 5.5, 0.6)
+            ph.append({'text': p['text'], 'role': p.get('role', 'narration'), 'offset': round(t, 3), 'duration': round(d, 3)})
+            t += d + 0.32
+        slides.append({'id': sc['id'], 'phrases': ph, 'slide_duration': round(t + 0.9, 3)})
+    return {'provider': 'estimate', 'slides': slides}
+
+
+def quality(q, seg=None):
+    """合格の基準に届かない点を文で返す（空なら合格）。seg は声の実測。なければ見積もりで判定する。"""
+    from .scenes import layout_issues
+    out = []
+    rows = density(q, seg)
+    for sid, m, d, per in rows:
+        if per < DENSE:
+            out.append(f'{sid}: 薄い。10秒あたり {per} 個（{m} 個 / {d} 秒）。{DENSE} 以上にする')
+    if rows and max(m for _, m, _, _ in rows) < BIG:
+        out.append(f'いちばん濃い場面でも要素が {max(m for _, m, _, _ in rows)} 個。同じ図を育てる場面を1つ作り、{BIG} 個以上にする')
+    segs = {s['id']: s for s in (seg or estimate_segments(q))['slides']}
+    for i, sc in enumerate(q['scenes']):
+        out += layout_issues(q, sc, segs[sc['id']], i)
     return out

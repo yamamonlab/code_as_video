@@ -6,9 +6,12 @@
   Excalifont      npm の @excalidraw/excalidraw に入っている woff2（7分割）を1つの TTF にまとめる
   Xiaolai         npm の @fontsource/xiaolai の woff2 を TTF にする
   Shippori Mincho google/fonts の TTF をそのまま取る
+取ってきたものは versions.lock.json の sha256 と照合する（違えば止まる）。
 必要なもの: npm、fonttools、brotli
 """
+import hashlib
 import io
+import json
 import subprocess
 import sys
 import tarfile
@@ -24,8 +27,18 @@ XIAOLAI = '@fontsource/xiaolai@5.2.1'
 SHIPPORI = 'https://raw.githubusercontent.com/google/fonts/main/ofl/shipporimincho/ShipporiMincho-SemiBold.ttf'
 
 
+LOCK = json.loads((Path(__file__).resolve().parent.parent / 'versions.lock.json').read_text(encoding='utf-8'))['fonts']
+
+
+def verify(data, want, what):
+    got = hashlib.sha256(data).hexdigest()
+    if got != want:
+        raise SystemExit(f'NG  {what} が、固定した版と違う（sha256 {got}）。versions.lock.json を確かめる')
+
+
 def npm_pack(spec, tmp):
     name = subprocess.check_output(['npm', 'pack', spec, '--silent'], cwd=tmp).decode().strip().splitlines()[-1]
+    verify((Path(tmp) / name).read_bytes(), LOCK[spec]['tarball_sha256'], spec)
     d = Path(tmp) / (name + '.d')
     with tarfile.open(Path(tmp) / name) as t:
         t.extractall(d, filter='data')
@@ -57,6 +70,7 @@ def main():
 
     with urllib.request.urlopen(SHIPPORI) as r:
         data = r.read()
+    verify(data, LOCK['ShipporiMincho-SemiBold.ttf']['sha256'], 'ShipporiMincho-SemiBold.ttf')
     TTFont(io.BytesIO(data))   # 壊れていないか確かめる
     (out / 'ShipporiMincho-SemiBold.ttf').write_bytes(data)
     print('OK  ShipporiMincho-SemiBold.ttf')

@@ -1,0 +1,120 @@
+{
+ "provider": "kokoro-onnx v1.0 jm_kumo",
+ "scene_gap": 0.4,
+ "slides": [
+  {
+   "id": "s01",
+   "phrases": [
+    {
+     "text": "誰もが知っている、この言葉。",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 2.202
+    },
+    {
+     "text": "「人はみな平等だ」という意味だと、",
+     "role": "narration",
+     "offset": 2.972,
+     "duration": 2.889
+    },
+    {
+     "text": "思っていませんか。",
+     "role": "narration",
+     "offset": 6.182,
+     "duration": 1.252
+    }
+   ],
+   "slide_duration": 8.334
+  },
+  {
+   "id": "s02",
+   "phrases": [
+    {
+     "text": "福沢諭吉は、こう書きました。",
+     "role": "lead",
+     "offset": 0.45,
+     "duration": 2.599
+    },
+    {
+     "text": "天は人の上に人を造らず、",
+     "role": "quote",
+     "offset": 3.799,
+     "duration": 3.087
+    },
+    {
+     "text": "人の下に人を造らずと言えり。",
+     "role": "quote",
+     "offset": 7.536,
+     "duration": 3.643
+    }
+   ],
+   "slide_duration": 14.179
+  },
+  {
+   "id": "s03",
+   "phrases": [
+    {
+     "text": "でも、文はここで終わりません。",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 2.254
+    },
+    {
+     "text": "「と言えり」は、「と言われている」という意味。",
+     "role": "narration",
+     "offset": 3.024,
+     "duration": 2.656
+    },
+    {
+     "text": "見渡せば、賢い人も、貧しい人もいる、と続きます。",
+     "role": "narration",
+     "offset": 6.0,
+     "duration": 4.86
+    },
+    {
+     "text": "では、その差はどこから生まれるのか。",
+     "role": "narration",
+     "offset": 11.18,
+     "duration": 2.933
+    },
+    {
+     "text": "生まれでも、家柄でもない。",
+     "role": "narration",
+     "offset": 14.433,
+     "duration": 2.008
+    },
+    {
+     "text": "学ぶか、学ばないか。福沢はそう答えます。",
+     "role": "narration",
+     "offset": 16.762,
+     "duration": 3.845
+    }
+   ],
+   "slide_duration": 21.507
+  },
+  {
+   "id": "s04",
+   "phrases": [
+    {
+     "text": "平等をうたうだけの言葉ではなく、",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 2.827
+    },
+    {
+     "text": "学ぶことをすすめる言葉。",
+     "role": "narration",
+     "offset": 3.597,
+     "duration": 1.971
+    },
+    {
+     "text": "だから題は、『学問のすゝめ』なのです。",
+     "role": "narration",
+     "offset": 5.888,
+     "duration": 3.021
+    }
+   ],
+   "slide_duration": 9.81
+  }
+ ]
+}

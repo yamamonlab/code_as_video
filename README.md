@@ -15,10 +15,11 @@ Hand-drawn explainer videos with AI narration. Write one JSON script, and the to
 要るもの：Python 3.10 以上（3.13 で確認）、Node.js 22 以上、FFmpeg、Chrome か Chromium。
 
 ```bash
-npm install                        # HyperFrames（書き出し）
+npm ci                             # HyperFrames（書き出し）。版は package-lock.json のとおり
 pip install -r requirements.txt    # 書体の処理と、下書きの声
 python3 scripts/fetch_fonts.py     # 書体を .cache/fonts/ に取ってくる（約 30MB）
 bash scripts/fetch_kokoro.sh       # 下書きの声のモデルを .cache/kokoro/ に（約 340MB）
+python3 -m rakugaki doctor         # 道具の版が、固定した版と同じかを確かめる
 ```
 
 声の道具を入れずに絵だけ確かめるなら、`requirements.txt` の上2行（fonttools、brotli）だけでよい。その場合は `--tts silent` を付ける。
@@ -31,19 +32,32 @@ bash scripts/fetch_kokoro.sh       # 下書きの声のモデルを .cache/kokor
 python3 -m rakugaki all examples/dns-no-shikumi
 ```
 
-`examples/dns-no-shikumi/build/dns-no-shikumi.mp4` ができる。1本（約 50 秒）で 2 分から 3 分かかる。
+`examples/dns-no-shikumi/build/dns-no-shikumi.mp4` ができる。1本（約 70 秒）で 3 分ほどかかる。
+
+`all` は、合格の基準（情報量、重なり、収まり）を判定してから進み、届かなければ止まる。終わると `build/frames/sheet.png` に、場面ごとのコマが並ぶ。
 
 1段ずつ進めるとき：
 
 ```bash
-python3 -m rakugaki check  <フォルダ>               # video.json を確かめる
+python3 -m rakugaki new    videos/<名前>            # 合格した見本を写して始める
+python3 -m rakugaki check  <フォルダ> --strict      # 台本の誤りと、合格の基準
 python3 -m rakugaki script <フォルダ>               # 人が読む台本 script.md
 python3 -m rakugaki voice  <フォルダ> --tts kokoro  # 声を録る（silent なら無音）
 python3 -m rakugaki build  <フォルダ>               # 場面を組む
 python3 -m rakugaki render <フォルダ>               # MP4 に書き出す
+python3 -m rakugaki frames <フォルダ>               # 場面ごとのコマを取り出す
 ```
 
-自分の動画は、`examples/` の1つを `videos/<slug>/` に写し、`video.json` を書き換える。書き方は [docs/video-json.md](docs/video-json.md)。
+自分の動画は、`new` で作った `videos/<名前>/video.json` を書き換える。書き方は [docs/video-json.md](docs/video-json.md)、場面の組み立て方は [docs/recipes.md](docs/recipes.md)。
+
+## 同じ水準を再現するしくみ
+
+誰がどのエージェントで作っても見本と同じ水準になるよう、4つを入れてある。くわしくは [docs/reproducibility.md](docs/reproducibility.md)。
+
+- **合格の基準を機械が判定する。** どの場面も 10 秒あたり 15 個以上の要素、いちばん濃い場面は 40 個以上、重なりなし
+- **声の時刻を記録する。** `voice.lock.json` を Git に入れ、録り直しても絵が変わらないようにする
+- **道具の版を固定する。** 書体、声のモデル、パッケージの版と sha256 を `versions.lock.json` に書き、取得時に照合する
+- **ゴールデン比較。** 合格した見本3本と同じ絵がいまのコードから出るかを、テストと CI が比べる
 
 ## エージェントに頼む
 
@@ -71,7 +85,7 @@ video.json ─ check ─ voice ───────── build ─────
 | `rakugaki/` | 道具の本体（Python） |
 | `design-system/` | 見た目の決まり。[DESIGN.md](design-system/DESIGN.md)、`tokens.json`、`rakugaki-video.css` |
 | `examples/` | 見本 3 本（解説 1 本、名言 2 本） |
-| `docs/` | [video.json の書き方](docs/video-json.md)、[拡張のしかた](docs/extending.md) |
+| `docs/` | [video.json の書き方](docs/video-json.md)、[場面の型](docs/recipes.md)、[再現のしくみ](docs/reproducibility.md)、[拡張のしかた](docs/extending.md) |
 | `skills/` | エージェント用のスキル |
 
 動きは CSS の `@keyframes` だけで書いてあり、JavaScript の時計を使わない。どのコマに飛んでも同じ絵になるので、書き出しがずれない。
@@ -99,7 +113,7 @@ python3 -m rakugaki voice <フォルダ> --tts command --tts-opt cmd="mytts --te
 npm test
 ```
 
-声と書き出しを使わない所だけを確かめる（数秒）。
+声と書き出しを使わない所を確かめる（数秒）。部品、点検、機密の点検、合格した見本とのゴールデン比較が入っている。
 
 ## ライセンス
 

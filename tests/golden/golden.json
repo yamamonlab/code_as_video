@@ -1,0 +1,59 @@
+{
+  "dns-no-shikumi": {
+    "voice": "kokoro-onnx v1.0 jm_kumo",
+    "seconds": 70.7,
+    "scenes": {
+      "s01": {
+        "marks": 29,
+        "per10s": 15.3
+      },
+      "s02": {
+        "marks": 54,
+        "per10s": 15.0
+      },
+      "s03": {
+        "marks": 29,
+        "per10s": 18.5
+      }
+    },
+    "html_sha256": "54b3f29818899b1d64bb6eac82e0fa7df93c3e303ae637e85e693334fedabad1"
+  },
+  "fukuzawa-gakumon": {
+    "voice": "kokoro-onnx v1.0 jm_kumo",
+    "seconds": 53.8,
+    "scenes": {
+      "s01": {
+        "marks": 14,
+        "per10s": 16.8
+      },
+      "s03": {
+        "marks": 44,
+        "per10s": 20.5
+      },
+      "s04": {
+        "marks": 19,
+        "per10s": 19.4
+      }
+    },
+    "html_sha256": "78f07f245d2702d18332bc5592bde37603718089e0e7a393cc6b6d39d560c231"
+  },
+  "yozan-nasebanaru": {
+    "voice": "kokoro-onnx v1.0 jm_kumo",
+    "seconds": 49.4,
+    "scenes": {
+      "s01": {
+        "marks": 13,
+        "per10s": 22.2
+      },
+      "s03": {
+        "marks": 50,
+        "per10s": 25.9
+      },
+      "s04": {
+        "marks": 17,
+        "per10s": 21.6
+      }
+    },
+    "html_sha256": "4ee7bffaba09025746fa3293179d8439156355af0b0970e11edb9bfc8ade2d97"
+  }
+}
