@@ -8,101 +8,105 @@
       "phrases": [
         { "text": "ブラウザに example.com と打つと、ページが開きます。", "tts": "ブラウザに、イグザンプル ドット コム と うつと、ページが ひらきます。" },
         { "text": "でも、コンピュータが相手を探すのに使うのは、", "tts": "でも、コンピュータが あいてを さがすのに つかうのは、" },
-        { "text": "名前ではなく、数字の住所です。", "tts": "なまえではなく、すうじの じゅうしょです。" }
-      ],
-      "nodes": [
-        { "id": "you", "kind": "stick", "pos": [0, 0.5], "at": [0, "ブラウザ"] },
-        { "id": "name", "kind": "box", "label": "example.com", "fill": "blue", "pos": [1.0, 0.5], "at": [0, "example.com"] },
-        { "id": "srv", "kind": "box", "label": "サーバー", "fill": "gray", "sub": "192.0.2.1", "pos": [2.4, 0.5], "at": [1, "相手"] },
-        { "id": "num", "kind": "text", "label": "数字の住所が要る", "fill": "red", "size": 56, "pos": [1.7, 1.5], "at": [2, "数字"] }
-      ],
-      "edges": [
-        { "from": "you", "to": "name", "at": [0, "と打つと"] },
-        { "from": "name", "to": "srv", "label": "どこ？", "at": [1, "探す"] }
-      ],
-      "states": [
-        { "node": "name", "to": "dim", "at": [2, "数字"] }
-      ]
-    },
-    {
-      "id": "s02", "type": "graph", "headline": "DNS は、インターネットの電話帳",
-      "phrases": [
-        { "text": "名前と住所を結びつけるしくみが、DNS です。", "tts": "なまえと じゅうしょを むすびつける しくみが、ディーエヌエス です。" },
+        { "text": "名前ではなく、数字の住所です。", "tts": "なまえではなく、すうじの じゅうしょです。" },
+        { "text": "この2つを結びつけるのが、DNS。", "tts": "この ふたつを むすびつけるのが、ディーエヌエス。" },
         { "text": "インターネットの電話帳、と呼ばれます。", "tts": "インターネットの でんわちょう、と よばれます。" }
       ],
       "nodes": [
-        { "id": "n", "kind": "box", "label": "名前", "fill": "blue", "sub": "example.com", "pos": [0.3, 0.5], "at": [0, "名前"] },
-        { "id": "a", "kind": "box", "label": "住所", "fill": "green", "sub": "192.0.2.1", "pos": [2.3, 0.5], "at": [0, "住所"] },
-        { "id": "dns", "kind": "box", "label": "DNS", "fill": "yellow", "pos": [1.3, 0.5], "at": [0, "DNS"] },
-        { "id": "book", "kind": "text", "label": "＝ 電話帳", "size": 60, "pos": [1.3, 1.4], "at": [1, "電話帳"] }
+        { "id": "you", "kind": "stick", "label": "あなた", "pos": [0, 0.6], "at": [0, "ブラウザ"] },
+        { "id": "name", "kind": "box", "label": "example.com", "fill": "blue", "pos": [1.0, 0.6], "at": [0, "example.com"] },
+        { "id": "srv", "kind": "box", "label": "サーバー", "icon": "server", "fill": "gray", "pos": [3.0, 0.6], "at": [1, "相手"] },
+        { "id": "n1", "kind": "note", "label": "人は名前で覚える", "fill": "blue", "to": "name", "pos": [1.0, -0.2], "at": [2, "名前"] },
+        { "id": "ip", "kind": "chip", "label": "192.0.2.1", "fill": "red", "size": 40, "pos": [3.3, 1.35], "at": [2, "数字"] },
+        { "id": "n2", "kind": "note", "label": "機械は数字で探す", "fill": "red", "to": "srv", "pos": [3.0, -0.2], "at": [2, "住所"] },
+        { "id": "dns", "kind": "box", "label": "DNS", "icon": "book", "fill": "yellow", "pos": [2.0, 1.75], "at": [3, "DNS"], "slot_at": [3, "この"] },
+        { "id": "book", "kind": "text", "label": "＝ インターネットの電話帳", "size": 50, "pos": [2.0, 2.45], "at": [4, "電話帳"] }
       ],
       "edges": [
-        { "from": "n", "to": "dns", "at": [0, "DNS", 0.3], "flow": true },
-        { "from": "dns", "to": "a", "at": [0, "DNS", 0.6], "flow": true }
+        { "from": "you", "to": "name", "at": [0, "と打つと"] },
+        { "from": "name", "to": "srv", "label": "どこにある？", "at": [1, "探す"], "dash": true },
+        { "from": "name", "to": "dns", "label": "名前を渡す", "at": [3, "結び"], "flow": true },
+        { "from": "dns", "to": "srv", "label": "住所が返る", "at": [3, "DNS", 0.5], "flow": true }
+      ],
+      "states": [
+        { "node": "ip", "to": "circle", "at": [2, "住所", 0.4] },
+        { "node": "dns", "to": "check", "at": [4, "呼ばれ"] }
       ]
     },
     {
-      "id": "s03", "type": "graph", "headline": "係が、順番にたずねて回る",
+      "id": "s02", "type": "graph", "headline": "係が、順番にたずねて回る",
       "phrases": [
-        { "text": "パソコンはまず、リゾルバという係にたずねます。", "tts": "パソコンは まず、リゾルバ という かかりに たずねます。" },
-        { "text": "リゾルバは、ルート、ドットコム、", "tts": "リゾルバは、ルート、ドットコム、" },
-        { "text": "そして example.com の担当へ、順番に聞いていきます。", "tts": "そして、イグザンプル ドット コム の たんとうへ、じゅんばんに きいて いきます。" }
+        { "text": "パソコンは、まずリゾルバという係にたずねます。", "tts": "パソコンは、まず リゾルバ という かかりに たずねます。" },
+        { "text": "でもリゾルバは、まだ答えを知りません。", "tts": "でも リゾルバは、まだ こたえを しりません。" },
+        { "text": "そこで、まずルートサーバーに聞きます。", "tts": "そこで、まず ルート サーバーに ききます。" },
+        { "text": "ルートは、ドットコムの担当を教えてくれます。", "tts": "ルートは、ドットコムの たんとうを おしえて くれます。" },
+        { "text": "次に、ドットコムの担当に聞くと、", "tts": "つぎに、ドットコムの たんとうに きくと、" },
+        { "text": "example.com の担当を教えてくれます。", "tts": "イグザンプル ドット コム の たんとうを おしえて くれます。" },
+        { "text": "最後に、その担当が住所を答えます。", "tts": "さいごに、その たんとうが じゅうしょを こたえます。" },
+        { "text": "リゾルバは、住所をパソコンに返し、", "tts": "リゾルバは、じゅうしょを パソコンに かえし、" },
+        { "text": "しばらくのあいだ、覚えておきます。", "tts": "しばらくの あいだ、おぼえて おきます。" },
+        { "text": "だから二度目は、たずねて回らずに、すぐ答えられます。", "tts": "だから にどめは、たずねて まわらずに、すぐ こたえられます。" }
       ],
       "nodes": [
-        { "id": "pc", "kind": "stick", "label": "パソコン", "pos": [0, 0.75], "at": [0, "パソコン"] },
-        { "id": "res", "kind": "box", "label": "リゾルバ", "fill": "blue", "pos": [1.0, 0.75], "at": [0, "リゾルバ"] },
-        { "id": "root", "kind": "box", "label": "ルート", "fill": "gray", "pos": [2.4, 0], "at": [1, "ルート"], "slot_at": [1, "リゾルバ"] },
-        { "id": "tld", "kind": "box", "label": ".com の担当", "fill": "purple", "pos": [2.4, 0.75], "at": [1, "ドットコム"], "slot_at": [1, "リゾルバ"] },
-        { "id": "auth", "kind": "box", "label": "example.com の担当", "fill": "green", "pos": [2.4, 1.5], "at": [2, "example.com"], "slot_at": [1, "リゾルバ"] }
+        { "id": "pc", "kind": "stick", "label": "パソコン", "pos": [0, 1.2], "at": [0, "パソコン"] },
+        { "id": "res", "kind": "box", "label": "リゾルバ", "icon": "server", "fill": "blue", "sub": "プロバイダなどが用意する係", "pos": [1.3, 1.2], "at": [0, "リゾルバ"] },
+        { "id": "q0", "kind": "chip", "label": "example.com は？", "fill": "blue", "size": 42, "pos": [0.6, 0.7], "at": [0, "たずね"] },
+        { "id": "n1", "kind": "note", "label": "まだ知らない", "fill": "red", "to": "res", "pos": [1.3, 0.35], "at": [1, "まだ"] },
+        { "id": "root", "kind": "box", "label": "ルート", "icon": "globe", "fill": "gray", "sub": "世界に13系統", "pos": [3.5, 0], "at": [2, "ルート"], "slot_at": [1, "答え"] },
+        { "id": "tld", "kind": "box", "label": ".com の担当", "icon": "server", "fill": "purple", "pos": [3.5, 1.2], "at": [4, "ドットコム"], "slot_at": [1, "答え", 0.2] },
+        { "id": "auth", "kind": "box", "label": "example.com の担当", "icon": "db", "fill": "green", "sub": "住所の原本を持つ", "pos": [3.6, 2.4], "at": [6, "その担当"], "slot_at": [1, "答え", 0.4] },
+        { "id": "r1", "kind": "chip", "label": ".com の担当はあちら", "fill": "gray", "size": 42, "pos": [2.2, 0.0], "at": [3, "教えて"] },
+        { "id": "r2", "kind": "chip", "label": "example.com はあちら", "fill": "purple", "size": 42, "pos": [2.9, 0.8], "at": [5, "教えて"] },
+        { "id": "r3", "kind": "chip", "label": "192.0.2.1 です", "fill": "green", "size": 40, "pos": [2.3, 2.5], "at": [6, "住所"] },
+        { "id": "memo", "kind": "box", "label": "覚え書き", "icon": "clock", "fill": "yellow", "sub": "キャッシュ", "pos": [1.3, 2.6], "at": [8, "覚えて"] },
+        { "id": "m1", "kind": "chip", "label": "example.com ＝ 192.0.2.1", "fill": "yellow", "size": 40, "pos": [1.3, 3.3], "at": [8, "覚えて", 0.5] },
+        { "id": "ttl", "kind": "bar", "label": "残り時間", "to": 100, "fill": "yellow", "w": 300, "dur": 1.4, "pos": [1.45, 3.75], "at": [8, "おきます"] },
+        { "id": "n2", "kind": "note", "label": "二度目はここから", "fill": "green", "to": "memo", "pos": [-0.15, 2.6], "at": [9, "すぐ"] }
       ],
       "edges": [
         { "from": "pc", "to": "res", "at": [0, "係に"] },
-        { "from": "res", "to": "root", "label": "1", "at": [1, "ルート", 0.2] },
-        { "from": "res", "to": "tld", "label": "2", "at": [1, "ドットコム", 0.2] },
-        { "from": "res", "to": "auth", "label": "3", "at": [2, "担当"], "flow": true }
+        { "from": "res", "to": "root", "label": "① 聞く", "at": [2, "聞き"] },
+        { "from": "res", "to": "tld", "label": "② 聞く", "at": [4, "聞くと"] },
+        { "from": "res", "to": "auth", "label": "③ 聞く", "at": [6, "最後に", 0.3], "flow": true },
+        { "from": "res", "to": "pc", "label": "192.0.2.1", "at": [7, "返し"], "bend": -0.3, "color": "green" },
+        { "from": "res", "to": "memo", "label": "書きとめる", "at": [8, "しばらく"] }
       ],
       "states": [
-        { "node": "auth", "to": "check", "at": [2, "聞いて"] }
+        { "node": "root", "to": "check", "at": [3, "くれます"] },
+        { "node": "tld", "to": "check", "at": [5, "くれます"] },
+        { "node": "auth", "to": "check", "at": [6, "答え"] },
+        { "node": "pc", "to": "green", "at": [7, "返し", 0.4] },
+        { "node": "root", "to": "dim", "at": [9, "回らず"] },
+        { "node": "tld", "to": "dim", "at": [9, "回らず", 0.15] },
+        { "node": "auth", "to": "dim", "at": [9, "回らず", 0.3] },
+        { "node": "memo", "to": "check", "at": [9, "すぐ", 0.3] }
       ]
     },
     {
-      "id": "s04", "type": "graph", "headline": "答えは、しばらく覚えておく",
+      "id": "s03", "type": "graph", "headline": "まとめ",
       "phrases": [
-        { "text": "返ってきた住所を、リゾルバはしばらく覚えておきます。", "tts": "かえってきた じゅうしょを、リゾルバは しばらく おぼえて おきます。" },
-        { "text": "だから二度目は、すぐに答えられます。", "tts": "だから にどめは、すぐに こたえられます。" }
-      ],
-      "nodes": [
-        { "id": "pc", "kind": "stick", "label": "パソコン", "pos": [0, 0.4], "at": [0, "返って", -0.2] },
-        { "id": "res", "kind": "box", "label": "リゾルバ", "fill": "blue", "pos": [1.1, 0.4], "at": [0, "返って"] },
-        { "id": "memo", "kind": "box", "label": "example.com ＝ 192.0.2.1", "fill": "green", "sub": "覚え書き（キャッシュ）", "size": 44, "pos": [1.1, 1.4], "at": [0, "覚えて"] },
-        { "id": "fast", "kind": "text", "label": "二度目はすぐ", "fill": "green", "size": 60, "pos": [2.4, 0.4], "at": [1, "すぐ"] }
-      ],
-      "edges": [
-        { "from": "res", "to": "memo", "at": [0, "しばらく"] },
-        { "from": "pc", "to": "res", "at": [1, "二度目"], "flow": true }
-      ],
-      "states": [
-        { "node": "memo", "to": "check", "at": [1, "答え"] }
-      ]
-    },
-    {
-      "id": "s05", "type": "graph", "headline": "まとめ",
-      "phrases": [
-        { "text": "名前を、数字の住所に直す。", "tts": "なまえを、すうじの じゅうしょに なおす。" },
-        { "text": "それが DNS の仕事です。", "tts": "それが、ディーエヌエス の しごとです。" },
+        { "text": "名前を、数字の住所に直す。それが DNS の仕事です。", "tts": "なまえを、すうじの じゅうしょに なおす。それが、ディーエヌエス の しごとです。" },
+        { "text": "たずねる相手は、ルート、ドットコム、そして担当の3つ。", "tts": "たずねる あいては、ルート、ドットコム、そして たんとうの みっつ。" },
         { "text": "ページを開くたびに、見えないところで働いています。", "tts": "ページを ひらく たびに、みえない ところで はたらいて います。" }
       ],
       "nodes": [
-        { "id": "n", "kind": "box", "label": "名前", "fill": "blue", "pos": [0.4, 0.5], "at": [0, "名前"] },
-        { "id": "a", "kind": "box", "label": "数字の住所", "fill": "green", "pos": [2.2, 0.5], "at": [0, "数字"] },
-        { "id": "you", "kind": "stick", "pose": "walk", "pos": [0.4, 1.3], "at": [2, "ページ"] },
-        { "id": "inv", "kind": "text", "label": "毎回、見えないところで", "size": 52, "pos": [1.7, 1.3], "at": [2, "見えない"] }
+        { "id": "n", "kind": "box", "label": "名前", "fill": "blue", "sub": "example.com", "pos": [0.3, 0.5], "at": [0, "名前"] },
+        { "id": "dns", "kind": "box", "label": "DNS", "icon": "book", "fill": "yellow", "pos": [1.6, 0.5], "at": [0, "DNS"] },
+        { "id": "a", "kind": "box", "label": "数字の住所", "fill": "green", "sub": "192.0.2.1", "pos": [3.0, 0.5], "at": [0, "数字"] },
+        { "id": "c", "kind": "counter", "to": 3, "unit": "か所", "label": "たずねる相手", "fill": "blue", "pos": [0.3, 1.8], "at": [1, "相手"] },
+        { "id": "k1", "kind": "chip", "label": "① ルート", "fill": "gray", "size": 40, "pos": [1.5, 1.5], "at": [1, "ルート"] },
+        { "id": "k2", "kind": "chip", "label": "② .com の担当", "fill": "purple", "size": 40, "pos": [1.75, 1.9], "at": [1, "ドットコム"] },
+        { "id": "k3", "kind": "chip", "label": "③ example.com の担当", "fill": "green", "size": 40, "pos": [2.05, 2.3], "at": [1, "担当"] },
+        { "id": "you", "kind": "crowd", "n": 6, "cols": 3, "label": "ページを開く人", "pos": [3.4, 1.9], "at": [2, "ページ"] },
+        { "id": "inv", "kind": "note", "label": "毎回、見えないところで", "fill": "blue", "to": "dns", "pos": [1.7, -0.3], "at": [2, "見えない"] }
       ],
       "edges": [
-        { "from": "n", "to": "a", "label": "DNS", "at": [0, "直す"], "flow": true }
+        { "from": "n", "to": "dns", "at": [0, "直す"], "flow": true },
+        { "from": "dns", "to": "a", "at": [0, "直す", 0.3], "flow": true }
       ],
       "states": [
-        { "node": "a", "to": "check", "at": [1, "仕事"] }
+        { "node": "a", "to": "check", "at": [0, "仕事"] },
+        { "node": "dns", "to": "circle", "at": [0, "DNS", 0.5] }
       ]
     }
   ]

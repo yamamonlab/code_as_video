@@ -269,6 +269,45 @@ def avatar(cx, cy, r=56, seed=1, ring=INK):
     return ''.join(out)
 
 
+# ---- 箱の中に入れる小さな絵（線だけ。s は一辺の長さ） ----
+
+def icon(kind, cx, cy, s=56, seed=1, stroke=INK, sw=3):
+    """箱の中の小さな絵。server / db / doc / globe / clock / book。知らない名前は何も描かない。"""
+    h = s / 2
+    if kind == 'server':   # 2段の機械
+        return (box(cx - h, cy - h, s, s * 0.42, seed=seed, fill='none', stroke=stroke, sw=sw, r=8)
+                + box(cx - h, cy + s * 0.08, s, s * 0.42, seed=seed + 1, fill='none', stroke=stroke, sw=sw, r=8))
+    if kind == 'db':       # 円筒
+        ry = s * 0.16
+        return (ellipse(cx, cy - h + ry, h, ry, seed=seed, stroke=stroke, sw=sw, passes=1)
+                + line(cx - h, cy - h + ry, cx - h, cy + h - ry, seed=seed + 1, stroke=stroke, sw=sw, double=False)
+                + line(cx + h, cy - h + ry, cx + h, cy + h - ry, seed=seed + 2, stroke=stroke, sw=sw, double=False)
+                + f'<path d="M{cx - h:.1f} {cy + h - ry:.1f} C{cx - h:.1f} {cy + h + ry * 0.6:.1f} {cx + h:.1f} {cy + h + ry * 0.6:.1f} {cx + h:.1f} {cy + h - ry:.1f}" fill="none" stroke="{stroke}" stroke-width="{sw}" stroke-linecap="round"/>')
+    if kind == 'doc':      # 紙と行
+        out = box(cx - h * 0.8, cy - h, s * 0.8, s, seed=seed, fill='none', stroke=stroke, sw=sw, r=6)
+        for i in range(3):
+            y = cy - h * 0.45 + i * s * 0.24
+            out += line(cx - h * 0.5, y, cx + h * 0.5, y, seed=seed + 2 + i, stroke=stroke, sw=sw * 0.8, double=False)
+        return out
+    if kind == 'globe':    # 丸と経線・赤道
+        return (ellipse(cx, cy, h, h, seed=seed, stroke=stroke, sw=sw, passes=1)
+                + ellipse(cx, cy, h * 0.45, h, seed=seed + 1, stroke=stroke, sw=sw * 0.8, passes=1)
+                + line(cx - h, cy, cx + h, cy, seed=seed + 2, stroke=stroke, sw=sw * 0.8, double=False))
+    if kind == 'clock':    # 丸と針
+        return (ellipse(cx, cy, h, h, seed=seed, stroke=stroke, sw=sw, passes=1)
+                + line(cx, cy, cx, cy - h * 0.6, seed=seed + 1, stroke=stroke, sw=sw, double=False)
+                + line(cx, cy, cx + h * 0.45, cy + h * 0.2, seed=seed + 2, stroke=stroke, sw=sw, double=False))
+    if kind == 'book':     # 開いた本
+        return (box(cx - h, cy - h * 0.75, h, s * 0.75, seed=seed, fill='none', stroke=stroke, sw=sw, r=5)
+                + box(cx, cy - h * 0.75, h, s * 0.75, seed=seed + 1, fill='none', stroke=stroke, sw=sw, r=5)
+                + line(cx - h * 0.7, cy - h * 0.2, cx - h * 0.3, cy - h * 0.2, seed=seed + 2, stroke=stroke, sw=sw * 0.8, double=False)
+                + line(cx + h * 0.3, cy - h * 0.2, cx + h * 0.7, cy - h * 0.2, seed=seed + 3, stroke=stroke, sw=sw * 0.8, double=False))
+    return ''
+
+
+ICONS = ('server', 'db', 'doc', 'globe', 'clock', 'book')
+
+
 def svg(w, h, body, label=None, style=''):
     a = f'aria-label="{label}"' if label else 'aria-hidden="true"'
     st = f' style="{style}"' if style else ''

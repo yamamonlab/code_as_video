@@ -27,7 +27,7 @@ html, body, #stage { width: 1920px; height: 1080px; overflow: hidden; }
 
 /* 箱：薄い状態から、わずかに大きくなりながら現れる（0.18秒） */
 .rk-pop { opacity: 0; transform-box: fill-box; transform-origin: center; animation: rk-pop 0.18s ease-out both; }
-@keyframes rk-pop { from { opacity: .15; transform: scale(.9); } to { opacity: 1; transform: scale(1); } }
+@keyframes rk-pop { from { opacity: 0; transform: scale(.9); } 20% { opacity: .3; } to { opacity: 1; transform: scale(1); } }
 .rk-in { opacity: 0; animation: rk-fade 0.3s ease-out both; }
 @keyframes rk-fade { from { opacity: 0; } to { opacity: 1; } }
 /* 受け取った箱が一瞬だけ濃く光る */
@@ -58,3 +58,7 @@ html, body, #stage { width: 1920px; height: 1080px; overflow: hidden; }
   opacity: 0; animation: rk-fade 0.2s ease-out both, rk-out 0.2s ease-in forwards; animation-delay: var(--d), var(--e); }
 @keyframes rk-out { from { opacity: 1; } to { opacity: 0; } }
 .rk-subbar { position: absolute; left: 0; right: 0; top: 940px; height: 140px; background: linear-gradient(to bottom, rgba(249,248,246,0), #f9f8f6 28%); }
+
+/* 量のバーが左から伸びる */
+.rk-grow { transform-box: fill-box; transform-origin: left center; animation: rk-grow var(--dur, 1.6s) cubic-bezier(.3,.6,.3,1) both; }
+@keyframes rk-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }

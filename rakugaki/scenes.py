@@ -39,8 +39,8 @@ def esc(s):
 
 
 def tw(text, size):
-    """字の幅の見積もり（全角は1字＝size、英数字は約0.56）。"""
-    return sum(size if ord(c) > 0x2e7f else size * 0.56 for c in text)
+    """字の幅の見積もり（全角は1字＝size、英数字は約0.6）。"""
+    return sum(size if ord(c) > 0x2e7f else size * 0.6 for c in text)
 
 
 _TAG = re.compile(r'<(path|circle|ellipse)\b([^>]*?)(/?)>')
@@ -165,7 +165,8 @@ def cell(pos):
 def node_box(st, n, t):
     fill, deep = PAL[n.get('fill', 'white')]
     size = n.get('size', LABEL)
-    w, h = max(n.get('w', 0), 250, tw(n['label'], size) + 90), n.get('h', 124)
+    ic = 92 if n.get('icon') else 0   # 箱の左に小さな絵を入れるときの幅
+    w, h = max(n.get('w', 0), 250, tw(n['label'], size) + 90 + ic), n.get('h', 124)
     cx, cy = cell(n['pos'])
     x, y = cx - w / 2, cy - h / 2
     if n.get('slot_at') is not None:   # 空き枠を先に置く
@@ -173,7 +174,9 @@ def node_box(st, n, t):
         st.svg.append(f'<g class="rk-in" style="animation-delay:{T(ts)}">' + S.box(x, y, w, h, seed=n['seed'] + 50, fill='none', stroke='#adb5bd', sw=3, r=22, dash='14 12') + '</g>')
         st.seen(ts, x, y, w, h)
     st.svg.append(popped(S.box(x, y, w, h, seed=n['seed'], fill=fill, stroke=deep, sw=SW, r=22), t))
-    st.typed(n['label'], x, cy - size * 0.68, size, t + 0.15, width=w, align='center')
+    if ic:
+        st.svg.append(drawn(S.icon(n['icon'], x + 30 + 29, cy, s=58, seed=n['seed'] + 7, stroke=deep if deep != INK else INK, sw=3), t + 0.1, 0.35))
+    st.typed(n['label'], x + ic, cy - size * 0.68, size, t + 0.15, width=w - ic - 24, align='center')
     if n.get('sub'):
         st.typed(n['sub'], x - 60, y + h + 14, 34, t + 0.5, width=w + 120, align='center', cls='mute')
     st.seen(t, x, y, w, h + (60 if n.get('sub') else 0))
@@ -254,7 +257,75 @@ def node_cite(st, n, t):
     return (x, y, w, h)
 
 
-NODES = {'box': node_box, 'stick': node_stick, 'pile': node_pile, 'counter': node_counter, 'text': node_text, 'cite': node_cite}
+def node_chip(st, n, t):
+    """小さな札（問い合わせ、返事、合言葉など、流れていく物）。"""
+    fill, deep = PAL[n.get('fill', 'green')]
+    size = n.get('size', 40)
+    w, h = tw(n['label'], size) + 44, size + 30
+    cx, cy = cell(n['pos'])
+    x, y = cx - w / 2, cy - h / 2
+    st.svg.append(popped(S.box(x, y, w, h, seed=n['seed'], fill=fill, stroke=deep, sw=2.5, r=12), t))
+    st.typed(n['label'], x, cy - size * 0.68, size, t + 0.08, cps=45, width=w, align='center')
+    st.seen(t, x, y, w, h)
+    return (x, y, w, h)
+
+
+def node_crowd(st, n, t):
+    """棒人間の群れ。1人ずつ増える（人数で量を見せる）。"""
+    cx, cy = cell(n['pos'])
+    cnt, cols = n['n'], n.get('cols', 4)
+    fig, dx, dy = n.get('h', 120), n.get('dx', 84), n.get('dy', 150)
+    rows = -(-cnt // cols)
+    w, h = cols * dx, rows * dy
+    x0, y0 = cx - w / 2, cy - h / 2
+    every = n.get('every', 0.22)
+    for i in range(cnt):
+        px = x0 + (i % cols + 0.5) * dx + (9 if (i // cols) % 2 else -9)
+        foot = y0 + (i // cols) * dy + fig
+        pose = ('stand', 'walk', 'stand', 'hand')[i % 4]
+        st.svg.append(popped(S.stick(px, foot, h=fig, pose=pose, seed=n['seed'] + i, stroke=INK, sw=3), t + i * every))
+    if n.get('label'):
+        st.typed(n['label'], cx - 220, y0 + h + 4, 38, t + 0.2, width=440, align='center', cls='mute')
+    st.seen(t, x0, y0, w, h + (56 if n.get('label') else 0))
+    return (x0, y0, w, h)
+
+
+def node_bar(st, n, t):
+    """量のバー。to（%）まで伸び、横の数字も数え上がる。"""
+    fill, deep = PAL[n.get('fill', 'yellow')]
+    cx, cy = cell(n['pos'])
+    w, h = n.get('w', 380), 46
+    x, y = cx - w / 2, cy - h / 2
+    to, dur = max(0, min(100, int(n['to']))), n.get('dur', 1.6)
+    if n.get('label'):
+        lw = tw(n['label'], 38)
+        st.typed(n['label'], x - lw - 22, cy - 38 * 0.68, 38, t, cls='mute')
+    st.svg.append(f'<rect class="rk-grow" x="{x + 5:.0f}" y="{y + 5:.0f}" width="{(w - 10) * to / 100:.0f}" height="{h - 10}" rx="8" fill="{fill}" style="--dur:{dur}s;animation-delay:{T(t + 0.1)}"/>')
+    st.svg.append(popped(S.box(x, y, w, h, seed=n['seed'], fill='none', stroke=INK, sw=3, r=12), t))
+    st.html.append(f'<p class="rk-t rk-in" style="left:{x + w + 18:.0f}px;top:{cy - 34:.0f}px;font-size:44px;line-height:60px;color:{deep};animation-delay:{T(t)}">'
+                   f'<span class="rk-count" style="--to:{to};--dur:{dur}s;animation-delay:{T(t + 0.1)}"></span>{esc(n.get("unit", "%"))}</p>')
+    st.seen(t, x - (tw(n['label'], 38) + 22 if n.get('label') else 0), y, w + 130 + (tw(n['label'], 38) + 22 if n.get('label') else 0), h)
+    return (x, y, w, h)
+
+
+def node_note(st, n, t, boxes=None):
+    """手書きの注。to に部品の名前を書くと、そこへ曲がった矢印が伸びてから字が出る。"""
+    deep = PAL[n.get('fill', 'red')][1]
+    size = n.get('size', 44)
+    w = tw(n['label'], size)
+    cx, cy = cell(n['pos'])
+    x, y = cx - w / 2, cy - size * 0.7
+    t1 = t
+    if n.get('to') and boxes and n['to'] in boxes:
+        (x1, y1), (x2, y2) = clip((x, y, w, size * 1.4), boxes[n['to']], gap=12)
+        st.svg.append(drawn(S.curve_arrow(x1, y1, x2, y2, bend=n.get('bend', 0.2), seed=n['seed'] + 3, stroke=deep, sw=3, head=16), t, 0.3))
+        t1 = t + 0.25
+    st.typed(n['label'], x, cy - size * 0.68, size, t1, cps=36, color=deep)
+    st.seen(t, x, y, w, size * 1.4)
+    return (x, y, w, size * 1.4)
+
+
+NODES = {'chip': node_chip, 'crowd': node_crowd, 'bar': node_bar, 'note': node_note, 'box': node_box, 'stick': node_stick, 'pile': node_pile, 'counter': node_counter, 'text': node_text, 'cite': node_cite}
 
 
 def clip(a, b, gap=16):
@@ -274,11 +345,23 @@ def edge(st, e, boxes, k):
     t = st.at(e.get('at'))
     (x1, y1), (x2, y2) = clip(boxes[e['from']], boxes[e['to']])
     color = PAL[e['color']][1] if e.get('color') else INK
-    st.svg.append(drawn(S.arrow([(x1, y1), (x2, y2)], seed=400 + k, stroke=color, sw=SW, head=22, dash=None), t, 0.4))
+    if e.get('bend'):   # 曲げた矢印（行きと戻りを分けるとき）
+        st.svg.append(drawn(S.curve_arrow(x1, y1, x2, y2, bend=e['bend'], seed=400 + k, stroke=color, sw=SW, head=22), t, 0.4))
+    else:
+        st.svg.append(drawn(S.arrow([(x1, y1), (x2, y2)], seed=400 + k, stroke=color, sw=SW, head=22, dash='12 10' if e.get('dash') else None), t, 0.4))
     st.seen(t, min(x1, x2), min(y1, y2), abs(x2 - x1), abs(y2 - y1))
     if e.get('label'):   # 伸びきるとラベルが付く
         w = tw(e['label'], 40)
-        st.typed(e['label'], (x1 + x2) / 2 - w / 2, (y1 + y2) / 2 - 66, 40, t + 0.4, cls='mute')
+        # ラベルは線の脇に置く（線と重ならないよう、線に直角の向きへずらす。曲げた線はふくらんだ側）
+        ln = max(((x2 - x1) ** 2 + (y2 - y1) ** 2) ** 0.5, 1)
+        nx, ny = -(y2 - y1) / ln, (x2 - x1) / ln
+        bend = e.get('bend', 0)
+        if bend < 0 or (not bend and (ny > 0 or (ny == 0 and nx < 0))):
+            nx, ny = -nx, -ny
+        off = ln * abs(bend) * 0.5 + 40 + w / 2 * abs(nx)
+        lx, ly = (x1 + x2) / 2 + nx * off, (y1 + y2) / 2 + ny * off
+        st.typed(e['label'], lx - w / 2, ly - 27, 40, t + 0.4, cls='mute')
+        st.seen(t + 0.4, lx - w / 2, ly - 27, w, 54)
     if e.get('flow'):    # 線の上を青い点が流れ続ける
         for j in range(2):
             st.html.append(f'<div class="rk-flow" style="offset-path:path(\'M{x1:.0f} {y1:.0f} L{x2:.0f} {y2:.0f}\');animation-delay:{T(t + 0.45 + j * 0.55)}"></div>')
@@ -319,7 +402,7 @@ def scene_graph(q, sc, st, idx):
     nodes = {n['id']: dict(n, seed=100 + 17 * i) for i, n in enumerate(sc['nodes'])}
     boxes = {}
     for nid, n in nodes.items():
-        boxes[nid] = NODES[n['kind']](st, n, st.at(n.get('at')))
+        boxes[nid] = node_note(st, n, st.at(n.get('at')), boxes) if n['kind'] == 'note' else NODES[n['kind']](st, n, st.at(n.get('at')))
     for k, e in enumerate(sc.get('edges', [])):
         edge(st, e, boxes, k)
     for k, s in enumerate(sc.get('states', [])):

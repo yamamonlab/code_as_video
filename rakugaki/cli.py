@@ -38,6 +38,10 @@ def main(argv=None):
                 return 1
             if step == 'check':
                 print(f'OK  {proj / "video.json"}（{len(q["scenes"])} 場面）')
+                seg = json.loads((build / 'segments.json').read_text(encoding='utf-8')) if (build / 'segments.json').exists() else None
+                for sid, m, d, per in check.density(q, seg):
+                    mark = '    ' if per >= check.DENSE else '薄い'
+                    print(f'{mark}  {sid}: 要素 {m} 個 / {d} 秒{"" if seg else "（見積もり）"} = 10秒あたり {per}（目安 {check.DENSE} 以上）')
         if step == 'script':
             review.write(q, proj / 'script.md')
             print(f'OK  {proj / "script.md"}')

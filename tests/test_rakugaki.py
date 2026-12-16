@@ -100,6 +100,49 @@ class Check(unittest.TestCase):
         self.assertIn('quote', self.errs())
 
 
+class Parts(unittest.TestCase):
+    """あとから足した部品（札・群れ・バー・注・箱の中の絵・曲げた矢印）が描けること。"""
+
+    def scene(self):
+        return {'id': 's01', 'type': 'graph', 'headline': '部品', 'phrases': [{'text': 'サーバーに人が集まり、負荷が上がります。'}],
+                'nodes': [{'id': 'srv', 'kind': 'box', 'label': 'サーバー', 'icon': 'server', 'fill': 'blue', 'pos': [1, 0.5], 'at': [0, 'サーバー']},
+                          {'id': 'req', 'kind': 'chip', 'label': 'GET /feed', 'pos': [1, 1.2], 'at': [0, '人']},
+                          {'id': 'ppl', 'kind': 'crowd', 'n': 7, 'pos': [2.4, 0.5], 'at': [0, '人']},
+                          {'id': 'cpu', 'kind': 'bar', 'label': 'CPU', 'to': 95, 'pos': [1, -0.2], 'at': [0, '負荷']},
+                          {'id': 'memo', 'kind': 'note', 'label': 'もう限界', 'to': 'srv', 'pos': [0, 1.4], 'at': [0, '上がり']}],
+                'edges': [{'from': 'ppl', 'to': 'srv', 'label': '押し寄せる', 'at': [0, '集まり'], 'bend': 0.2}],
+                'states': [{'node': 'srv', 'to': 'red', 'at': [0, '上がり']}]}
+
+    def test_new_parts_render(self):
+        sc = self.scene()
+        q = {'slug': 'x', 'title': 'x', 'scenes': [sc]}
+        self.assertEqual(check.check(q), [])
+        html = scenes.render_scene(q, sc, fake_segment(sc), 0)
+        self.assertEqual(html.count('rk-grow'), 1)
+        self.assertIn('--to:95', html)
+        self.assertIn('GET /feed'[0], html)
+
+    def test_marks_count_like_the_reference(self):
+        # 見出し1 + 箱(1+字1+絵1) + 札1 + 群れ7 + バー(1+字1) + 注1 + 矢印(1+字1) + 状態1
+        self.assertEqual(check.marks(self.scene()), 18)
+
+    def test_note_target_must_come_first(self):
+        sc = self.scene()
+        sc['nodes'].insert(0, sc['nodes'].pop())
+        self.assertIn('この注より前', '\n'.join(check.check({'slug': 'x', 'title': 'x', 'scenes': [sc]})))
+
+    def test_density_flags_thin_scene(self):
+        sc = self.scene()
+        sc['nodes'], sc['edges'], sc['states'] = sc['nodes'][:1], [], []
+        (_, m, _, per), = check.density({'scenes': [sc]})
+        self.assertLess(per, check.DENSE)
+
+    def test_dense_example_meets_the_target(self):
+        q = load(next(p for p in EXAMPLES if 'dns' in str(p)))
+        rows = check.density(q)
+        self.assertGreaterEqual(max(m for _, m, _, _ in rows), 40)
+
+
 class Design(unittest.TestCase):
     def test_tokens_drive_palette(self):
         t = json.loads((ROOT / 'design-system' / 'tokens.json').read_text(encoding='utf-8'))
