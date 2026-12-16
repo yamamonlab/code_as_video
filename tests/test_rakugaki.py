@@ -131,6 +131,20 @@ class Parts(unittest.TestCase):
         sc['nodes'].insert(0, sc['nodes'].pop())
         self.assertIn('この注より前', '\n'.join(check.check({'slug': 'x', 'title': 'x', 'scenes': [sc]})))
 
+    def test_names_used_for_files_are_checked(self):
+        for bad in ('../../x', 'a"><script>', '', 's 1', '-x'):
+            sc = self.scene()
+            sc['id'] = bad
+            self.assertIn('英数字', '\n'.join(check.check({'slug': 'x', 'title': 'x', 'scenes': [sc]})), bad)
+            self.assertIn('slug', '\n'.join(check.check({'slug': bad, 'title': 'x', 'scenes': [self.scene()]})), bad)
+
+    def test_bad_values_are_reported_not_raised(self):
+        for kind, field, value, word in (('crowd', 'n', 'たくさん', '整数'), ('crowd', 'n', 120, '整数'), ('crowd', 'dx', 0.1, '重なる'),
+                                         ('bar', 'to', '高い', '数'), ('box', 'pos', 'まんなか', 'pos')):
+            sc = self.scene()
+            next(n for n in sc['nodes'] if n['kind'] == kind)[field] = value
+            self.assertIn(word, '\n'.join(check.check({'slug': 'x', 'title': 'x', 'scenes': [sc]})), (kind, field))
+
     def test_density_flags_thin_scene(self):
         sc = self.scene()
         sc['nodes'], sc['edges'], sc['states'] = sc['nodes'][:1], [], []
@@ -163,6 +177,8 @@ class Reproducible(unittest.TestCase):
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
         want = load(ROOT / 'tests' / 'golden' / 'golden.json')
+        self.assertEqual(mod.style(), want.pop('design-system')['sha256'],
+                         '色・大きさ・動きが変わった。意図した変更なら、書き出してコマを確かめてから python3 scripts/update_golden.py')
         got = mod.snapshot()
         self.assertEqual(sorted(got), sorted(want))
         for name in want:
@@ -175,6 +191,35 @@ class Reproducible(unittest.TestCase):
         q = load(p)
         q['scenes'][0]['phrases'][0]['text'] += '（直した）'
         self.assertFalse(voice.matches(load(p.parent / voice.LOCK), q))
+
+    def test_edited_or_broken_timing_is_not_used(self):
+        p = next(p for p in EXAMPLES if 'dns' in str(p))
+        q, lock = load(p), load(p.parent / voice.LOCK)
+        q2 = json.loads(json.dumps(q))
+        q2['scenes'][0]['phrases'][0]['tts'] = 'べつの読み'          # 読ませ方だけ変えても、古い記録は使わない
+        self.assertFalse(voice.matches(lock, q2))
+        short = json.loads(json.dumps(lock))
+        short['slides'][0]['slide_duration'] = 0.2                   # 句より短い場面
+        self.assertFalse(voice.matches(short, q))
+        fast = json.loads(json.dumps(lock))
+        for ph in fast['slides'][0]['phrases']:
+            ph['offset'], ph['duration'] = 0.0, 0.01                 # 読めない速さ
+        self.assertFalse(voice.matches(fast, q))
+        old = json.loads(json.dumps(lock))
+        del old['script']                                            # 台本の指紋がない記録
+        self.assertFalse(voice.matches(old, q))
+
+    def test_bent_arrow_and_part_labels_are_checked(self):
+        sc = {'id': 's01', 'type': 'graph', 'headline': '曲げた矢印', 'phrases': [{'text': 'あいうえおかきくけこ'}],
+              'nodes': [{'id': 'a', 'kind': 'box', 'label': '左', 'pos': [0, 1], 'at': [0, 'あ']},
+                        {'id': 'b', 'kind': 'box', 'label': '右', 'pos': [2, 1], 'at': [0, 'い']},
+                        {'id': 'mid', 'kind': 'box', 'label': 'まんなか', 'pos': [1, 1], 'at': [0, 'う']},
+                        {'id': 'cpu', 'kind': 'bar', 'label': 'まんなかの上の長い字', 'to': 50, 'pos': [1.6, 1], 'at': [0, 'え']}],
+              'edges': [{'from': 'a', 'to': 'b', 'bend': 0.001, 'at': [0, 'お']}]}
+        q = {'slug': 'x', 'title': 'x', 'scenes': [sc]}
+        text = '\n'.join(scenes.layout_issues(q, sc, check.estimate_segments(q)['slides'][0]))
+        self.assertIn('矢印「a→b」が「mid」の上を通っている', text)
+        self.assertIn('「mid」と「cpu の字」が重なっている', text)
 
     def test_layout_check_finds_overlap_and_crossing(self):
         sc = {'id': 's01', 'type': 'graph', 'headline': '重なり', 'phrases': [{'text': 'あいうえおかきくけこ'}],

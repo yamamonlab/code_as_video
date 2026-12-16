@@ -1,4 +1,5 @@
 """句ごとに声を録り、決まった間でつないで、1場面1本の WAV と segments.json（実測）を作る。"""
+import hashlib
 import json
 import struct
 import subprocess
@@ -68,18 +69,42 @@ def record(quote, build_dir, provider):
         subprocess.check_call(['ffmpeg', '-v', 'error', '-y', '-i', str(raw), *af, str(out)])
         raw.unlink()
         slides.append({'id': sc['id'], 'file': f"audio/{sc['id']}.wav", 'phrases': meta, 'slide_duration': round(_duration(out), 3)})
-    seg = {'provider': provider.name, 'scene_gap': V['scene_gap'], 'slides': slides}
+    seg = {'provider': provider.name, 'script': fingerprint(quote), 'scene_gap': V['scene_gap'], 'slides': slides}
     (Path(build_dir) / 'segments.json').write_text(json.dumps(seg, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     return seg
 
 
 LOCK = 'voice.lock.json'
+MAX_CPS = 25   # 1秒にこれより多い字を読む記録は、時刻が壊れているとみなす（ふつうは 5〜8 字）
+
+
+def fingerprint(quote):
+    """声に効く台本の中身（場面の id と、句の文・役・読ませ方）の sha256。"""
+    body = [[sc['id'], [[p['text'], p.get('role', 'narration'), p.get('tts', p['text'])] for p in sc['phrases']]] for sc in quote['scenes']]
+    return hashlib.sha256(json.dumps(body, ensure_ascii=False, separators=(',', ':')).encode('utf-8')).hexdigest()
 
 
 def matches(seg, quote):
-    """時刻の記録が、いまの台本（場面と句の文）と合っているか。台本を直したあとの古い記録を使わないため。"""
-    got = {s['id']: [p['text'] for p in s['phrases']] for s in seg.get('slides', [])}
-    return got == {sc['id']: [p['text'] for p in sc['phrases']] for sc in quote['scenes']}
+    """時刻の記録が、いまの台本と合っているか。台本を直したあとの古い記録や、時刻のつじつまが合わない記録を使わないため。"""
+    if seg.get('script') != fingerprint(quote):
+        return False
+    slides = seg.get('slides', [])
+    if [s.get('id') for s in slides] != [sc['id'] for sc in quote['scenes']]:
+        return False
+    for s, sc in zip(slides, quote['scenes']):
+        ph = s.get('phrases', [])
+        if [p.get('text') for p in ph] != [p['text'] for p in sc['phrases']]:
+            return False
+        end = 0.0
+        for p in ph:   # 句は順に並び、重ならず、文の長さに見合う長さがある
+            if not (isinstance(p.get('offset'), (int, float)) and isinstance(p.get('duration'), (int, float))):
+                return False
+            if p['offset'] + 0.01 < end or p['duration'] < len(p['text']) / MAX_CPS:
+                return False
+            end = p['offset'] + p['duration']
+        if not isinstance(s.get('slide_duration'), (int, float)) or s['slide_duration'] + 0.05 < end:
+            return False
+    return True
 
 
 def load_timing(proj, quote):
@@ -99,6 +124,6 @@ def drift(seg, lock):
 
 
 def write_lock(proj, seg):
-    keep = {'provider': seg['provider'], 'scene_gap': seg.get('scene_gap', 0.4),
+    keep = {'provider': seg['provider'], 'script': seg['script'], 'scene_gap': seg.get('scene_gap', 0.4),
             'slides': [{'id': s['id'], 'phrases': s['phrases'], 'slide_duration': s['slide_duration']} for s in seg['slides']]}
     (Path(proj) / LOCK).write_text(json.dumps(keep, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')

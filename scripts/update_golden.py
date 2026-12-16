@@ -14,6 +14,14 @@ sys.path.insert(0, str(ROOT))
 from rakugaki import check, scenes, voice   # noqa: E402
 
 
+def style():
+    """見た目の決まり（色・大きさ・動き）の sha256。場面の HTML には出ない変更を拾う。"""
+    h = hashlib.sha256()
+    for name in ('tokens.json', 'rakugaki-video.css'):
+        h.update((ROOT / 'design-system' / name).read_bytes())
+    return h.hexdigest()
+
+
 def snapshot():
     out = {}
     for p in sorted((ROOT / 'examples').glob('*/video.json')):
@@ -32,5 +40,5 @@ def snapshot():
 
 if __name__ == '__main__':
     path = ROOT / 'tests' / 'golden' / 'golden.json'
-    path.write_text(json.dumps(snapshot(), ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    path.write_text(json.dumps({'design-system': {'sha256': style()}, **snapshot()}, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     print(f'OK  {path}')

@@ -1,5 +1,6 @@
 {
  "provider": "kokoro-onnx v1.0 jm_kumo",
+ "script": "19a11f3729d13dc5d5165b301e384e5514863672f622b51e70c704c510e204eb",
  "scene_gap": 0.4,
  "slides": [
   {

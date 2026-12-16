@@ -41,8 +41,10 @@ def report():
             out.append(('ない', f'書体 {name}。python3 scripts/fetch_fonts.py'))
         elif name in lock['fonts'] and _sha(p) != lock['fonts'][name]['sha256']:
             out.append(('違う', f'書体 {name}（固定した版と中身が違う）'))
-        else:
+        elif name in lock['fonts']:
             out.append(('OK', f'書体 {name}'))
+        else:   # まとめ直した TTF は作るたびに中身が変わるので、元の包みを取得時に照合している
+            out.append(('OK', f'書体 {name}（ある。中身は fetch_fonts.py が取得時に照合）'))
     for name in ('kokoro-v1.0.onnx', 'voices-v1.0.bin'):
         p = ROOT / '.cache' / 'kokoro' / name
         if not p.exists():
