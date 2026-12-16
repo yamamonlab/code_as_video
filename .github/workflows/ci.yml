@@ -1,0 +1,23 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # 声・書体・書き出しは使わない。標準ライブラリだけで動く所を確かめる
+      - name: テスト（部品、点検、ゴールデン比較、機密の点検）
+        run: python3 -m unittest discover -s tests -t . -v
+      - name: 見本が合格の基準を満たすこと（密度・重なり・収まり）
+        run: |
+          for d in examples/*/; do
+            python3 -m rakugaki check "$d" --strict
+          done

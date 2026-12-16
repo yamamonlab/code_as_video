@@ -31,6 +31,9 @@ def subset_fonts(quote, out_dir, font_dir=FONT_DIR):
 def assemble(quote, build_dir, font_dir=FONT_DIR):
     build_dir = Path(build_dir)
     seg = json.loads((build_dir / 'segments.json').read_text(encoding='utf-8'))
+    if [s['id'] for s in seg['slides']] != [sc['id'] for sc in quote['scenes']] or any(
+            [p['text'] for p in s['phrases']] != [p['text'] for p in sc['phrases']] for s, sc in zip(seg['slides'], quote['scenes'])):
+        raise ValueError('声の記録（build/segments.json）が台本と合わない。台本を直したら voice をやり直す')
     segs = {s['id']: s for s in seg['slides']}
     video = build_dir / 'video'
     (video / 'audio').mkdir(parents=True, exist_ok=True)

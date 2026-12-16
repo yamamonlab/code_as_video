@@ -1,0 +1,114 @@
+{
+ "provider": "kokoro-onnx v1.0 jm_kumo",
+ "scene_gap": 0.4,
+ "slides": [
+  {
+   "id": "s01",
+   "phrases": [
+    {
+     "text": "「無理だ」と思ったとき、",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 1.669
+    },
+    {
+     "text": "その理由を、いくつ挙げられますか。",
+     "role": "narration",
+     "offset": 2.439,
+     "duration": 2.512
+    }
+   ],
+   "slide_duration": 5.851
+  },
+  {
+   "id": "s02",
+   "phrases": [
+    {
+     "text": "米沢藩主、上杉鷹山の歌と伝わる言葉です。",
+     "role": "lead",
+     "offset": 0.45,
+     "duration": 4.393
+    },
+    {
+     "text": "為せば成る、為さねば成らぬ、何事も。",
+     "role": "quote",
+     "offset": 5.593,
+     "duration": 3.858
+    },
+    {
+     "text": "成らぬは人の、為さぬなりけり。",
+     "role": "quote",
+     "offset": 10.1,
+     "duration": 3.315
+    }
+   ],
+   "slide_duration": 16.415
+  },
+  {
+   "id": "s03",
+   "phrases": [
+    {
+     "text": "鷹山が十七歳で継いだ米沢藩は、",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 3.295
+    },
+    {
+     "text": "大きな借金を抱えていました。",
+     "role": "narration",
+     "offset": 4.065,
+     "duration": 2.363
+    },
+    {
+     "text": "鷹山は倹約と産業づくりを、自分から始めます。",
+     "role": "narration",
+     "offset": 6.748,
+     "duration": 4.439
+    },
+    {
+     "text": "できない原因は、時間や才能ではない。",
+     "role": "narration",
+     "offset": 11.506,
+     "duration": 3.083
+    },
+    {
+     "text": "まだ、やっていないこと。",
+     "role": "narration",
+     "offset": 14.91,
+     "duration": 1.514
+    },
+    {
+     "text": "歌は、そう言い切ります。",
+     "role": "narration",
+     "offset": 16.743,
+     "duration": 1.634
+    }
+   ],
+   "slide_duration": 19.278
+  },
+  {
+   "id": "s04",
+   "phrases": [
+    {
+     "text": "「できない」と言いかけたら、",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 1.661
+    },
+    {
+     "text": "「まだ、やっていない」と言い換えてみる。",
+     "role": "narration",
+     "offset": 2.431,
+     "duration": 2.353
+    },
+    {
+     "text": "それが、最初の一歩です。",
+     "role": "narration",
+     "offset": 5.104,
+     "duration": 1.879
+    }
+   ],
+   "slide_duration": 7.884
+  }
+ ]
+}

@@ -71,3 +71,34 @@ def record(quote, build_dir, provider):
     seg = {'provider': provider.name, 'scene_gap': V['scene_gap'], 'slides': slides}
     (Path(build_dir) / 'segments.json').write_text(json.dumps(seg, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     return seg
+
+
+LOCK = 'voice.lock.json'
+
+
+def matches(seg, quote):
+    """時刻の記録が、いまの台本（場面と句の文）と合っているか。台本を直したあとの古い記録を使わないため。"""
+    got = {s['id']: [p['text'] for p in s['phrases']] for s in seg.get('slides', [])}
+    return got == {sc['id']: [p['text'] for p in sc['phrases']] for sc in quote['scenes']}
+
+
+def load_timing(proj, quote):
+    """句の時刻。固定した記録（voice.lock.json）、なければ録ったまま（build/）。台本と合わないものは使わない。なければ None。"""
+    for p in (Path(proj) / LOCK, Path(proj) / 'build' / 'segments.json'):
+        if p.exists():
+            seg = json.loads(p.read_text(encoding='utf-8'))
+            if matches(seg, quote):
+                return seg
+    return None
+
+
+def drift(seg, lock):
+    """録り直した声と、固定した記録との、場面ごとの長さの差（秒）。"""
+    old = {s['id']: s['slide_duration'] for s in lock['slides']}
+    return {s['id']: round(s['slide_duration'] - old[s['id']], 2) for s in seg['slides'] if s['id'] in old}
+
+
+def write_lock(proj, seg):
+    keep = {'provider': seg['provider'], 'scene_gap': seg.get('scene_gap', 0.4),
+            'slides': [{'id': s['id'], 'phrases': s['phrases'], 'slide_duration': s['slide_duration']} for s in seg['slides']]}
+    (Path(proj) / LOCK).write_text(json.dumps(keep, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
