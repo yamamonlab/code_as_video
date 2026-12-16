@@ -19,8 +19,9 @@
         { "id": "n1", "kind": "note", "label": "人は名前で覚える", "fill": "blue", "to": "name", "pos": [1.0, -0.2], "at": [2, "名前"] },
         { "id": "ip", "kind": "chip", "label": "192.0.2.1", "fill": "red", "size": 40, "pos": [3.3, 1.35], "at": [2, "数字"] },
         { "id": "n2", "kind": "note", "label": "機械は数字で探す", "fill": "red", "to": "srv", "pos": [3.0, -0.2], "at": [2, "住所"] },
-        { "id": "dns", "kind": "box", "label": "DNS", "icon": "book", "fill": "yellow", "pos": [2.0, 1.75], "at": [3, "DNS"], "slot_at": [3, "この"] },
-        { "id": "book", "kind": "text", "label": "＝ インターネットの電話帳", "size": 50, "pos": [2.0, 2.45], "at": [4, "電話帳"] }
+        { "id": "dns", "kind": "box", "label": "DNS", "icon": "book", "fill": "yellow", "sub": "名前と住所の対応表", "pos": [2.0, 1.75], "at": [3, "DNS"], "slot_at": [3, "この"] },
+        { "id": "book", "kind": "text", "label": "＝ インターネットの電話帳", "size": 50, "pos": [2.0, 2.75], "at": [4, "電話帳"] },
+        { "id": "ok", "kind": "chip", "label": "これで、つながる", "fill": "green", "pos": [3.4, 2.0], "at": [4, "呼ばれ"] }
       ],
       "edges": [
         { "from": "you", "to": "name", "at": [0, "と打つと"] },
