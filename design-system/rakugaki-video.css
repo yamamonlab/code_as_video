@@ -1,0 +1,60 @@
+/* らくがき図解の動画 — 共通の見た目と動き（値の出どころは design-system/tokens.json と DESIGN.md）
+   手本は Excalidraw で描いた解説動画。白い地、手書きの書体（英数字 Excalifont、日本語 Xiaolai）、
+   パステルのべた塗りの箱。本物の引用だけ明朝（活字）にして、手書きの解説と見分ける。
+   動きは CSS @keyframes と calc(var(--scene-start) + Ns) の絶対時刻だけ（seek で同じコマになる）。 */
+@property --rkn { syntax: "<integer>"; initial-value: 0; inherits: false; }
+:root {
+  --ink: #1e1e1e; --ink-3: #868e96; --paper: #f9f8f6;
+  --font-hand: "Excalifont", "Xiaolai", sans-serif;
+  --font-doc: "Shippori Mincho", serif;
+}
+html, body { margin: 0; background: var(--paper); }
+html, body, #stage { width: 1920px; height: 1080px; overflow: hidden; }
+.slide { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; background: var(--paper); overflow: hidden;
+  font-family: var(--font-hand); color: var(--ink); }
+
+/* カメラ：図の世界（.cam）を動かす。要素が増えるたびに少しずつ引く。時刻は場面ごとの @keyframes cam-sNN */
+.cam { position: absolute; left: 0; top: 0; width: 10px; height: 10px; transform-origin: 0 0;
+  animation-duration: var(--scene-dur); animation-delay: var(--scene-start); animation-timing-function: linear; animation-fill-mode: both; }
+.cam svg.fig { position: absolute; left: 0; top: 0; overflow: visible; }
+
+/* 文字：1字ずつ打つ（各字が薄い状態から追いかけて濃くなる） */
+.rk-t { position: absolute; margin: 0; white-space: nowrap; color: var(--ink); }
+.rk-t.doc { font-family: var(--font-doc); }
+.rk-t.mute { color: var(--ink-3); }
+.rk-t i { font-style: normal; opacity: 0; animation: rk-char 0.1s linear both; }
+@keyframes rk-char { from { opacity: 0; } 40% { opacity: .35; } to { opacity: 1; } }
+
+/* 箱：薄い状態から、わずかに大きくなりながら現れる（0.18秒） */
+.rk-pop { opacity: 0; transform-box: fill-box; transform-origin: center; animation: rk-pop 0.18s ease-out both; }
+@keyframes rk-pop { from { opacity: .15; transform: scale(.9); } to { opacity: 1; transform: scale(1); } }
+.rk-in { opacity: 0; animation: rk-fade 0.3s ease-out both; }
+@keyframes rk-fade { from { opacity: 0; } to { opacity: 1; } }
+/* 受け取った箱が一瞬だけ濃く光る */
+.rk-glow { opacity: 0; animation: rk-glow 0.5s ease-out both; }
+@keyframes rk-glow { 0% { opacity: 0; } 30% { opacity: .55; } 100% { opacity: 0; } }
+
+/* 線：始点から終点へ引く（pathLength=1） */
+.rk-draw .s { stroke-dasharray: 1 1.02; stroke-dashoffset: 1.01; animation: rk-draw var(--pdur, 0.4s) cubic-bezier(.4,0,.3,1) both; }
+@keyframes rk-draw { from { stroke-dashoffset: 1.01; } to { stroke-dashoffset: 0; } }
+.rk-draw .f { opacity: 0; animation: rk-fade 0.25s ease-out both; }
+
+/* 流れ：線の上を小さな青い点が流れ続ける */
+.rk-flow { position: absolute; left: 0; top: 0; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: #339af0;
+  opacity: 0; offset-rotate: 0deg; animation: rk-flow 1.1s linear infinite; }
+@keyframes rk-flow { from { offset-distance: 0%; opacity: 1; } 90% { opacity: 1; } to { offset-distance: 100%; opacity: 0; } }
+
+/* 注目を絞る：話していない要素を白い幕で沈める */
+.rk-veil { position: absolute; background: #f9f8f6; opacity: 0; animation: rk-veil 0.35s ease-out both; }
+@keyframes rk-veil { from { opacity: 0; } to { opacity: .68; } }
+
+/* 数字が回って増える */
+.rk-count { counter-reset: n var(--rkn); animation: rk-count var(--dur, 0.9s) cubic-bezier(.2,.7,.3,1) both; }
+.rk-count::after { content: counter(n); }
+@keyframes rk-count { from { --rkn: 0; } to { --rkn: var(--to); } }
+
+/* 字幕（カメラの外。声の句ごとに出て、次の句の頭で消える） */
+.rk-sub { position: absolute; left: 0; right: 0; top: 968px; margin: 0; text-align: center; font-size: 40px; line-height: 60px; color: var(--ink);
+  opacity: 0; animation: rk-fade 0.2s ease-out both, rk-out 0.2s ease-in forwards; animation-delay: var(--d), var(--e); }
+@keyframes rk-out { from { opacity: 1; } to { opacity: 0; } }
+.rk-subbar { position: absolute; left: 0; right: 0; top: 940px; height: 140px; background: linear-gradient(to bottom, rgba(249,248,246,0), #f9f8f6 28%); }

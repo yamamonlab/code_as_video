@@ -1,0 +1,13 @@
+{
+  "name": "rakugaki-video",
+  "version": "0.1.0",
+  "description": "Hand-drawn explainer videos with AI narration, generated from a JSON script. HTML/CSS scenes rendered with HyperFrames.",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "test": "python3 -m unittest discover -s tests -t . -v"
+  },
+  "devDependencies": {
+    "hyperframes": "0.7.84"
+  }
+}

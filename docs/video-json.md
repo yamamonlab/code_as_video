@@ -1,0 +1,122 @@
+# video.json の書き方
+
+動画1本は、フォルダ1つと `video.json` 1つ。秒数を書く所はない。出る時刻は「どの句の、どの語で出るか」で決め、長さは録った声から測る。
+
+## 全体
+
+解説の動画は、`slug`、`title`、`scenes` があれば作れる（見本は `examples/dns-no-shikumi/`）。
+
+```json
+{
+  "slug": "dns-no-shikumi",
+  "title": "DNS のしくみ",
+  "sources": ["RFC 1034", "RFC 1035"],
+  "scenes": [ ... ]
+}
+```
+
+人物の言葉を引用する動画は、`person` と `quote` を足す（見本は `examples/yozan-nasebanaru/`）。
+
+```json
+{
+  "slug": "yozan-nasebanaru",
+  "title": "「為せば成る」の後半",
+  "person": { "name": "上杉鷹山", "years": "1751–1822", "portrait": null },
+  "quote": {
+    "lines": ["為せば成る　為さねば成らぬ何事も", "成らぬは人の為さぬなりけり"],
+    "circle": { "line": 1, "text": "為さぬ", "note": "＝やらない" },
+    "source": "上杉鷹山が家臣に示したと伝わる歌",
+    "attribution": "traditional"
+  },
+  "scenes": [ ... ]
+}
+```
+
+| 項目 | 意味 |
+|---|---|
+| `slug` | 英数字とハイフンの名前。動画のファイル名になる |
+| `sources` | 内容の根拠にした資料の名前の配列（任意）。台本の確認表に出る |
+| `person`、`quote` | 人物の言葉を引用する場面（`type` が `quote`）を使うときだけ書く。解説だけの動画には要らない |
+| `person.portrait` | 肖像を使うなら `{ "file": "portrait.jpg" }`。画像は動画のフォルダの `assets/` に置く。なければ `null` |
+| `quote.lines` | 画面に出す引用。1行が1要素。原文のまま書く |
+| `quote.circle` | 要の語。`line` 行目の `text` にマーカーと楕円を付け、`note` を手書きで添える |
+| `quote.source` | 出典。引用を使うなら必ず書く |
+| `quote.attribution` | `"sourced"`（出典で確かめられる）か `"traditional"`（伝承。「伝」の印が付く） |
+
+## 場面
+
+```json
+{
+  "id": "s03",
+  "type": "graph",
+  "headline": "17歳で継いだ、借金の藩",
+  "phrases": [
+    { "text": "鷹山が十七歳で継いだ米沢藩は、", "tts": "ようざんが じゅうななさいで ついだ 米沢藩は、" },
+    { "text": "大きな借金を抱えていました。" }
+  ],
+  "nodes": [ ... ], "edges": [ ... ], "states": [ ... ]
+}
+```
+
+| 項目 | 意味 |
+|---|---|
+| `type` | `graph`（図を1つずつ足す）か `quote`（人物の言葉の引用） |
+| `headline` | 左上の見出し。16字まで |
+| `phrases[].text` | 字幕に出る文。1句は 20 字前後 |
+| `phrases[].tts` | 声の道具に渡す読み。読み違える語だけ、かなに開く。なければ `text` を読む |
+| `phrases[].role` | `quote` にすると、引用として遅く読み、前後に長い間を置く |
+
+`quote` の場面は、`role` が `quote` の句を、`quote.lines` と同じ数だけ持つ。
+
+## 出る時刻（at）
+
+```json
+"at": [1, "借金", 0.2]
+```
+
+「1番目の句（0から数える）の『借金』という語が読まれる時、そこから 0.2 秒あと」。語は、その句の `text` に入っている文字列をそのまま書く。語の代わりに `"$"` と書くと句の終わり。3つ目は省ける。時刻は、句の長さを字数で割って求めた見積もりなので、0.2 秒ほどずれることがある。
+
+## 部品（nodes）
+
+どの部品も `id`、`kind`、`pos`、`at` を持つ。`pos` は `[列, 行]` のマス目（小数も可）。1列は 540px、1行は 290px。
+
+| kind | 見た目 | 項目 |
+|---|---|---|
+| `box` | 色の箱と字 | `label`、`fill`（色の役）、`sub`（箱の下の小さい字）、`slot_at`（先に点線の空き枠を出す時刻）、`w`、`h`、`size` |
+| `stick` | 棒人間 | `label`、`pose`（`stand`、`hand`、`walk`、`sit`）、`h` |
+| `pile` | 積み上がる札 | `items`（札の字の配列）、`fill`、`every`（1枚ごとの間隔の秒）、`label` |
+| `counter` | 数え上がる数字 | `to`（目的の数）、`unit`、`fill`、`label`、`dur` |
+| `text` | 枠のない手書きの字 | `label`、`fill`、`size` |
+| `cite` | 原文の引用（活字の札） | `label`、`source`、`w` |
+
+`fill` は blue、green、yellow、red、purple、orange、gray、white。使い分けは `design-system/DESIGN.md`。
+
+## 矢印（edges）
+
+```json
+{ "from": "a", "to": "b", "label": "言い換える", "at": [1, "言い換えて"], "flow": true }
+```
+
+`from` から `to` へ 0.4 秒で伸びる。`label` は伸びきったあとに出る。`flow` を付けると青い点が流れ続ける。`color` で線の色を変えられる。
+
+## 状態（states）
+
+```json
+{ "node": "a", "to": "strike", "at": [1, "言い換えて", 0.4] }
+```
+
+| to | 起きること |
+|---|---|
+| 色の役（`red` など） | 箱がその色に変わる。`red` は × も付く（`"cross": false` で消せる） |
+| `dim` | 白い幕で沈める |
+| `strike` | 取り消し線 |
+| `circle` | 赤い丸で囲む |
+| `check` | 緑のチェック |
+
+## 確かめ方
+
+```bash
+python3 -m rakugaki check <動画のフォルダ>
+```
+
+語が句にない、部品の名前が違う、出典がない、といった誤りを全部ならべて返す。

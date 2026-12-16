@@ -1,0 +1,9 @@
+# 作るたびに出るもの（音声・動画・絞った書体）は Git に入れない
+build/
+.cache/
+node_modules/
+__pycache__/
+*.pyc
+.env
+.env.*
+.DS_Store
