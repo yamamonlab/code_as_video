@@ -290,6 +290,8 @@ def node_crowd(st, n, t):
         st.svg.append(popped(S.stick(px, foot, h=fig, pose=pose, seed=n['seed'] + i, stroke=INK, sw=3), t + i * every))
     if n.get('label'):
         st.typed(n['label'], cx - 220, y0 + h + 4, 38, t + 0.2, width=440, align='center', cls='mute')
+        lw = tw(n['label'], 38)
+        st.labels.append((f"{n['id']} の字", (cx - lw / 2, y0 + h + 4, lw, 52)))
     st.seen(t, x0, y0, w, h + (56 if n.get('label') else 0))
     return (x0, y0, w, h)
 
@@ -304,6 +306,8 @@ def node_bar(st, n, t):
     if n.get('label'):
         lw = tw(n['label'], 38)
         st.typed(n['label'], x - lw - 22, cy - 38 * 0.68, 38, t, cls='mute')
+        st.labels.append((f"{n['id']} の字", (x - lw - 22, cy - 26, lw, 52)))
+    st.labels.append((f"{n['id']} の数字", (x + w + 18, cy - 30, 110, 60)))
     st.svg.append(f'<rect class="rk-grow" x="{x + 5:.0f}" y="{y + 5:.0f}" width="{(w - 10) * to / 100:.0f}" height="{h - 10}" rx="8" fill="{fill}" style="--dur:{dur}s;animation-delay:{T(t + 0.1)}"/>')
     st.svg.append(popped(S.box(x, y, w, h, seed=n['seed'], fill='none', stroke=INK, sw=3, r=12), t))
     st.html.append(f'<p class="rk-t rk-in" style="left:{x + w + 18:.0f}px;top:{cy - 34:.0f}px;font-size:44px;line-height:60px;color:{deep};animation-delay:{T(t)}">'
@@ -361,8 +365,7 @@ def edge(st, e, boxes, k):
     else:
         st.svg.append(drawn(S.arrow([(x1, y1), (x2, y2)], seed=400 + k, stroke=color, sw=SW, head=22, dash='12 10' if e.get('dash') else None), t, 0.4))
     st.seen(t, min(x1, x2), min(y1, y2), abs(x2 - x1), abs(y2 - y1))
-    if not e.get('bend'):
-        st.lines.append((e['from'], e['to'], x1, y1, x2, y2))
+    st.lines.append((e['from'], e['to'], x1, y1, x2, y2, e.get('bend') or 0))
     if e.get('label'):   # 伸びきるとラベルが付く
         w = tw(e['label'], 40)
         # ラベルは線の脇に置く（線と重ならないよう、線に直角の向きへずらす。曲げた線はふくらんだ側）
@@ -527,12 +530,17 @@ def layout_issues(q, sc, seg, idx=0):
         for nb, b in named[i + 1:]:
             if hit(a, b):
                 out.append(f'{sc["id"]}: 「{na}」と「{nb}」が重なっている')
-    for f, t, ax, ay, bx, by in st.lines:   # 矢印が、つないでいない部品の上を通っていないか
-        for nb, b in list(st.boxes.items()) + [l for l in st.labels if l[0] != f'{f}→{t} の字']:
+    for f, t, ax, ay, bx, by, bend in st.lines:   # 矢印（曲げたものも）が、つないでいない部品の上を通っていないか
+        ln = max(((bx - ax) ** 2 + (by - ay) ** 2) ** 0.5, 1)
+        qx, qy = (ax + bx) / 2 - (by - ay) / ln * ln * bend, (ay + by) / 2 + (bx - ax) / ln * ln * bend   # 曲線の制御点
+        own = (f'{f}→{t} の字', f'{f} の字', f'{t} の字', f'{f} の数字', f'{t} の数字', f'{f} の下の字', f'{t} の下の字')
+        for nb, b in list(st.boxes.items()) + [l for l in st.labels if l[0] not in own]:
             if nb in (f, t):
                 continue
             for k in range(1, 20):
-                px, py = ax + (bx - ax) * k / 20, ay + (by - ay) * k / 20
+                u = k / 20
+                px = (1 - u) ** 2 * ax + 2 * u * (1 - u) * qx + u * u * bx
+                py = (1 - u) ** 2 * ay + 2 * u * (1 - u) * qy + u * u * by
                 if b[0] + 6 < px < b[0] + b[2] - 6 and b[1] + 6 < py < b[1] + b[3] - 6:
                     out.append(f'{sc["id"]}: 矢印「{f}→{t}」が「{nb}」の上を通っている')
                     break

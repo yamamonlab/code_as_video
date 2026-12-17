@@ -83,6 +83,10 @@ def main(argv=None):
     if a.command == 'new':
         return _new(proj, a.like)
     q = json.loads((proj / 'video.json').read_text(encoding='utf-8'))
+    bad = check.names(q)   # ファイル名に使う名前は、どの命令でも先に確かめる
+    if bad:
+        print('\n'.join('NG  ' + e for e in bad), file=sys.stderr)
+        return 1
     build = proj / 'build'
     steps = ['check', 'script', 'voice', 'build', 'render', 'frames'] if a.command == 'all' else [a.command]
     strict = a.strict or (a.command == 'all' and not a.draft)

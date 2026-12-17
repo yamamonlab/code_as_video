@@ -24,7 +24,7 @@ from fontTools.ttLib import TTFont
 
 EXCALIDRAW = '@excalidraw/excalidraw@0.18.1'
 XIAOLAI = '@fontsource/xiaolai@5.2.1'
-SHIPPORI = 'https://raw.githubusercontent.com/google/fonts/main/ofl/shipporimincho/ShipporiMincho-SemiBold.ttf'
+SHIPPORI = 'https://raw.githubusercontent.com/google/fonts/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/shipporimincho/ShipporiMincho-SemiBold.ttf'
 
 
 LOCK = json.loads((Path(__file__).resolve().parent.parent / 'versions.lock.json').read_text(encoding='utf-8'))['fonts']

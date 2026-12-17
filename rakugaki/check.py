@@ -1,6 +1,27 @@
 """video.json を、声を録る前に確かめる。直す所を全部ならべて返す。"""
+import re
+
 from .scenes import NODES, PAL, SCENES
 from .sketch import ICONS
+
+NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]{0,63}')   # ファイル名と HTML の id に使う名前
+CROWD_MAX = 24
+
+
+def _num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def names(q):
+    """slug と場面の id が、ファイル名と HTML の id に使って安全な字だけか。声や絵を作る前に必ず確かめる。"""
+    errs = []
+    if not isinstance(q.get('slug'), str) or not NAME.fullmatch(q['slug']):
+        errs.append('slug は英数字と - _ だけ（先頭は英数字、64字まで）')
+    for sc in q.get('scenes') or []:
+        sid = sc.get('id') if isinstance(sc, dict) else None
+        if not isinstance(sid, str) or not NAME.fullmatch(sid):
+            errs.append(f'場面の id「{sid}」は英数字と - _ だけ（先頭は英数字、64字まで）')
+    return errs
 
 STATES = tuple(PAL) + ('dim', 'strike', 'circle', 'check')
 
@@ -24,6 +45,7 @@ def check(q):
     for k in ('slug', 'title', 'scenes'):
         if k not in q:
             errs.append(f'video.json に {k} がない')
+    errs += names(q)
     if errs:
         return errs
     if any(sc.get('type') == 'quote' for sc in q['scenes']):   # 引用の場面があるときだけ、人物と引用が要る
@@ -73,6 +95,20 @@ def check(q):
                 errs.append(f'{w}: to の「{n["to"]}」は、この注より前に書いた部品の名前にする')
             if 'pos' not in n:
                 errs.append(f'{w}: pos がない')
+            elif not (isinstance(n['pos'], list) and len(n['pos']) == 2 and all(_num(v) for v in n['pos'])):
+                errs.append(f'{w}: pos は [横, 縦] の数2つ')
+            if n.get('kind') in ('bar', 'counter') and 'to' in n and not _num(n['to']):
+                errs.append(f'{w}: to は数にする')
+            if n.get('kind') == 'pile' and 'items' in n and not (isinstance(n['items'], list) and n['items']):
+                errs.append(f'{w}: items は1つ以上の並び')
+            if n.get('kind') == 'crowd' and 'n' in n:
+                if not (isinstance(n['n'], int) and not isinstance(n['n'], bool) and 1 <= n['n'] <= CROWD_MAX):
+                    errs.append(f'{w}: n は 1〜{CROWD_MAX} の整数（それより多い量は bar か counter で見せる）')
+                fig = n.get('h', 120)
+                if not all(_num(n.get(f, 1)) for f in ('h', 'dx', 'dy', 'cols')) or n.get('cols', 4) < 1:
+                    errs.append(f'{w}: h / dx / dy / cols は数にする')
+                elif n.get('dx', 84) < fig * 0.5 or n.get('dy', 150) < fig:
+                    errs.append(f'{w}: 人が重なる。dx は h の半分以上、dy は h 以上にする')
             _at(errs, w, n.get('at'), ph)
             nodes[n.get('id')] = n
         for i, e in enumerate(sc.get('edges', [])):
