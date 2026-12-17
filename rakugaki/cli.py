@@ -25,7 +25,7 @@ def _new(proj, like):
     from .check import NAME
     from .scenes import ROOT
     if not NAME.fullmatch(proj.name):
-        print(f'NG  フォルダの名前「{proj.name}」は英数字と - _ だけにする（動画のファイル名になる）', file=sys.stderr)
+        print(f'NG  フォルダの名前「{proj.name}」は英数字と - _ だけにする（先頭は英数字、64字まで。動画のファイル名になる）', file=sys.stderr)
         return 1
     if proj.exists() and any(proj.iterdir()):
         print(f'NG  {proj} にはもう中身がある', file=sys.stderr)

@@ -35,7 +35,7 @@ def T(x):
 
 
 def esc(s):
-    return s.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+    return s.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;').replace('"', '&quot;').replace("'", '&#39;')
 
 
 def tw(text, size):
@@ -388,7 +388,7 @@ def edge(st, e, boxes, k):
 
 def state(st, s, boxes, nodes, k):
     """色や印で状態を変える。"""
-    t = st.at(s['at'])
+    t = st.at(s.get('at'))
     x, y, w, h = boxes[s['node']]
     n = nodes[s['node']]
     to = s['to']
@@ -441,7 +441,7 @@ def scene_quote(q, sc, st, idx):
     else:
         st.svg.append(popped(S.avatar(ax, ay, r=r, seed=61, ring=INK), t0))
     name_end = st.typed(person['name'], ax - 200, ay + r + 18, 50, t0 + 0.2, width=400, align='center')
-    st.typed(person['years'], ax - 200, ay + r + 86, 34, name_end, width=400, align='center', cls='mute')
+    st.typed(person.get('years', ''), ax - 200, ay + r + 86, 34, name_end, width=400, align='center', cls='mute')
     st.seen(t0, ax - 200, ay - r, 400, 2 * r + 130)
     if quote.get('attribution') == 'traditional':
         st.svg.append(drawn(S.ellipse(ax + r + 10, ay - r + 20, 34, 34, seed=62, fill='#fff', stroke=PAL['red'][1], sw=4), name_end + 0.2, 0.3))

@@ -162,6 +162,52 @@ class Parts(unittest.TestCase):
         for q in ([], {'slug': 'x', 'title': 'x', 'scenes': 5}, {'slug': 'x', 'title': 'x', 'scenes': ['x']}):
             self.assertNotEqual(check.check(q), [])
 
+    def test_person_and_quote_values_are_checked(self):
+        base = load(next(p for p in EXAMPLES if 'yozan' in str(p)))
+        evil = 'x.jpg" onerror="alert(1)'
+        for change in (lambda q: q['person'].update(portrait={'file': evil}), lambda q: q['person'].update(portrait={'file': '../x.jpg'}),
+                       lambda q: q.update(person='x'), lambda q: q.update(quote=[]), lambda q: q['quote'].update(circle={}),
+                       lambda q: q['quote'].update(circle={'line': 99, 'text': 'x', 'note': 'y'}),
+                       lambda q: next(sc for sc in q['scenes'] if sc['type'] == 'quote').update(person_at=['x']),
+                       lambda q: next(sc for sc in q['scenes'] if sc['type'] == 'quote').update(person_at=[]),
+                       lambda q: next(sc for sc in q['scenes'] if sc['type'] == 'quote').update(person_at='x')):
+            q = json.loads(json.dumps(base))
+            change(q)
+            self.assertNotEqual(check.check(q), [])
+        self.assertEqual(scenes.esc('a"b\'c'), 'a&quot;b&#39;c')
+
+    def test_whatever_passes_check_can_be_built(self):
+        """値を1つずつ壊しても、check は例外を出さず、通したものは必ず組み立てられ、細工した字はそのまま HTML に出ない。"""
+        evil = '"><script>x</script>'
+        junk = (None, evil, -1, 1e308, float('nan'), [], {})
+
+        def walk(v, path=()):
+            if isinstance(v, dict):
+                for k in v:
+                    yield path + (k,)
+                    yield from walk(v[k], path + (k,))
+            elif isinstance(v, list):
+                for i in range(len(v)):
+                    yield path + (i,)
+                    yield from walk(v[i], path + (i,))
+        for p in EXAMPLES:
+            base = load(p)
+            base['scenes'] = [sc for sc in base['scenes'] if sc['type'] == 'quote'] or base['scenes'][-1:]   # 速さのため、引用の場面と、解説の場面1つ
+            self.assertEqual(check.check(base), [], p)
+            for path in list(walk(base)):
+                for j in junk:
+                    q = json.loads(json.dumps(base))
+                    at = q
+                    for k in path[:-1]:
+                        at = at[k]
+                    at[path[-1]] = j
+                    if check.check(q):
+                        continue
+                    check.quality(q)
+                    seg = {x['id']: x for x in check.estimate_segments(q)['slides']}
+                    html = ''.join(scenes.render_scene(q, sc, seg[sc['id']], i) for i, sc in enumerate(q['scenes']))
+                    self.assertNotIn('<script', html, path)
+
     def test_density_flags_thin_scene(self):
         sc = self.scene()
         sc['nodes'], sc['edges'], sc['states'] = sc['nodes'][:1], [], []
