@@ -45,12 +45,13 @@ html, body, #stage { width: 1920px; height: 1080px; overflow: hidden; }
 .g-accent .fd-card { border-color: var(--ink); }
 
 /* 飛ぶ札：候補の場所から、弧を描いて文の中へ */
-.fd-fly { opacity: 0; animation: fd-fly 1s cubic-bezier(.45,0,.25,1) both; }
+.fd-fly { opacity: 0; animation: fd-fly .82s cubic-bezier(.4,0,.3,1) forwards; }
+/* 本家の再現で測った軌道：その場で持ち上がり、パネルの上を低く進み、最後に列へ上がって収まる */
 @keyframes fd-fly {
-  0% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(var(--s)) rotate(0deg); }
-  8% { opacity: 1; }
-  50% { opacity: 1; transform: translate(calc(var(--dx) * .45), calc(var(--dy) * .45 - 70px)) scale(1.12) rotate(7deg); }
-  88% { transform: translate(0, 6px) scale(1.04) rotate(0deg); }
+  0% { opacity: 1; transform: translate(var(--dx), var(--dy)) scale(var(--s)); }
+  15% { opacity: 1; transform: translate(var(--dx), calc(var(--dy) - 30px)) scale(max(calc(var(--s) * 1.45), 1.2)) rotate(-5deg); }
+  55% { transform: translate(calc(var(--dx) * .5), calc(var(--dy) * .85)) scale(1.42) rotate(5deg); }
+  80% { transform: translate(calc(var(--dx) * .12), calc(var(--dy) * .45)) scale(1.32) rotate(4deg); }
   100% { opacity: 1; transform: translate(0, 0) scale(1) rotate(0deg); } }
 
 /* 黒い処理の箱 */

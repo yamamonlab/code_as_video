@@ -32,6 +32,7 @@ class Board:
         self.sid, self.ph, self.dur = sid, ph, dur
         self.rects, self.html, self.svg = {}, [], []
         self.outs, self.extra = {}, {}      # fly が決める：札が消える時刻、候補に付く状態
+        self.css = []
 
     def at(self, spec, default=None):
         if spec is None:
@@ -52,10 +53,12 @@ class Board:
                 t += p['duration'] * i / max(len(p['text']), 1)
         return t + (spec[2] if len(spec) > 2 else 0)
 
-    def put(self, x, y, w, h, inner, t=None, out=None, anim='fd-pop', extra=''):
-        """外側（場所と消える時刻）と内側（出方）に分けて置く。"""
+    def put(self, x, y, w, h, inner, t=None, out=None, anim='fd-pop', extra='', slide=None):
+        """外側（場所と消える時刻）と内側（出方）に分けて置く。slide は外側の動き（列のそろえ直し）。"""
         o = f' out" style="left:{x:.0f}px;top:{y:.0f}px;width:{w:.0f}px;height:{h:.0f}px;--o:{T(out)}' if out is not None else \
             f'" style="left:{x:.0f}px;top:{y:.0f}px;width:{w:.0f}px;height:{h:.0f}px'
+        if slide:
+            o = f'" style="left:{x:.0f}px;top:{y:.0f}px;width:{w:.0f}px;height:{h:.0f}px;{slide}'
         a = f'class="{anim}" style="width:100%;height:100%;position:relative;animation-delay:{T(t)};{extra}"' if t is not None else \
             f'style="width:100%;height:100%;position:relative;{extra}"'
         self.html.append(f'<div class="fd-x{o}"><div {a}>{inner}</div></div>')
@@ -88,6 +91,8 @@ def layout(b, items):
                 h = round(size * 1.6)
                 b.rects[f"{it['id']}.{c['id']}"] = (it['x'] + 44, it['y'] + 44 + i * rh, tw(c['text'], size) + 52, h)
             b.rects[it['id']] = (it['x'], it['y'], it['w'], it['h'])
+        elif ty == 'logo':
+            b.rects[it['id']] = (it['x'], it['y'], it['w'], it['h'])
         elif 'id' in it and all(k in it for k in 'xywh'):
             b.rects[it['id']] = (it['x'], it['y'], it['w'], it['h'])
     for it in items:
@@ -100,14 +105,49 @@ def layout(b, items):
 # ---- 部品 ----
 
 def row(b, it):
+    """札の列。札が増えたり抜けたりするたびに、出ている札だけで中央にそろえ直す（0.12 秒で滑る）。"""
     size = it.get('size', K['size'])
     row_out = b.at(it.get('out'))
-    for c in it['cards']:
-        key = f"{it['id']}.{c['id']}"
-        x, y, w, h = b.rects[key]
-        states = [(s['state'], b.at(s['at'], 0), b.at(s.get('until'))) for s in it.get('states', []) if s['card'] == c['id']]
-        out = b.outs.get(key, b.at(c.get('out'), row_out))
-        b.put(x, y, w, h, card_html(c['text'], size, states, sub=c.get('sub')), b.at(c.get('at', it.get('at'))), out)
+    keys = [f"{it['id']}.{c['id']}" for c in it['cards']]
+    ws = {k: b.rects[k][2] for k in keys}
+    h = b.rects[keys[0]][3]
+    span = {}
+    for c, k in zip(it['cards'], keys):
+        a = b.at(c.get('at', it.get('at')))
+        o = b.outs.get(k, b.at(c.get('out'), row_out))
+        span[k] = (a if a is not None else -1, o)
+    events = sorted({t for k, (a, o) in span.items() for t in (a, None if k in b.outs else o) if t is not None and t >= 0})
+    cx = it.get('cx', W / 2)
+    def lay(t):   # 飛んできた札に入れ替わる札（b.outs）は、場所を空けたままにする
+        live = [k for k in keys if span[k][0] <= t and (k in b.outs or span[k][1] is None or span[k][1] > t)]
+        total = sum(ws[k] for k in live) + K['gap'] * max(len(live) - 1, 0)
+        x, pos = cx - total / 2, {}
+        for k in live:
+            pos[k] = x; x += ws[k] + K['gap']
+        return pos
+    layouts = [(-1, lay(-1))] + [(t, lay(t)) for t in events]
+    it.setdefault('_final', {}).update(layouts[-1][1])
+    dur = max(b.dur, .1)
+    for c, k in zip(it['cards'], keys):
+        x0, y, w, hh = b.rects[k]
+        xs = [(t, L.get(k)) for t, L in layouts]
+        known = [x for _, x in xs if x is not None]
+        first = known[0] if known else x0
+        b.rects[k] = (layouts[-1][1].get(k, first), y, w, hh)   # 矢印や飛ぶ札が使う、最後の場所
+        frames, last = [f'0%{{left:{first:.1f}px}}'], first
+        for t, x in xs[1:]:
+            if x is None or abs(x - last) < .5:
+                continue
+            frames.append(f'{max(t, 0) / dur * 100:.3f}%{{left:{last:.1f}px}}')
+            frames.append(f'{min((t + .12) / dur * 100, 100):.3f}%{{left:{x:.1f}px}}')
+            last = x
+        name = f"rw_{b.sid}_{it['id']}_{c['id']}".replace('.', '_')
+        b.css.append(f'@keyframes {name}{{{"".join(frames)}100%{{left:{last:.1f}px}}}}')
+        states = [(st['state'], b.at(st['at'], 0), b.at(st.get('until'))) for st in it.get('states', []) if st['card'] == c['id']]
+        a, o = span[k]
+        b.put(first, y, w, hh, card_html(c['text'], size, states, sub=c.get('sub')), a if a >= 0 else None, o,
+              slide=f'animation-name:{name}{",fd-out" if o is not None else ""};animation-duration:{dur:.2f}s{",.25s" if o is not None else ""};'
+                    f'animation-delay:var(--scene-start){","+T(o) if o is not None else ""};animation-timing-function:linear;animation-fill-mode:both{",forwards" if o is not None else ""}')
 
 
 def box(b, it):
@@ -126,7 +166,7 @@ def panel(b, it):
     for c in it['cands']:
         key = f"{it['id']}.{c['id']}"
         x, y, w, h = b.rects[key]
-        t = b.at(c.get('at'), t0)
+        t = b.at(c.get('at'), (t0 + it.get('stagger', .08) * it['cands'].index(c)) if t0 is not None else None)
         states = list(b.extra.get(key, []))
         is_win = bool(win and win['cand'] == c['id'])
         if is_win:
@@ -200,6 +240,15 @@ def arrow(b, it):
                  f'<path d="M {h1[0]:.0f} {h1[1]:.0f} L {x2:.0f} {y2:.0f} L {h2[0]:.0f} {h2[1]:.0f}" fill="none" stroke="{col}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" pathLength="1" class="fd-draw" style="{st(t + .4, .15)}"/>')
 
 
+def logo(b, it):
+    """黒い箱の中の白い札に、画像（ロゴ）と名前。画像は動画のフォルダの assets/ に置き、リポジトリには入れない。"""
+    img = f'<img src="{esc(it["src"])}" alt="" style="height:{it.get("img_h", 96)}px;width:auto;flex:none">' if it.get('src') else ''
+    name = f'<span style="font-family:var(--gothic);font-size:{it.get("size", 60)}px;color:var(--ink);white-space:nowrap">{esc(it.get("label", ""))}</span>' if it.get('label') else ''
+    inner = (f'<div class="fd-box"><div style="position:absolute;inset:{it.get("inset", 52)}px {it.get("inset", 52) - 8}px;border-radius:18px;background:#fff;'
+             f'display:flex;align-items:center;justify-content:center;gap:22px">{img}{name}</div></div>')
+    b.put(it['x'], it['y'], it['w'], it['h'], inner, b.at(it.get('at')), b.at(it.get('out')))
+
+
 def word(b, it):
     size = it.get('size', 120)
     w = tw(it['text'], size)
@@ -246,7 +295,7 @@ def num(b, it):
     b.put(it['x'], it['y'], tw(it['text'], size), size, f'<div class="{cls}" style="font-size:{size}px;left:0;top:0">{esc(it["text"])}</div>', b.at(it['at']), b.at(it.get('out')), anim='fd-in')
 
 
-ITEMS = {'row': row, 'box': box, 'panel': panel, 'fly': fly, 'arcs': arcs, 'arrow': arrow, 'word': word, 'pill': pill,
+ITEMS = {'logo': logo, 'row': row, 'box': box, 'panel': panel, 'fly': fly, 'arcs': arcs, 'arrow': arrow, 'word': word, 'pill': pill,
          'big': big, 'lead': lead, 'mini': mini, 'num': num}
 
 
@@ -258,7 +307,8 @@ def render_scene(q, sc, seg, idx):
         b.put(64, 54, 104, 104, f'<div class="fd-step">{sc["step"]}</div>', b.at(sc.get('step_at'), 0.15))
     for it in sc['items']:
         ITEMS[it['type']](b, it)
-    return (f'<section class="slide g-{sc.get("ground", "paper")}" id="{sid}" data-composition-id="{sid}" data-no-timeline\n'
+    css = f'<style>{"".join(b.css)}</style>\n' if b.css else ''
+    return css + (f'<section class="slide g-{sc.get("ground", "paper")}" id="{sid}" data-composition-id="{sid}" data-no-timeline\n'
             f'         data-start="{{{{START}}}}" data-duration="{{{{DUR}}}}" data-scene-type="board"\n'
             f'         style="--scene-start:{{{{START}}}}s;--scene-dur:{{{{DUR}}}}s" aria-roledescription="slide">\n'
             f'  <div class="cam">\n  <svg class="fig" width="{W}" height="{H}" aria-hidden="true">{"".join(b.svg)}</svg>\n  '

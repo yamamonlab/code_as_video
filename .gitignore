@@ -8,3 +8,5 @@ __pycache__/
 .env.*
 .DS_Store
 styles/*/examples/*/build/
+# ロゴなど、他社の画像は入れない（見本の自作アイコンだけ例外）
+videos/*/assets/

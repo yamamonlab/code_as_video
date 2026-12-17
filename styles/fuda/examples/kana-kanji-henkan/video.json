@@ -370,15 +370,16 @@
      ]
     },
     {
-     "type": "box",
+     "type": "logo",
      "id": "dic",
      "x": 230,
      "y": 590,
-     "w": 400,
-     "h": 230,
+     "w": 460,
+     "h": 240,
+     "src": "assets/dict-icon.svg",
      "label": "辞書",
-     "small": "読み → 言葉",
-     "size": 84,
+     "size": 64,
+     "img_h": 84,
      "at": [
       0,
       "辞書"
@@ -573,15 +574,16 @@
      ]
     },
     {
-     "type": "box",
+     "type": "logo",
      "id": "dic",
      "x": 230,
      "y": 590,
-     "w": 400,
-     "h": 230,
+     "w": 460,
+     "h": 240,
+     "src": "assets/dict-icon.svg",
      "label": "辞書",
-     "small": "読み → 言葉",
-     "size": 84,
+     "size": 64,
+     "img_h": 84,
      "at": "start"
     },
     {
