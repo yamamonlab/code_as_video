@@ -86,3 +86,11 @@ html, body, #stage { width: 1920px; height: 1080px; overflow: hidden; }
 .fd-big b { color: #6f95e8; font-weight: inherit; }
 .g-accent .fd-big b { color: #fff; }
 .fd-lead { font-family: var(--serif); white-space: nowrap; line-height: 1; opacity: .85; }
+
+/* 画像。sticker は白いフチと影（切り抜きの PNG は輪郭に沿う）、circle は丸く切って墨の枠 */
+.fd-img { display: block; }
+.fd-img.sticker { filter: drop-shadow(0 0 0 #fff) drop-shadow(5px 0 0 #fff) drop-shadow(-5px 0 0 #fff) drop-shadow(0 5px 0 #fff) drop-shadow(0 -5px 0 #fff) drop-shadow(0 12px 14px rgba(20,22,27,.22)); }
+.fd-img.circle { box-sizing: border-box; border-radius: 50%; border: 5px solid var(--ink); box-shadow: 0 0 0 5px #fff, 0 12px 18px rgba(20,22,27,.22); background: #fff; }
+.fd-cap { position: absolute; left: -40%; right: -40%; top: 100%; margin-top: 18px; text-align: center; font-family: var(--serif); color: var(--ink); white-space: nowrap; line-height: 1.1; }
+.g-ink .fd-cap, .g-accent .fd-cap { color: #fff; }
+.fd-ico { display: block; width: auto; margin-right: .2em; flex: none; }

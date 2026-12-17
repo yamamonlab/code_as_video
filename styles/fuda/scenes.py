@@ -24,7 +24,7 @@ def esc(s):
 
 
 def tw(text, size):
-    return sum(size if ord(c) > 0x2e7f else size * 0.56 for c in str(text))
+    return sum(size if ord(c) > 0x2e7f else size * 0.62 for c in str(text))
 
 
 class Board:
@@ -64,12 +64,18 @@ class Board:
         self.html.append(f'<div class="fd-x{o}"><div {a}>{inner}</div></div>')
 
 
-def card_html(text, size, states=(), cls='', sub=None):
+def icon(src, size):
+    return f'<img class="fd-ico" src="{esc(src)}" alt="" style="height:{size * .82:.0f}px">' if src else ''
+
+
+def card_html(text, size, states=(), cls='', sub=None, img=None):
     def d0(d):   # 0 秒の状態は、場面の頭からその色（切り替えの瞬きを出さない）
         return 'calc(var(--scene-start) - 1s)' if not d else T(d)
     st = ''.join(f'<span class="st {s}" style="--d:{d0(d)}{f";--e:{T(e)}" if e is not None else ""}">{esc(text)}</span>' for s, d, e in states)
     sb = f'<span class="fd-sub">{esc(sub)}</span>' if sub is not None else ''
-    return f'<div class="fd-card {cls}" style="font-size:{size}px">{esc(text)}{st}</div>{sb}'
+    if img:   # 画像つきの札：色の切り替えでも画像は残す
+        st = st.replace(f'>{esc(text)}</span>', f'>{icon(img, size)}{esc(text)}</span>')
+    return f'<div class="fd-card {cls}" style="font-size:{size}px">{icon(img, size)}{esc(text)}{st}</div>{sb}'
 
 
 # ---- 配置（先に全部の場所を決める。fly や arcs が、ほかの部品の場所を使うため） ----
@@ -80,7 +86,7 @@ def layout(b, items):
         if ty == 'row':
             size = it.get('size', K['size'])
             h = round(size * K['height'] / K['size'])
-            ws = [max(tw(c['text'], size) + 2 * K['pad_x'] * size / K['size'], h * .8) for c in it['cards']]
+            ws = [max(tw(c['text'], size) + 2 * K['pad_x'] * size / K['size'] + (size * .82 * c.get('img_w', 1) + size * .2 if c.get('img') else 0), h * .8) for c in it['cards']]
             x = it.get('cx', W / 2) - (sum(ws) + K['gap'] * (len(ws) - 1)) / 2
             for c, w in zip(it['cards'], ws):
                 b.rects[f"{it['id']}.{c['id']}"] = (x, it['y'], w, h)
@@ -89,8 +95,10 @@ def layout(b, items):
             size, rh = it.get('size', 56), it.get('row_h', 112)
             for i, c in enumerate(it['cands']):
                 h = round(size * 1.6)
-                b.rects[f"{it['id']}.{c['id']}"] = (it['x'] + 44, it['y'] + 44 + i * rh, tw(c['text'], size) + 52, h)
+                b.rects[f"{it['id']}.{c['id']}"] = (it['x'] + 44, it['y'] + 44 + i * rh, tw(c['text'], size) + 52 + (size * 1.02 * c.get('img_w', 1) if c.get('img') else 0), h)
             b.rects[it['id']] = (it['x'], it['y'], it['w'], it['h'])
+        elif ty == 'image' and it.get('id'):
+            b.rects[it['id']] = (it['x'], it['y'], it['w'], it.get('h', it['w']))
         elif ty == 'logo':
             b.rects[it['id']] = (it['x'], it['y'], it['w'], it['h'])
         elif 'id' in it and all(k in it for k in 'xywh'):
@@ -145,7 +153,7 @@ def row(b, it):
         b.css.append(f'@keyframes {name}{{{"".join(frames)}100%{{left:{last:.1f}px}}}}')
         states = [(st['state'], b.at(st['at'], 0), b.at(st.get('until'))) for st in it.get('states', []) if st['card'] == c['id']]
         a, o = span[k]
-        b.put(first, y, w, hh, card_html(c['text'], size, states, sub=c.get('sub')), a if a >= 0 else None, o,
+        b.put(first, y, w, hh, card_html(c['text'], size, states, sub=c.get('sub'), img=c.get('img')), a if a >= 0 else None, o,
               slide=f'animation-name:{name}{",fd-out" if o is not None else ""};animation-duration:{dur:.2f}s{",.25s" if o is not None else ""};'
                     f'animation-delay:var(--scene-start){","+T(o) if o is not None else ""};animation-timing-function:linear;animation-fill-mode:both{",forwards" if o is not None else ""}')
 
@@ -160,8 +168,10 @@ def panel(b, it):
     t0, out = b.at(it.get('at')), b.at(it.get('out'))
     size = it.get('size', 56)
     b.put(it['x'], it['y'], it['w'], it['h'], '<div class="fd-panel"></div>', t0, out)
-    bx = it['x'] + it.get('bar_x', 330)
-    bw = it['w'] - it.get('bar_x', 330) - 210
+    widest = max(b.rects[f"{it['id']}.{c['id']}"][2] for c in it['cands'])
+    bar_x = it.get('bar_x', max(330, 44 + widest + 40))   # 札が広いときは、バーを右へずらす
+    bx = it['x'] + bar_x
+    bw = it['w'] - bar_x - 210
     win = it.get('win')
     for c in it['cands']:
         key = f"{it['id']}.{c['id']}"
@@ -171,7 +181,7 @@ def panel(b, it):
         is_win = bool(win and win['cand'] == c['id'])
         if is_win:
             states.insert(0, ('accent', b.at(win['at']), None))
-        b.put(x, y, w, h, card_html(c['text'], size, states), t, out)
+        b.put(x, y, w, h, card_html(c['text'], size, states, img=c.get('img')), t, out)
         if not it.get('bars', True):
             continue
         bt = b.at(it['bar_at']) if it.get('bar_at') else (t + .15 if t is not None else 0)
@@ -240,6 +250,21 @@ def arrow(b, it):
                  f'<path d="M {h1[0]:.0f} {h1[1]:.0f} L {x2:.0f} {y2:.0f} L {h2[0]:.0f} {h2[1]:.0f}" fill="none" stroke="{col}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" pathLength="1" class="fd-draw" style="{st(t + .4, .15)}"/>')
 
 
+def image(b, it):
+    """画像（PNG / SVG / JPG）を置く。shape: sticker（白いフチと影。切り抜きの PNG はその形に沿う）/ circle（丸く切る）/ plain。
+    w と h の箱の中に、縦横比を保って収める。tilt で傾ける。enter: pop / rise / in。caption で下に字を添える。"""
+    shape, tilt = it.get('shape', 'sticker'), it.get('tilt', 0)
+    w, h = it['w'], it.get('h', it['w'])
+    fit = 'cover' if shape == 'circle' else 'contain'
+    img = f'<img class="fd-img {shape}" src="{esc(it["src"])}" alt="" style="width:100%;height:100%;object-fit:{fit}">'
+    cap = (f'<div class="fd-cap" style="font-size:{it.get("caption_size", 40)}px">{esc(it["caption"])}</div>' if it.get('caption') else '')
+    inner = f'<div style="width:100%;height:100%;transform:rotate({tilt}deg)">{img}{cap}</div>'
+    anim = {'pop': 'fd-pop', 'rise': 'fd-rise', 'in': 'fd-in'}[it.get('enter', 'pop')]
+    b.put(it['x'], it['y'], w, h, inner, b.at(it.get('at')), b.at(it.get('out')), anim=anim)
+    if it.get('id'):
+        b.rects[it['id']] = (it['x'], it['y'], w, h)
+
+
 def logo(b, it):
     """黒い箱の中の白い札に、画像（ロゴ）と名前。画像は動画のフォルダの assets/ に置き、リポジトリには入れない。"""
     img = f'<img src="{esc(it["src"])}" alt="" style="height:{it.get("img_h", 96)}px;width:auto;flex:none">' if it.get('src') else ''
@@ -295,7 +320,7 @@ def num(b, it):
     b.put(it['x'], it['y'], tw(it['text'], size), size, f'<div class="{cls}" style="font-size:{size}px;left:0;top:0">{esc(it["text"])}</div>', b.at(it['at']), b.at(it.get('out')), anim='fd-in')
 
 
-ITEMS = {'logo': logo, 'row': row, 'box': box, 'panel': panel, 'fly': fly, 'arcs': arcs, 'arrow': arrow, 'word': word, 'pill': pill,
+ITEMS = {'image': image, 'logo': logo, 'row': row, 'box': box, 'panel': panel, 'fly': fly, 'arcs': arcs, 'arrow': arrow, 'word': word, 'pill': pill,
          'big': big, 'lead': lead, 'mini': mini, 'num': num}
 
 

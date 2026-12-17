@@ -41,8 +41,28 @@ def subset_fonts(quote, out_dir, font_dir=FONT_DIR, TOKENS=None):
                                f'--output-file={out_dir / (f["file"] + ".woff2")}', '--layout-features=*'])
 
 
+def missing_assets(quote, proj):
+    """台本の src / img が指す assets/ の画像のうち、動画のフォルダに無いもの。"""
+    out = []
+
+    def walk(v):
+        if isinstance(v, dict):
+            for k, x in v.items():
+                if k in ('src', 'img') and isinstance(x, str) and not (Path(proj) / x).is_file():
+                    out.append(x)
+                walk(x)
+        elif isinstance(v, list):
+            for x in v:
+                walk(x)
+    walk(quote)
+    return sorted(set(out))
+
+
 def assemble(quote, build_dir, font_dir=FONT_DIR):
     build_dir = Path(build_dir)
+    miss = missing_assets(quote, build_dir.parent)
+    if miss:
+        raise FileNotFoundError('画像が動画のフォルダに無い: ' + '、'.join(miss) + '（assets/ に置く）')
     TOKENS, css, render_scene = style_of(quote)
     seg = json.loads((build_dir / 'segments.json').read_text(encoding='utf-8'))
     if [s['id'] for s in seg['slides']] != [sc['id'] for sc in quote['scenes']] or any(
