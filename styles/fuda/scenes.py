@@ -1,0 +1,265 @@
+"""札ならべ図解（fuda）— 2つ目のスタイル。生成りの罫線紙の上で、白い札を並べ、状態を変えながら組み替える。
+
+場面は「盤」1枚。盤の上の部品（items）は、出る時刻 at・消える時刻 out・状態の切り替え states を持つ。
+時刻はどれも [句の番号, "その句の中の語", ずらす秒]。秒数を手で書く所はない。
+部品：row（札の列）、box（黒い処理の箱）、panel（候補と点数）、fly（候補が文へ飛ぶ）、arcs（文脈の弧）、
+      arrow、word（概念の語）、pill（問い）、big / lead（題）、mini（まとめの札）、num（数の札）。
+"""
+import json
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+TOKENS = json.loads((HERE / 'tokens.json').read_text(encoding='utf-8'))
+CSS = HERE / 'fuda.css'
+C, K, M = TOKENS['color'], TOKENS['card'], TOKENS['motion']
+W, H = TOKENS['canvas']['width'], TOKENS['canvas']['height']
+
+
+def T(x):
+    return f'calc(var(--scene-start) + {max(x, 0):.2f}s)'
+
+
+def esc(s):
+    return str(s).replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+
+
+def tw(text, size):
+    return sum(size if ord(c) > 0x2e7f else size * 0.56 for c in str(text))
+
+
+class Board:
+    def __init__(self, sid, ph, dur):
+        self.sid, self.ph, self.dur = sid, ph, dur
+        self.rects, self.html, self.svg = {}, [], []
+        self.outs, self.extra = {}, {}      # fly が決める：札が消える時刻、候補に付く状態
+
+    def at(self, spec, default=None):
+        if spec is None:
+            return default
+        if spec == 'start':
+            return None                      # 場面の頭からある（前の盤から持ち越した物）
+        if isinstance(spec, (int, float)):
+            return float(spec)
+        p = self.ph[min(spec[0], len(self.ph) - 1)]
+        t = p['offset']
+        if len(spec) > 1 and spec[1]:
+            if spec[1] == '$':
+                t += p['duration']
+            else:
+                i = p['text'].find(spec[1])
+                if i < 0:
+                    raise ValueError(f"{self.sid}: 語「{spec[1]}」が句「{p['text']}」にない")
+                t += p['duration'] * i / max(len(p['text']), 1)
+        return t + (spec[2] if len(spec) > 2 else 0)
+
+    def put(self, x, y, w, h, inner, t=None, out=None, anim='fd-pop', extra=''):
+        """外側（場所と消える時刻）と内側（出方）に分けて置く。"""
+        o = f' out" style="left:{x:.0f}px;top:{y:.0f}px;width:{w:.0f}px;height:{h:.0f}px;--o:{T(out)}' if out is not None else \
+            f'" style="left:{x:.0f}px;top:{y:.0f}px;width:{w:.0f}px;height:{h:.0f}px'
+        a = f'class="{anim}" style="width:100%;height:100%;position:relative;animation-delay:{T(t)};{extra}"' if t is not None else \
+            f'style="width:100%;height:100%;position:relative;{extra}"'
+        self.html.append(f'<div class="fd-x{o}"><div {a}>{inner}</div></div>')
+
+
+def card_html(text, size, states=(), cls='', sub=None):
+    def d0(d):   # 0 秒の状態は、場面の頭からその色（切り替えの瞬きを出さない）
+        return 'calc(var(--scene-start) - 1s)' if not d else T(d)
+    st = ''.join(f'<span class="st {s}" style="--d:{d0(d)}{f";--e:{T(e)}" if e is not None else ""}">{esc(text)}</span>' for s, d, e in states)
+    sb = f'<span class="fd-sub">{esc(sub)}</span>' if sub is not None else ''
+    return f'<div class="fd-card {cls}" style="font-size:{size}px">{esc(text)}{st}</div>{sb}'
+
+
+# ---- 配置（先に全部の場所を決める。fly や arcs が、ほかの部品の場所を使うため） ----
+
+def layout(b, items):
+    for it in items:
+        ty = it['type']
+        if ty == 'row':
+            size = it.get('size', K['size'])
+            h = round(size * K['height'] / K['size'])
+            ws = [max(tw(c['text'], size) + 2 * K['pad_x'] * size / K['size'], h * .8) for c in it['cards']]
+            x = it.get('cx', W / 2) - (sum(ws) + K['gap'] * (len(ws) - 1)) / 2
+            for c, w in zip(it['cards'], ws):
+                b.rects[f"{it['id']}.{c['id']}"] = (x, it['y'], w, h)
+                x += w + K['gap']
+        elif ty == 'panel':
+            size, rh = it.get('size', 56), it.get('row_h', 112)
+            for i, c in enumerate(it['cands']):
+                h = round(size * 1.6)
+                b.rects[f"{it['id']}.{c['id']}"] = (it['x'] + 44, it['y'] + 44 + i * rh, tw(c['text'], size) + 52, h)
+            b.rects[it['id']] = (it['x'], it['y'], it['w'], it['h'])
+        elif 'id' in it and all(k in it for k in 'xywh'):
+            b.rects[it['id']] = (it['x'], it['y'], it['w'], it['h'])
+    for it in items:
+        if it['type'] == 'fly':
+            t = b.at(it['at'])
+            b.outs[it['to']] = t + M['fly'] * .9
+            b.extra.setdefault(it['from'], []).append(('pale', t + .1, None))
+
+
+# ---- 部品 ----
+
+def row(b, it):
+    size = it.get('size', K['size'])
+    row_out = b.at(it.get('out'))
+    for c in it['cards']:
+        key = f"{it['id']}.{c['id']}"
+        x, y, w, h = b.rects[key]
+        states = [(s['state'], b.at(s['at'], 0), b.at(s.get('until'))) for s in it.get('states', []) if s['card'] == c['id']]
+        out = b.outs.get(key, b.at(c.get('out'), row_out))
+        b.put(x, y, w, h, card_html(c['text'], size, states, sub=c.get('sub')), b.at(c.get('at', it.get('at'))), out)
+
+
+def box(b, it):
+    inner = f'<div class="fd-box" style="font-size:{it.get("size", 64)}px">{esc(it["label"])}' + \
+            (f'<small>{esc(it["small"])}</small>' if it.get('small') else '') + '</div>'
+    b.put(it['x'], it['y'], it['w'], it['h'], inner, b.at(it.get('at')), b.at(it.get('out')))
+
+
+def panel(b, it):
+    t0, out = b.at(it.get('at')), b.at(it.get('out'))
+    size = it.get('size', 56)
+    b.put(it['x'], it['y'], it['w'], it['h'], '<div class="fd-panel"></div>', t0, out)
+    bx = it['x'] + it.get('bar_x', 330)
+    bw = it['w'] - it.get('bar_x', 330) - 210
+    win = it.get('win')
+    for c in it['cands']:
+        key = f"{it['id']}.{c['id']}"
+        x, y, w, h = b.rects[key]
+        t = b.at(c.get('at'), t0)
+        states = list(b.extra.get(key, []))
+        is_win = bool(win and win['cand'] == c['id'])
+        if is_win:
+            states.insert(0, ('accent', b.at(win['at']), None))
+        b.put(x, y, w, h, card_html(c['text'], size, states), t, out)
+        if not it.get('bars', True):
+            continue
+        bt = b.at(it['bar_at']) if it.get('bar_at') else (t + .15 if t is not None else 0)
+        L = max(bw * c['pct'] / 100, 14)
+        by = y + h / 2 - 15
+        o = f';animation-name:fd-grow,fd-out;animation-duration:.8s,.25s;animation-delay:{T(bt)},{T(out)};animation-fill-mode:both,forwards' if out is not None else f';animation-delay:{T(bt)}'
+        b.html.append(f'<div class="fd-bar" style="left:{bx:.0f}px;top:{by:.0f}px;width:{L:.0f}px{o}"></div>')
+        if is_win:
+            ow = f';animation-name:fd-fade,fd-out;animation-duration:.2s,.25s;animation-delay:{T(b.at(win["at"]))},{T(out)};animation-fill-mode:both,forwards' if out is not None else f';animation-delay:{T(b.at(win["at"]))}'
+            b.html.append(f'<div class="fd-bar win" style="left:{bx:.0f}px;top:{by:.0f}px;width:{L:.0f}px{ow}"></div>')
+        num = f'<span class="fd-count" style="--to:{c["pct"]};animation-delay:{T(bt)}"></span>%'
+        if is_win:   # 勝った候補の数は、同じ時刻に藍へ
+            num += f'<span class="fd-in" style="position:absolute;left:0;top:0;background:#fff;color:{C["accent"]};animation-delay:{T(b.at(win["at"]))}">{c["pct"]}%</span>'
+        b.put(bx + L + 22, by - 9, 200, 48, f'<div class="fd-num" style="font-size:46px;left:0;top:0">{num}</div>', bt, out, anim='fd-in')
+    if it.get('note') and it.get('bars', True):
+        b.put(it['x'] + it['w'] - tw(it['note'], 30) - 40, it['y'] + it['h'] - 58, 10, 10, f'<div class="fd-note" style="left:0;top:0">{esc(it["note"])}</div>', (b.at(it['bar_at']) if it.get('bar_at') else t0 + .3 if t0 is not None else None) if it.get('bars', True) else None, out, anim='fd-in')
+
+
+def fly(b, it):
+    fx, fy, fw, fh = b.rects[it['from']]
+    x, y, w, h = b.rects[it['to']]
+    t = b.at(it['at'])
+    size = it.get('size', K['size'])
+    dx, dy, s = (fx + fw / 2) - (x + w / 2), (fy + fh / 2) - (y + h / 2), fh / h
+    b.put(x, y, w, h, card_html(it['text'], size, cls='accent'), t, b.at(it.get('out')), anim='fd-fly', extra=f'--dx:{dx:.0f}px;--dy:{dy:.0f}px;--s:{s:.2f};')
+    b.rects[it['to'] + '*'] = (x, y, w, h)
+
+
+def arcs(b, it):
+    fx, fy, fw, fh = b.rects[it['from']]
+    x1 = fx + fw / 2
+    out = b.at(it.get('out'))
+    for a in it['to']:
+        tx, ty, tw_, th = b.rects[a['card']]
+        x2 = tx + tw_ / 2
+        r = abs(x2 - x1) / 2
+        ry = min(r * .95, it.get('max_h', 190)) * a.get('lift', 1)
+        y = fy - 10
+        col = C['accent'] if a.get('accent') else '#8b9094'
+        t = b.at(a['at'])
+        o = f'animation-name:fd-draw,fd-out;animation-duration:{M["draw"]}s,.25s;animation-delay:{T(t)},{T(out)};animation-fill-mode:both,forwards' if out is not None else f'animation-delay:{T(t)}'
+        b.svg.append(f'<path d="M {x1:.0f} {y:.0f} A {r:.0f} {ry:.0f} 0 0 {0 if x2 < x1 else 1} {x2:.0f} {y:.0f}" fill="none" stroke="{col}" stroke-width="{a.get("w", 3)}" '
+                     f'stroke-linecap="round" pathLength="1" class="fd-draw" style="{o}"/>')
+
+
+def arrow(b, it):
+    (x1, y1), (x2, y2) = it['from'], it['to']
+    bend = it.get('bend', 0)
+    mx, my = (x1 + x2) / 2, (y1 + y2) / 2
+    L = max(((x2 - x1) ** 2 + (y2 - y1) ** 2) ** .5, 1)
+    nx, ny = -(y2 - y1) / L, (x2 - x1) / L
+    cx, cy = mx + nx * bend, my + ny * bend
+    ux, uy = x2 - cx, y2 - cy
+    u = max((ux ** 2 + uy ** 2) ** .5, 1)
+    ux, uy = ux / u, uy / u
+    hl = 26
+    h1 = (x2 - ux * hl - uy * hl * .6, y2 - uy * hl + ux * hl * .6)
+    h2 = (x2 - ux * hl + uy * hl * .6, y2 - uy * hl - ux * hl * .6)
+    col = C['accent'] if it.get('accent') else C['ink']
+    t, out = b.at(it['at']), b.at(it.get('out'))
+
+    def st(d, dur):
+        return (f'--pdur:{dur}s;animation-name:fd-draw,fd-out;animation-duration:{dur}s,.25s;animation-delay:{T(d)},{T(out)};animation-fill-mode:both,forwards'
+                if out is not None else f'--pdur:{dur}s;animation-delay:{T(d)}')
+    b.svg.append(f'<path d="M {x1:.0f} {y1:.0f} Q {cx:.0f} {cy:.0f} {x2:.0f} {y2:.0f}" fill="none" stroke="{col}" stroke-width="5" stroke-linecap="round" pathLength="1" class="fd-draw" style="{st(t, .45)}"/>'
+                 f'<path d="M {h1[0]:.0f} {h1[1]:.0f} L {x2:.0f} {y2:.0f} L {h2[0]:.0f} {h2[1]:.0f}" fill="none" stroke="{col}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" pathLength="1" class="fd-draw" style="{st(t + .4, .15)}"/>')
+
+
+def word(b, it):
+    size = it.get('size', 120)
+    w = tw(it['text'], size)
+    x = it['x'] - w if it.get('anchor', 'right') == 'right' else it['x'] - w / 2 if it.get('anchor') == 'center' else it['x']
+    b.put(x, it['y'], w, size, f'<div class="fd-word" style="font-size:{size}px">{esc(it["text"])}</div>', b.at(it['at']), b.at(it.get('out')), anim='fd-rise', extra='--sk:-9deg;')
+
+
+def pill(b, it):
+    size = it.get('size', 52)
+    w, h = tw(it['text'], size) + 80, size * 1.9
+    t, out = b.at(it['at']), b.at(it.get('out'))
+    b.put(it['x'], it['y'], w, h, f'<div class="fd-pill" style="font-size:{size}px">{esc(it["text"])}</div>', t, out)
+    b.rects[it.get('id', 'pill')] = (it['x'], it['y'], w, h)
+    if it.get('to'):
+        tx, ty, tw_, th = b.rects[it['to']]
+        o = f'animation-name:fd-draw,fd-out;animation-duration:.4s,.25s;animation-delay:{T(t + .25)},{T(out)};animation-fill-mode:both,forwards' if out is not None else f'animation-delay:{T(t + .25)}'
+        b.svg.append(f'<path d="M {it["x"] + w / 2:.0f} {it["y"]:.0f} L {tx + tw_ / 2:.0f} {ty + th + 12:.0f}" fill="none" stroke="{C["accent"]}" stroke-width="4" stroke-linecap="round" pathLength="1" class="fd-draw" style="--pdur:.4s;{o}"/>')
+
+
+def big(b, it):
+    size = it.get('size', 240)
+    txt = it['text']
+    w = tw(txt, size)
+    n = it.get('accent_first', 0)
+    inner = f'<div class="fd-big" style="font-size:{size}px"><b>{esc(txt[:n])}</b>{esc(txt[n:])}</div>'
+    b.put(it.get('cx', W / 2) - w / 2, it['y'], w, size, inner, b.at(it['at']), b.at(it.get('out')), anim='fd-rise')
+
+
+def lead(b, it):
+    size = it.get('size', 56)
+    w = tw(it['text'], size)
+    b.put(it.get('cx', W / 2) - w / 2, it['y'], w, size, f'<div class="fd-lead" style="font-size:{size}px">{esc(it["text"])}</div>', b.at(it['at']), b.at(it.get('out')), anim='fd-in')
+
+
+def mini(b, it):
+    inner = (f'<div class="fd-card" style="font-size:{it.get("size", 60)}px;justify-content:flex-start;padding-left:28px;gap:24px">'
+             f'<span class="fd-step" style="width:84px;height:84px;font-size:48px;box-shadow:none;flex:none">{it["num"]}</span>{esc(it["text"])}</div>')
+    b.put(it['x'], it['y'], it['w'], it['h'], inner, b.at(it['at']), b.at(it.get('out')))
+
+
+def num(b, it):
+    size = it.get('size', 46)
+    cls = 'fd-num accent' if it.get('accent') else 'fd-num'
+    b.put(it['x'], it['y'], tw(it['text'], size), size, f'<div class="{cls}" style="font-size:{size}px;left:0;top:0">{esc(it["text"])}</div>', b.at(it['at']), b.at(it.get('out')), anim='fd-in')
+
+
+ITEMS = {'row': row, 'box': box, 'panel': panel, 'fly': fly, 'arcs': arcs, 'arrow': arrow, 'word': word, 'pill': pill,
+         'big': big, 'lead': lead, 'mini': mini, 'num': num}
+
+
+def render_scene(q, sc, seg, idx):
+    sid = sc['id']
+    b = Board(sid, seg['phrases'], seg['slide_duration'])
+    layout(b, sc['items'])
+    if sc.get('step'):
+        b.put(64, 54, 104, 104, f'<div class="fd-step">{sc["step"]}</div>', b.at(sc.get('step_at'), 0.15))
+    for it in sc['items']:
+        ITEMS[it['type']](b, it)
+    return (f'<section class="slide g-{sc.get("ground", "paper")}" id="{sid}" data-composition-id="{sid}" data-no-timeline\n'
+            f'         data-start="{{{{START}}}}" data-duration="{{{{DUR}}}}" data-scene-type="board"\n'
+            f'         style="--scene-start:{{{{START}}}}s;--scene-dur:{{{{DUR}}}}s" aria-roledescription="slide">\n'
+            f'  <div class="cam">\n  <svg class="fig" width="{W}" height="{H}" aria-hidden="true">{"".join(b.svg)}</svg>\n  '
+            + '\n  '.join(b.html) + '\n  </div>\n</section>\n')

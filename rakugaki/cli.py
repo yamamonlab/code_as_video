@@ -93,6 +93,7 @@ def main(argv=None):
         return 1
     build = proj / 'build'
     steps = ['check', 'script', 'voice', 'build', 'render', 'frames'] if a.command == 'all' else [a.command]
+    other = q.get('style', 'rakugaki') != 'rakugaki'   # ほかのスタイルの検査は、まだない
     strict = a.strict or (a.command == 'all' and not a.draft)
 
     def gate(seg, stop):
@@ -107,7 +108,9 @@ def main(argv=None):
         return 1 if bad and stop else 0
 
     for step in steps:
-        if step == 'check' or a.command in ('voice', 'build') and step == a.command:
+        if other and step == 'check':
+            print('注意 このスタイルの検査（台本の誤り、合格の基準）は、まだない')
+        elif not other and (step == 'check' or a.command in ('voice', 'build') and step == a.command):
             errs = check.check(q)
             if errs:
                 print('\n'.join('NG  ' + e for e in errs), file=sys.stderr)
@@ -133,7 +136,7 @@ def main(argv=None):
                 else:
                     voice.write_lock(proj, seg)
                     print(f'OK  {lock}（声の時刻の記録。Git に入れる）')
-            if a.command == 'all' and gate(seg, strict):   # 実測でもう一度判定する
+            if a.command == 'all' and not other and gate(seg, strict):   # 実測でもう一度判定する
                 return 1
         if step == 'build':
             kw = {'font_dir': a.font_dir} if a.font_dir else {}
