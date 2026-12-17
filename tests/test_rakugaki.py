@@ -145,6 +145,23 @@ class Parts(unittest.TestCase):
             next(n for n in sc['nodes'] if n['kind'] == kind)[field] = value
             self.assertIn(word, '\n'.join(check.check({'slug': 'x', 'title': 'x', 'scenes': [sc]})), (kind, field))
 
+    def test_odd_types_are_reported_not_raised(self):
+        def errs(change):
+            sc = self.scene()
+            change(sc)
+            return check.check({'slug': 'x', 'title': 'x', 'scenes': [sc]})
+        bar = lambda sc: next(n for n in sc['nodes'] if n['kind'] == 'bar')
+        crowd = lambda sc: next(n for n in sc['nodes'] if n['kind'] == 'crowd')
+        for change in (lambda sc: bar(sc).update(dur='1s"/><script>'), lambda sc: crowd(sc).update(h=0, dx=0, dy=0),
+                       lambda sc: crowd(sc).update(h=-5), lambda sc: sc['nodes'].append('x'), lambda sc: sc['phrases'].append({}),
+                       lambda sc: sc['nodes'][0].update(pos=[float('nan'), 1]), lambda sc: bar(sc).update(to=float('inf')),
+                       lambda sc: sc['nodes'][0].update(w='広い'), lambda sc: sc['edges'][0].update(bend='大'),
+                       lambda sc: sc['edges'][0].update(color='pink'), lambda sc: sc['nodes'][0].update(label=5),
+                       lambda sc: sc['states'][0].update(at=[0, 5]), lambda sc: sc.update(color='pink')):
+            self.assertNotEqual(errs(change), [])
+        for q in ([], {'slug': 'x', 'title': 'x', 'scenes': 5}, {'slug': 'x', 'title': 'x', 'scenes': ['x']}):
+            self.assertNotEqual(check.check(q), [])
+
     def test_density_flags_thin_scene(self):
         sc = self.scene()
         sc['nodes'], sc['edges'], sc['states'] = sc['nodes'][:1], [], []
@@ -205,6 +222,18 @@ class Reproducible(unittest.TestCase):
         for ph in fast['slides'][0]['phrases']:
             ph['offset'], ph['duration'] = 0.0, 0.01                 # 読めない速さ
         self.assertFalse(voice.matches(fast, q))
+        quick = json.loads(json.dumps(lock))
+        for s in quick['slides']:                                    # 手で詰めた記録（1秒 20 字）
+            t = 0.0
+            for ph in s['phrases']:
+                ph['offset'], ph['duration'] = round(t, 3), len(ph['text']) / 20
+                t += ph['duration']
+            s['slide_duration'] = t
+        self.assertFalse(voice.matches(quick, q))
+        nan = json.loads(json.dumps(lock))
+        nan['slides'][0]['phrases'][0]['duration'] = float('nan')
+        self.assertFalse(voice.matches(nan, q))
+        self.assertFalse(voice.matches({'script': voice.fingerprint(q), 'slides': ['x']}, q))
         old = json.loads(json.dumps(lock))
         del old['script']                                            # 台本の指紋がない記録
         self.assertFalse(voice.matches(old, q))

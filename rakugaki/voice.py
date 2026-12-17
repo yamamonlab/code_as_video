@@ -1,6 +1,7 @@
 """句ごとに声を録り、決まった間でつないで、1場面1本の WAV と segments.json（実測）を作る。"""
 import hashlib
 import json
+import math
 import struct
 import subprocess
 import wave
@@ -75,7 +76,7 @@ def record(quote, build_dir, provider):
 
 
 LOCK = 'voice.lock.json'
-MAX_CPS = 25   # 1秒にこれより多い字を読む記録は、時刻が壊れているとみなす（ふつうは 5〜8 字）
+MAX_CPS = 12   # 1秒にこれより多い字を読む記録は、時刻が壊れているとみなす（ふつうは 5〜8 字）
 
 
 def fingerprint(quote):
@@ -86,9 +87,14 @@ def fingerprint(quote):
 
 def matches(seg, quote):
     """時刻の記録が、いまの台本と合っているか。台本を直したあとの古い記録や、時刻のつじつまが合わない記録を使わないため。"""
-    if seg.get('script') != fingerprint(quote):
+    def num(v):
+        return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+    if not isinstance(seg, dict) or seg.get('script') != fingerprint(quote):
         return False
-    slides = seg.get('slides', [])
+    slides = seg.get('slides')
+    if not isinstance(slides, list) or not all(isinstance(s, dict) and isinstance(s.get('phrases'), list)
+                                                and all(isinstance(p, dict) for p in s['phrases']) for s in slides):
+        return False
     if [s.get('id') for s in slides] != [sc['id'] for sc in quote['scenes']]:
         return False
     for s, sc in zip(slides, quote['scenes']):
@@ -97,12 +103,12 @@ def matches(seg, quote):
             return False
         end = 0.0
         for p in ph:   # 句は順に並び、重ならず、文の長さに見合う長さがある
-            if not (isinstance(p.get('offset'), (int, float)) and isinstance(p.get('duration'), (int, float))):
+            if not (num(p.get('offset')) and num(p.get('duration'))):
                 return False
             if p['offset'] + 0.01 < end or p['duration'] < len(p['text']) / MAX_CPS:
                 return False
             end = p['offset'] + p['duration']
-        if not isinstance(s.get('slide_duration'), (int, float)) or s['slide_duration'] + 0.05 < end:
+        if not num(s.get('slide_duration')) or s['slide_duration'] + 0.05 < end:
             return False
     return True
 

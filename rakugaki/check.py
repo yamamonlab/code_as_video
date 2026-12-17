@@ -1,4 +1,5 @@
 """video.json を、声を録る前に確かめる。直す所を全部ならべて返す。"""
+import math
 import re
 
 from .scenes import NODES, PAL, SCENES
@@ -9,7 +10,64 @@ CROWD_MAX = 24
 
 
 def _num(v):
-    return isinstance(v, (int, float)) and not isinstance(v, bool)
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+SIZES = ('w', 'h', 'size', 'every', 'dur', 'dx', 'dy', 'cols')   # 0 より大きい数で書く項目
+TEXTS = ('id', 'kind', 'label', 'sub', 'unit', 'icon', 'fill', 'to_label')
+
+
+def shape(q):
+    """video.json の型（辞書・並び・数・字）が合っているか。絵や声を作るコードは、これが通った台本だけを受け取る。"""
+    if not isinstance(q, dict):
+        return ['video.json の一番上は { } にする']
+    errs = names(q) if isinstance(q.get('scenes'), list) and all(isinstance(s, dict) for s in q['scenes']) else ['scenes は場面（{ }）の並びにする']
+    if errs:
+        return errs
+    for k in ('slug', 'title'):
+        if k in q and not isinstance(q[k], str):
+            errs.append(f'{k} は字にする')
+    for sc in q['scenes']:
+        sid = sc['id']
+        for k in ('type', 'headline', 'color'):
+            if k in sc and not isinstance(sc[k], str):
+                errs.append(f'{sid}: {k} は字にする')
+        if sc.get('color') is not None and sc.get('color') not in PAL:
+            errs.append(f'{sid}: color は {" / ".join(PAL)} のどれか')
+        for k in ('phrases', 'nodes', 'edges', 'states'):
+            if k in sc and not (isinstance(sc[k], list) and all(isinstance(v, dict) for v in sc[k])):
+                errs.append(f'{sid}: {k} は {{ }} の並びにする')
+                sc = {**sc, k: []}
+        for i, p in enumerate(sc.get('phrases', [])):
+            if not isinstance(p.get('text'), str) or not p['text']:
+                errs.append(f'{sid}.phrases[{i}]: text（字）が要る')
+            for k in ('role', 'tts'):
+                if k in p and not isinstance(p[k], str):
+                    errs.append(f'{sid}.phrases[{i}]: {k} は字にする')
+        for kind in ('nodes', 'edges', 'states'):
+            for i, n in enumerate(sc.get(kind, [])):
+                w = f'{sid}.{kind}[{i}]'
+                for k in SIZES:
+                    if k in n and not (_num(n[k]) and n[k] > 0):
+                        errs.append(f'{w}: {k} は 0 より大きい数にする')
+                for k in TEXTS + ('from', 'node', 'color', 'label'):
+                    if k in n and n[k] is not None and not isinstance(n[k], str):
+                        errs.append(f'{w}: {k} は字にする')
+                if kind != 'nodes' and 'to' in n and not isinstance(n['to'], str):
+                    errs.append(f'{w}: to は字にする')
+                if 'bend' in n and not _num(n['bend']):
+                    errs.append(f'{w}: bend は数にする')
+                if n.get('color') is not None and n.get('color') not in PAL:
+                    errs.append(f'{w}: color は {" / ".join(PAL)} のどれか')
+                if 'items' in n and not (isinstance(n['items'], list) and all(isinstance(v, str) for v in n['items'])):
+                    errs.append(f'{w}: items は字の並びにする')
+                a = n.get('at')
+                if isinstance(a, list) and not (a and isinstance(a[0], int) and not isinstance(a[0], bool) and (len(a) < 2 or a[1] is None or isinstance(a[1], str))
+                                                and (len(a) < 3 or _num(a[2])) and len(a) <= 3):
+                    errs.append(f'{w}: at は [句の番号, "語", ずらす秒] の形にする')
+                elif a is not None and not isinstance(a, list) and not _num(a):
+                    errs.append(f'{w}: at は [句の番号, "語", ずらす秒] か、秒の数にする')
+    return errs
 
 
 def names(q):
@@ -27,10 +85,7 @@ STATES = tuple(PAL) + ('dim', 'strike', 'circle', 'check')
 
 
 def _at(errs, where, spec, phrases):
-    if spec is None or isinstance(spec, (int, float)):
-        return
-    if not isinstance(spec, list) or not spec or not isinstance(spec[0], int):
-        errs.append(f'{where}: at は [句の番号, "語", ずらす秒] の形にする')
+    if not isinstance(spec, list):   # 型は shape が確かめている
         return
     if not 0 <= spec[0] < len(phrases):
         errs.append(f'{where}: 句の番号 {spec[0]} がない（句は {len(phrases)} 個）')
@@ -41,11 +96,12 @@ def _at(errs, where, spec, phrases):
 
 
 def check(q):
-    errs = []
+    errs = shape(q)
+    if errs:
+        return errs
     for k in ('slug', 'title', 'scenes'):
         if k not in q:
             errs.append(f'video.json に {k} がない')
-    errs += names(q)
     if errs:
         return errs
     if any(sc.get('type') == 'quote' for sc in q['scenes']):   # 引用の場面があるときだけ、人物と引用が要る
