@@ -14,11 +14,12 @@ description: しくみの解説、手順の説明、名言の紹介などを、�
 1. **調べる。** 伝える内容の事実を、一次の資料で確かめる。人物の言葉を引用するなら、文言、出典、生没年も確かめる。根拠が見つからない内容は入れず、そう伝える。
 2. **始める。** `python3 -m rakugaki new videos/<slug> --like explainer`（名言なら `--like quote`）。合格した見本の写しができる。
 3. **書く。** `videos/<slug>/video.json` を書き換える。場面の組み立ては `docs/recipes.md` の型（つかみ、しくみを育てる、問いと答え、引用、まとめ）から選ぶ。項目は `docs/video-json.md`、見た目は `design-system/DESIGN.md`。
+   **本物の画像を入れる所を決める。** しくみは描くが、実在の会社・製品・人・論文・画面は、ロゴや写真や紙面を入れたほうが一目で伝わる（`docs/assets.md` の表）。入れる画像は `assets.json` に名前、出所、使ってよい条件を書き、台本からは `"asset"` / `"img"` で名前で呼ぶ。`python3 -m rakugaki assets videos/<slug>` が、画像を入れると伝わりやすそうな所と、まだ無い画像を出す。
 4. **判定する。** `python3 -m rakugaki check videos/<slug> --strict` が「合格の基準」と出すまで直す。直し方は `docs/recipes.md` の「うまくいかないとき」。
-5. **台本を見せる。** `python3 -m rakugaki script videos/<slug>` で `script.md` を作り、頼んだ人に見せる。声を録るのは、了承をもらってから。
+5. **台本を見せる。** `python3 -m rakugaki script videos/<slug>` で `script.md` を作り、頼んだ人に見せる。使う画像の表（出所、条件、用意できているか）も一緒に見せる。声を録るのは、了承をもらってから。画像がそろうまでは `build --draft` で、無い画像を点線の枠にして確かめてよい。
 6. **作る。** `python3 -m rakugaki all videos/<slug>`。声を録った実測でもう一度判定し、届かなければ止まる。止まったら 3 に戻る。`--draft` は、頼んだ人が下書きでよいと言ったときだけ使う。
 7. **見る。** `videos/<slug>/build/frames/sheet.png`（場面ごとの途中と終わり）を自分の目で見る。下の「見て確かめる」。直す所があれば 3 に戻る。
-8. **渡す。** 動画（`build/<slug>.mp4`）と一緒に、判定の結果、見て直した所、確かめられなかった所を伝える。`video.json`、`script.md`、`voice.lock.json` を Git に入れる。
+8. **渡す。** 動画（`build/<slug>.mp4`）と一緒に、判定の結果、見て直した所、確かめられなかった所、画像の出典（`build/credits.md`）を伝える。`video.json`、`script.md`、`voice.lock.json`、`assets.json` を Git に入れる（画像そのものは入れない）。
 
 初回だけ、README の「準備」を済ませ、`python3 -m rakugaki doctor` で道具の版を確かめる。「違う」「ない」が出たら、推測で先に進まず、何が違うかを伝える。
 
@@ -53,7 +54,8 @@ ffmpeg -v error -ss <秒> -i videos/<slug>/build/<slug>.mp4 -frames:v 1 frame.pn
 ## してはいけないこと
 
 - 確かめていない事実、出典のない引用を画面に出さない。
-- 肖像写真や会社のロゴを、権利を確かめずに入れない。
+- 出所と使ってよい条件を `assets.json` に書けない画像を入れない。ロゴの形・色を変えない、提携や推薦に見える置き方をしない。
+- 画像そのもの（`assets/`）を Git に入れない。
 - `build/`、`.cache/`、鍵、個人の情報を Git に入れない。
 - 判定を通すために基準の値（`rakugaki/check.py` の `DENSE`、`BIG`）やテスト、ゴールデンの記録を書き換えない。基準そのものを変えたいときは、頼んだ人に理由を伝えて決めてもらう。
 - HTML を手で書かない。絵を変えたいときは `video.json` か `rakugaki/` を直す。

@@ -7,6 +7,7 @@ from pathlib import Path
 
 import importlib
 
+from . import assets
 from .scenes import ROOT
 
 
@@ -41,35 +42,25 @@ def subset_fonts(quote, out_dir, font_dir=FONT_DIR, TOKENS=None):
                                f'--output-file={out_dir / (f["file"] + ".woff2")}', '--layout-features=*'])
 
 
-def missing_assets(quote, proj):
-    """台本の src / img が指す assets/ の画像のうち、動画のフォルダに無いもの。"""
-    out = []
-
-    def walk(v):
-        if isinstance(v, dict):
-            for k, x in v.items():
-                if k in ('src', 'img') and isinstance(x, str) and not (Path(proj) / x).is_file():
-                    out.append(x)
-                walk(x)
-        elif isinstance(v, list):
-            for x in v:
-                walk(x)
-    walk(quote)
-    return sorted(set(out))
-
-
-def assemble(quote, build_dir, font_dir=FONT_DIR):
+def assemble(quote, build_dir, font_dir=FONT_DIR, draft=False):
+    """draft なら、まだ用意していない画像を点線の枠にして組む（仕上げでは止まる）。"""
     build_dir = Path(build_dir)
-    miss = missing_assets(quote, build_dir.parent)
-    if miss:
-        raise FileNotFoundError('画像が動画のフォルダに無い: ' + '、'.join(miss) + '（assets/ に置く）')
+    proj = build_dir.parent
+    manifest = assets.load(proj)
+    miss = assets.missing(quote, proj, manifest)
+    if miss and not draft:
+        raise FileNotFoundError('画像がまだ無い: ' + '、'.join(miss) + '（assets.json の file の所に置く。仮の枠で見るなら --draft）')
+    video = build_dir / 'video'
+    if video.exists():
+        shutil.rmtree(video / 'assets', ignore_errors=True)
+    original = quote
+    quote = assets.resolve(quote, proj, manifest, draft=draft, out_dir=video)
     TOKENS, css, render_scene = style_of(quote)
     seg = json.loads((build_dir / 'segments.json').read_text(encoding='utf-8'))
     if [s['id'] for s in seg['slides']] != [sc['id'] for sc in quote['scenes']] or any(
             [p['text'] for p in s['phrases']] != [p['text'] for p in sc['phrases']] for s, sc in zip(seg['slides'], quote['scenes'])):
         raise ValueError('声の記録（build/segments.json）が台本と合わない。台本を直したら voice をやり直す')
     segs = {s['id']: s for s in seg['slides']}
-    video = build_dir / 'video'
     (video / 'audio').mkdir(parents=True, exist_ok=True)
     c = TOKENS['canvas']
     t, parts, audio, timing = 0.0, [], [], []
@@ -94,6 +85,8 @@ def assemble(quote, build_dir, font_dir=FONT_DIR):
     if (build_dir.parent / 'assets').is_dir():   # 肖像などの画像
         shutil.copytree(build_dir.parent / 'assets', video / 'assets', dirs_exist_ok=True)
     (video / 'fonts.css').write_text(fonts_css(TOKENS), encoding='utf-8')
-    subset_fonts(quote, video / 'fonts', font_dir, TOKENS)
+    subset_fonts(original, video / 'fonts', font_dir, TOKENS)
+    if any(True for _ in assets.refs(original)):
+        (build_dir / 'credits.md').write_text(assets.credits(original, proj, manifest), encoding='utf-8')
     (build_dir / 'timing.json').write_text(json.dumps({'total': round(t, 2), 'slides': timing}, indent=2) + '\n')
     return t

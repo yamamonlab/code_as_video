@@ -16,7 +16,8 @@ html, body, #stage { width: 1920px; height: 1080px; overflow: hidden; }
 /* カメラ：図の世界（.cam）を動かす。要素が増えるたびに少しずつ引く。時刻は場面ごとの @keyframes cam-sNN */
 .cam { position: absolute; left: 0; top: 0; width: 10px; height: 10px; transform-origin: 0 0;
   animation-duration: var(--scene-dur); animation-delay: var(--scene-start); animation-timing-function: linear; animation-fill-mode: both; }
-.cam svg.fig { position: absolute; left: 0; top: 0; overflow: visible; }
+/* will-change: カメラが動き出すとき、引き終えた線の残像が別の所に描かれることがある（Chrome の描き直し）。図を1枚の層にして防ぐ */
+.cam svg.fig { position: absolute; left: 0; top: 0; overflow: visible; will-change: transform; }
 
 /* 文字：1字ずつ打つ（各字が薄い状態から追いかけて濃くなる） */
 .rk-t { position: absolute; margin: 0; white-space: nowrap; color: var(--ink); }

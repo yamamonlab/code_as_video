@@ -166,7 +166,7 @@ def cell(pos):
 def node_box(st, n, t):
     fill, deep = PAL[n.get('fill', 'white')]
     size = n.get('size', LABEL)
-    ic = 92 if n.get('icon') else 0   # 箱の左に小さな絵を入れるときの幅
+    ic = 92 if n.get('icon') or n.get('img') else 0   # 箱の左に小さな絵（か本物のロゴ）を入れるときの幅
     w, h = max(n.get('w', 0), 250, tw(n['label'], size) + 90 + ic), n.get('h', 124)
     cx, cy = cell(n['pos'])
     x, y = cx - w / 2, cy - h / 2
@@ -175,7 +175,10 @@ def node_box(st, n, t):
         st.svg.append(f'<g class="rk-in" style="animation-delay:{T(ts)}">' + S.box(x, y, w, h, seed=n['seed'] + 50, fill='none', stroke='#adb5bd', sw=3, r=22, dash='14 12') + '</g>')
         st.seen(ts, x, y, w, h)
     st.svg.append(popped(S.box(x, y, w, h, seed=n['seed'], fill=fill, stroke=deep, sw=SW, r=22), t))
-    if ic:
+    if n.get('img'):   # 本物のロゴなど（assets.json の名前）
+        st.svg.append(f'<image class="rk-in" href="{esc(n["img"])}" x="{x + 30:.0f}" y="{cy - 30:.0f}" width="60" height="60" '
+                      f'preserveAspectRatio="xMidYMid meet" style="animation-delay:{T(t + 0.1)}"/>')
+    elif ic:
         st.svg.append(drawn(S.icon(n['icon'], x + 30 + 29, cy, s=58, seed=n['seed'] + 7, stroke=deep if deep != INK else INK, sw=3), t + 0.1, 0.35))
     st.typed(n['label'], x + ic, cy - size * 0.68, size, t + 0.15, width=w - ic - 24, align='center')
     if n.get('sub'):
@@ -185,6 +188,42 @@ def node_box(st, n, t):
         st.labels.append((f"{n['id']} の下の字", (cx - sw_ / 2, y + h + 14, sw_, 46)))
     st.seen(t, x, y, w, h + (60 if n.get('sub') else 0))
     return (x, y, w, h)
+
+
+def node_image(st, n, t):
+    """本物の画像（ロゴ、人の写真、画面、紙面）を図に貼る。shape: card（手描きの枠の白い札）/ circle（丸い枠）/ cutout（切り抜きをそのまま）。
+    w を決めれば、高さは画像の縦横比から決まる（h で決めてもよい）。tilt で傾ける。label で下に字。"""
+    cx, cy = cell(n['pos'])
+    shape = n.get('shape', 'card')
+    w = n.get('w', 260)
+    h = n.get('h') or (w if shape == 'circle' else round(w / (n.get('_aspect') or 1)))
+    x, y = cx - w / 2, cy - h / 2
+    pad = 18 if shape == 'card' else 0
+    tilt = n.get('tilt', 0)
+    if shape == 'card':
+        st.svg.append(popped(f'<g transform="rotate({tilt} {cx:.0f} {cy:.0f})">' + S.box(x - pad, y - pad, w + 2 * pad, h + 2 * pad, seed=n['seed'], fill='#ffffff', stroke=INK, sw=SW, r=14) + '</g>', t))
+    elif shape == 'circle':
+        st.svg.append(popped(S.ellipse(cx, cy, w / 2 + 4, h / 2 + 4, seed=n['seed'], stroke=INK, sw=SW), t))
+    # 画像も図と同じ SVG の中に置く（HTML の img を重ねると、カメラが動く間に線の残像が出ることがある）
+    par = 'xMidYMid slice' if shape == 'circle' else 'xMidYMid meet'
+    clip_ = ''
+    if shape == 'circle':
+        cid = f'clip-{st.sid}-{n["id"]}'
+        st.svg.append(f'<clipPath id="{cid}"><circle cx="{cx:.0f}" cy="{cy:.0f}" r="{w / 2:.0f}"/></clipPath>')
+        clip_ = f' clip-path="url(#{cid})"'
+    shadow = 'filter:drop-shadow(0 6px 10px rgba(0,0,0,.18));' if shape == 'cutout' else ''
+    rot = f' transform="rotate({tilt} {cx:.0f} {cy:.0f})"' if tilt else ''
+    st.svg.append(f'<g{rot}><image class="rk-in" href="{esc(n.get("src", ""))}" x="{x:.0f}" y="{y:.0f}" width="{w:.0f}" height="{h:.0f}" '
+                  f'preserveAspectRatio="{par}"{clip_} style="{shadow}animation-delay:{T(t + 0.08)}"/></g>')
+    full = (x - pad, y - pad, w + 2 * pad, h + 2 * pad)
+    if n.get('label'):
+        size = n.get('size', 40)
+        st.typed(n['label'], cx - max(w, tw(n['label'], size)) / 2 - 20, full[1] + full[3] + 12, size, t + 0.3, width=max(w, tw(n['label'], size)) + 40, align='center')
+        lw = tw(n['label'], size)
+        st.labels.append((f"{n['id']} の下の字", (cx - lw / 2, full[1] + full[3] + 12, lw, size * 1.35)))
+        st.under[n['id']] = size * 1.35 + 16
+    st.seen(t, full[0], full[1], full[2], full[3] + (n.get('size', 40) * 1.35 + 12 if n.get('label') else 0))
+    return full
 
 
 def node_stick(st, n, t):
@@ -333,7 +372,7 @@ def node_note(st, n, t, boxes=None):
     return (x, y, w, size * 1.4)
 
 
-NODES = {'chip': node_chip, 'crowd': node_crowd, 'bar': node_bar, 'note': node_note, 'box': node_box, 'stick': node_stick, 'pile': node_pile, 'counter': node_counter, 'text': node_text, 'cite': node_cite}
+NODES = {'image': node_image, 'chip': node_chip, 'crowd': node_crowd, 'bar': node_bar, 'note': node_note, 'box': node_box, 'stick': node_stick, 'pile': node_pile, 'counter': node_counter, 'text': node_text, 'cite': node_cite}
 
 
 def clip(a, b, gap=16):

@@ -195,7 +195,9 @@ def check(q):
                 errs.append(f'{w}: kind は {" / ".join(NODES)} のどれか')
             if 'fill' in n and n['fill'] not in PAL:
                 errs.append(f'{w}: fill は {" / ".join(PAL)} のどれか')
-            need = {'box': 'label', 'chip': 'label', 'note': 'label', 'text': 'label', 'cite': 'label', 'pile': 'items', 'crowd': 'n', 'bar': 'to', 'counter': 'to'}.get(n.get('kind'))
+            need = {'box': 'label', 'chip': 'label', 'note': 'label', 'text': 'label', 'cite': 'label', 'pile': 'items', 'crowd': 'n', 'bar': 'to', 'counter': 'to', 'image': 'asset'}.get(n.get('kind'))
+            if need == 'asset' and ('asset' in n or 'src' in n):
+                need = None
             if need and need not in n:
                 errs.append(f'{w}: {n["kind"]} には {need} が要る')
             if n.get('icon') and n['icon'] not in ICONS:
@@ -251,7 +253,7 @@ def marks(sc):
     for n in sc.get('nodes', []):
         k = n.get('kind')
         m += len(n['items']) if k == 'pile' else int(n['n']) if k == 'crowd' else 1
-        m += sum(1 for f in ('sub', 'icon', 'slot_at') if n.get(f) is not None)
+        m += sum(1 for f in ('sub', 'icon', 'img', 'slot_at') if n.get(f) is not None)
         m += 1 if n.get('label') and k not in ('chip', 'note', 'text', 'cite') else 0
     for e in sc.get('edges', []):
         m += 1 + sum(1 for f in ('label', 'flow') if e.get(f))

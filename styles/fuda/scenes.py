@@ -86,7 +86,7 @@ def layout(b, items):
         if ty == 'row':
             size = it.get('size', K['size'])
             h = round(size * K['height'] / K['size'])
-            ws = [max(tw(c['text'], size) + 2 * K['pad_x'] * size / K['size'] + (size * .82 * c.get('img_w', 1) + size * .2 if c.get('img') else 0), h * .8) for c in it['cards']]
+            ws = [max(tw(c['text'], size) + 2 * K['pad_x'] * size / K['size'] + (size * .82 * c.get('img_w', 1) + size * .35 if c.get('img') else 0), h * .8) for c in it['cards']]
             x = it.get('cx', W / 2) - (sum(ws) + K['gap'] * (len(ws) - 1)) / 2
             for c, w in zip(it['cards'], ws):
                 b.rects[f"{it['id']}.{c['id']}"] = (x, it['y'], w, h)
@@ -251,12 +251,30 @@ def arrow(b, it):
 
 
 def image(b, it):
-    """画像（PNG / SVG / JPG）を置く。shape: sticker（白いフチと影。切り抜きの PNG はその形に沿う）/ circle（丸く切る）/ plain。
-    w と h の箱の中に、縦横比を保って収める。tilt で傾ける。enter: pop / rise / in。caption で下に字を添える。"""
+    """本物の画像（ロゴ、人の写真、画面、紙面）を置く。asset に assets.json の名前を書く。
+    shape: sticker（白いフチと影。切り抜きの PNG はその形に沿う）/ circle（丸く切る）/ plain / frame（白い台紙。拡大と囲みが使える）。
+    w を決めれば、高さは画像の縦横比から決まる（h で決めてもよい）。tilt で傾ける。enter: pop / rise / in。caption で下に字。
+    zoom: {"at": 時刻, "to": [横 0〜1, 縦 0〜1, 倍率], "dur": 秒} で、その点へ寄る（画面や紙面の一部を見せる）。
+    marks: [{"at": 時刻, "box": [x, y, w, h]（画像の中の 0〜1）}] で、その所を囲む。"""
     shape, tilt = it.get('shape', 'sticker'), it.get('tilt', 0)
-    w, h = it['w'], it.get('h', it['w'])
-    fit = 'cover' if shape == 'circle' else 'contain'
-    img = f'<img class="fd-img {shape}" src="{esc(it["src"])}" alt="" style="width:100%;height:100%;object-fit:{fit}">'
+    if it.get('zoom') or it.get('marks'):
+        shape = 'frame'
+    w = it['w']
+    h = it.get('h') or (w if shape == 'circle' else round(w / (it.get('_aspect') or 1)))
+    if shape == 'frame':
+        z = it.get('zoom') or {}
+        zt = b.at(z.get('at')) if z else None
+        fx, fy, zs = (z.get('to') or [0.5, 0.5, 1])
+        zoom = (f'animation:fd-zoom {z.get("dur", 1.6):.2f}s cubic-bezier(.3,0,.2,1) forwards;animation-delay:{T(zt)};--zs:{zs};'
+                if zt is not None else '')
+        marks = ''.join(
+            f'<div class="fd-mark" style="left:{m["box"][0] * 100:.1f}%;top:{m["box"][1] * 100:.1f}%;width:{m["box"][2] * 100:.1f}%;height:{m["box"][3] * 100:.1f}%;'
+            f'animation-delay:{T(b.at(m["at"]))}"></div>' for m in it.get('marks', []))
+        img = (f'<div class="fd-frame"><div class="fd-frame-in"><div style="position:absolute;inset:0;transform-origin:{fx * 100:.1f}% {fy * 100:.1f}%;{zoom}">'
+               f'<img src="{esc(it.get("src", ""))}" alt="" style="display:block;width:100%;height:100%;object-fit:cover">{marks}</div></div></div>')
+    else:
+        fit = 'cover' if shape == 'circle' else 'contain'
+        img = f'<img class="fd-img {shape}" src="{esc(it.get("src", ""))}" alt="" style="width:100%;height:100%;object-fit:{fit}">'
     cap = (f'<div class="fd-cap" style="font-size:{it.get("caption_size", 40)}px">{esc(it["caption"])}</div>' if it.get('caption') else '')
     inner = f'<div style="width:100%;height:100%;transform:rotate({tilt}deg)">{img}{cap}</div>'
     anim = {'pop': 'fd-pop', 'rise': 'fd-rise', 'in': 'fd-in'}[it.get('enter', 'pop')]

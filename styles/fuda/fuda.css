@@ -91,6 +91,11 @@ html, body, #stage { width: 1920px; height: 1080px; overflow: hidden; }
 .fd-img { display: block; }
 .fd-img.sticker { filter: drop-shadow(0 0 0 #fff) drop-shadow(5px 0 0 #fff) drop-shadow(-5px 0 0 #fff) drop-shadow(0 5px 0 #fff) drop-shadow(0 -5px 0 #fff) drop-shadow(0 12px 14px rgba(20,22,27,.22)); }
 .fd-img.circle { box-sizing: border-box; border-radius: 50%; border: 5px solid var(--ink); box-shadow: 0 0 0 5px #fff, 0 12px 18px rgba(20,22,27,.22); background: #fff; }
+.fd-frame { box-sizing: border-box; width: 100%; height: 100%; padding: 12px; background: #fff; border-radius: 12px; box-shadow: 0 0 0 3px var(--ink), 0 14px 22px rgba(20,22,27,.22); }
+.fd-frame-in { position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: 4px; }
+@keyframes fd-zoom { from { transform: scale(1); } to { transform: scale(var(--zs)); } }
+.fd-mark { position: absolute; box-sizing: border-box; border: 7px solid var(--accent); border-radius: 10px; opacity: 0; animation: fd-mark .3s ease-out forwards; }
+@keyframes fd-mark { from { opacity: 0; transform: scale(1.18); } to { opacity: 1; transform: scale(1); } }
 .fd-cap { position: absolute; left: -40%; right: -40%; top: 100%; margin-top: 18px; text-align: center; font-family: var(--serif); color: var(--ink); white-space: nowrap; line-height: 1.1; }
 .g-ink .fd-cap, .g-accent .fd-cap { color: #fff; }
 .fd-ico { display: block; width: auto; margin-right: .2em; flex: none; }

@@ -46,9 +46,10 @@ python3 -m rakugaki voice  <フォルダ> --tts kokoro  # 声を録る（silent 
 python3 -m rakugaki build  <フォルダ>               # 場面を組む
 python3 -m rakugaki render <フォルダ>               # MP4 に書き出す
 python3 -m rakugaki frames <フォルダ>               # 場面ごとのコマを取り出す
+python3 -m rakugaki assets <フォルダ>               # 使う画像（ロゴ・写真・紙面）の一覧と、入れると伝わりやすそうな所
 ```
 
-自分の動画は、`new` で作った `videos/<名前>/video.json` を書き換える。書き方は [docs/video-json.md](docs/video-json.md)、場面の組み立て方は [docs/recipes.md](docs/recipes.md)。
+自分の動画は、`new` で作った `videos/<名前>/video.json` を書き換える。書き方は [docs/video-json.md](docs/video-json.md)、場面の組み立て方は [docs/recipes.md](docs/recipes.md)。実在の会社・製品・人・論文・画面が出るなら、描かずに本物のロゴや写真を入れられる（[docs/assets.md](docs/assets.md)）。
 
 ## 同じ水準を再現するしくみ
 

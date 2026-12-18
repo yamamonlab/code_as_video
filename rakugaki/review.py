@@ -1,4 +1,5 @@
 """声を録る前に人が読む台本（script.md）を書く。"""
+from . import assets
 
 
 def write(q, path):
@@ -15,10 +16,16 @@ def write(q, path):
     out += ['| 場面 | 型 | 見出し | 読み上げ | 画面に出るもの |', '|---|---|---|---|---|']
     for sc in q['scenes']:
         said = '<br>'.join(('「' + p['text'] + '」') if p.get('role') == 'quote' else p['text'] for p in sc['phrases'])
-        if sc['type'] == 'quote':
+        kind = sc.get('type') or q.get('style', 'graph')
+        if kind == 'quote':
             shown = '人物、引用の札、出典'
-        else:
-            shown = '、'.join(str(n.get('label') or n.get('kind')) for n in sc.get('nodes', []))
-        out.append(f'| {sc["id"]} | {sc["type"]} | {sc["headline"]} | {said} | {shown} |')
-    out += ['', '確かめること: 事実と出典、引用の文言、読み（tts）、場面ごとに言いたいことが1つか。', '']
+        else:   # graph の nodes か、ほかのスタイルの items
+            shown = '、'.join(str(n.get('label') or n.get('text') or n.get('caption') or n.get('asset') or n.get('kind') or n.get('type'))
+                             for n in sc.get('nodes', sc.get('items', [])))
+        out.append(f'| {sc["id"]} | {kind} | {sc.get("headline", "")} | {said} | {shown} |')
+    rows = assets.table(q, path.parent)
+    if rows:
+        out += ['', '## 使う画像', '', *rows]
+    out += ['', '確かめること: 事実と出典、引用の文言、読み（tts）、場面ごとに言いたいことが1つか'
+            + ('、使う画像とその出所・条件。' if rows else '。'), '']
     path.write_text('\n'.join(out), encoding='utf-8')

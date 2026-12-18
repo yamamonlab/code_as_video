@@ -8,6 +8,7 @@
   build   場面を組む（build/video/）
   render  MP4 に書き出す（build/<slug>.mp4）
   frames  書き出した動画から、場面ごとの途中と終わりのコマを取り出す（build/frames/）
+  assets  使う画像の一覧（assets.json）と、用意できているか、本物の画像を入れると伝わりやすそうな所を出す
   doctor  手元の道具が、固定した版（versions.lock.json）と同じかを確かめる（フォルダは書かない）
   all     check --strict から frames まで通す（基準に届かなければ止まる。--draft で止めずに進む）
 """
@@ -62,11 +63,11 @@ def _frames(build, slug):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog='rakugaki', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('command', choices=['new', 'check', 'script', 'voice', 'build', 'render', 'frames', 'all', 'doctor'])
+    ap.add_argument('command', choices=['new', 'check', 'script', 'voice', 'build', 'render', 'frames', 'all', 'assets', 'doctor'])
     ap.add_argument('project', nargs='?', help='video.json があるフォルダ')
     ap.add_argument('--like', choices=sorted(LIKE), default='explainer', help='new で写す見本')
     ap.add_argument('--strict', action='store_true', help='check で、合格の基準に届かなければ失敗にする')
-    ap.add_argument('--draft', action='store_true', help='all で、基準に届かなくても先へ進む')
+    ap.add_argument('--draft', action='store_true', help='all で、基準に届かなくても先へ進む。build で、まだ無い画像を点線の枠にする')
     ap.add_argument('--update-lock', action='store_true', help='voice で、時刻の記録 voice.lock.json を録り直した値に書き換える')
     ap.add_argument('--tts', default='kokoro', help='声の道具: kokoro / silent / command（既定 kokoro）')
     ap.add_argument('--tts-opt', action='append', default=[], metavar='名前=値', help='声の道具に渡す設定（何度でも）')
@@ -82,7 +83,7 @@ def main(argv=None):
         return 1 if any(m == '違う' for m, _ in rows) else 0
     if not a.project:
         ap.error('動画のフォルダを書く')
-    from . import assemble, check, review, render, tts, voice
+    from . import assemble, assets, check, review, render, tts, voice
     proj = Path(a.project)
     if a.command == 'new':
         return _new(proj, a.like)
@@ -98,7 +99,7 @@ def main(argv=None):
 
     def gate(seg, stop):
         """合格の基準を判定して表示する。stop が真なら、届かないとき 1 を返す。"""
-        bad = check.quality(q, seg)
+        bad = check.quality(assets.resolve(q, proj), seg)   # 画像の縦横比も入れて組む
         for sid, m, d, per in check.density(q, seg):
             print(f'    {sid}: 要素 {m} 個 / {d} 秒{"" if seg else "（見積もり）"} = 10秒あたり {per}')
         for b in bad:
@@ -107,7 +108,25 @@ def main(argv=None):
             print(f'OK  合格の基準（10秒あたり {check.DENSE} 以上、濃い場面 {check.BIG} 個以上、重なりなし）')
         return 1 if bad and stop else 0
 
+    if a.command == 'assets':
+        lines, errs, warns = assets.report(q, proj)
+        print('\n'.join(lines))
+        for w in warns:
+            print('注意 ' + w)
+        for e in errs:
+            print('NG  ' + e, file=sys.stderr)
+        return 1 if errs else 0
+
     for step in steps:
+        if step == 'check':   # 画像の一覧は、どのスタイルでも確かめる
+            errs, warns = assets.problems(q, proj)
+            miss = [w for w in warns if 'まだ無い' in w]
+            for w in warns:
+                print(('NG  ' if strict and w in miss else '注意 ') + w, file=sys.stderr if strict and w in miss else sys.stdout)
+            for e in errs:
+                print('NG  ' + e, file=sys.stderr)
+            if errs or (strict and miss):
+                return 1
         if other and step == 'check':
             print('注意 このスタイルの検査（台本の誤り、合格の基準）は、まだない')
         elif not other and (step == 'check' or a.command in ('voice', 'build') and step == a.command):
@@ -140,7 +159,7 @@ def main(argv=None):
                 return 1
         if step == 'build':
             kw = {'font_dir': a.font_dir} if a.font_dir else {}
-            total = assemble.assemble(q, build, **kw)
+            total = assemble.assemble(q, build, draft=a.draft, **kw)
             print(f'OK  {build / "video" / "index.html"}（{total:.1f} 秒）')
         if step == 'render':
             out = render.render(build, build / f'{q["slug"]}.mp4', lint=not a.no_lint)

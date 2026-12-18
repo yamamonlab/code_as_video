@@ -82,7 +82,7 @@
 
 | kind | 見た目 | 項目 |
 |---|---|---|
-| `box` | 色の箱と字 | `label`、`fill`（色の役）、`icon`（箱の中の小さな絵。`server`、`db`、`doc`、`globe`、`clock`、`book`）、`sub`（箱の下の小さい字）、`slot_at`（先に点線の空き枠を出す時刻）、`w`、`h`、`size` |
+| `box` | 色の箱と字 | `label`、`fill`（色の役）、`icon`（箱の中の小さな絵。`server`、`db`、`doc`、`globe`、`clock`、`book`）、`img`（`icon` の代わりに本物のロゴ。`assets.json` の名前）、`sub`（箱の下の小さい字）、`slot_at`（先に点線の空き枠を出す時刻）、`w`、`h`、`size` |
 | `stick` | 棒人間 | `label`、`pose`（`stand`、`hand`、`walk`、`sit`）、`h` |
 | `pile` | 積み上がる札 | `items`（札の字の配列）、`fill`、`every`（1枚ごとの間隔の秒）、`label` |
 | `counter` | 数え上がる数字 | `to`（目的の数）、`unit`、`fill`、`label`、`dur` |
@@ -92,6 +92,9 @@
 | `note` | 手書きの注。部品へ曲がった矢印が伸びる | `label`、`to`（指す部品の `id`。この注より前に書く）、`fill`、`size` |
 | `text` | 枠のない手書きの字 | `label`、`fill`、`size` |
 | `cite` | 原文の引用（活字の札） | `label`、`source`、`w` |
+| `image` | 本物の画像（ロゴ、人の写真、紙面、画面） | `asset`（`assets.json` の名前）、`shape`（`card` 手描きの枠の白い札 / `circle` 丸い枠 / `cutout` 切り抜きのまま）、`w`（高さは縦横比から。`h` で決めてもよい）、`tilt`、`label`、`size` |
+
+本物の画像を入れる所の決め方、`assets.json` の書き方、出典の扱いは [assets.md](assets.md)。
 
 `fill` は blue、green、yellow、red、purple、orange、gray、white。使い分けは `design-system/DESIGN.md`。
 
