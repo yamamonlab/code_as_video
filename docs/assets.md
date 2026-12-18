@@ -20,17 +20,17 @@
 
 ## 手順
 
-1. **台本を書きながら、入れる所を決める。** `python3 -m rakugaki assets <フォルダ>` が、画面に出る英字の固有名（会社・製品の名前に多い）のうち画像の付いていないものを「候補」として出す。決めるのは書く人。
+1. **台本を書きながら、入れる所を決める。** `python3 -m code_as_video assets <フォルダ>` が、画面に出る英字の固有名（会社・製品の名前に多い）のうち画像の付いていないものを「候補」として出す。決めるのは書く人。
 2. **一覧に書く。** 動画のフォルダの `assets.json` に、名前を付けて書く。
 
    ```json
    {
-     "openai": {
-       "file": "assets/openai.png",
+     "example-ai": {
+       "file": "assets/example-ai.png",
        "kind": "logo",
-       "what": "OpenAI のロゴ（横組み、黒）",
-       "source": "https://openai.com/brand",
-       "credit": "OpenAI",
+       "what": "Example AI 社のロゴ（横組み、黒）",
+       "source": "https://example.com/brand",
+       "credit": "Example AI",
        "license": "商標。説明のため、形と色を変えずに使う"
      }
    }
@@ -45,7 +45,7 @@
    | `credit` | 出典として書く名前 |
    | `license` | 使ってよい条件。`icon` 以外は `source` と一緒に必須 |
 
-3. **台本から名前で呼ぶ。** 部品に `"asset": "openai"`、札や箱の中の小さな画像は `"img": "openai"`。道筋（`"assets/x.png"`）でも書けるが、名前で呼べば一覧と出典がそろう。
+3. **台本から名前で呼ぶ。** 部品に `"asset": "example-ai"`、札や箱の中の小さな画像は `"img": "example-ai"`。道筋（`"assets/x.png"`）でも書けるが、名前で呼べば一覧と出典がそろう。
 4. **台本を見せるときに、画像の一覧も見せる。** `script` 命令が `script.md` の終わりに「使う画像」の表（出所、条件、用意できているか）を付ける。
 5. **画像を集めて `assets/` に置く。** そろうまでは `build --draft` で、無い画像を点線の枠にして絵の流れを確かめられる。仕上げ（`all`、`check --strict`、`build`）は、無い画像があると名前と「用意するもの」を出して止まる。
 6. **出典を添える。** `build` が `build/credits.md` に、使った画像の出典を書く。動画の概要欄などに貼る。

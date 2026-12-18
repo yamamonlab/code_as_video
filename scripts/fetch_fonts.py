@@ -5,7 +5,7 @@
 
   Excalifont      npm の @excalidraw/excalidraw に入っている woff2（7分割）を1つの TTF にまとめる
   Xiaolai         npm の @fontsource/xiaolai の woff2 を TTF にする
-  Shippori Mincho google/fonts の TTF をそのまま取る
+  Shippori Mincho、Zen Kaku Gothic New  google/fonts の固定した版の TTF をそのまま取る
 取ってきたものは versions.lock.json の sha256 と照合する（違えば止まる）。
 必要なもの: npm、fonttools、brotli
 """
@@ -24,7 +24,11 @@ from fontTools.ttLib import TTFont
 
 EXCALIDRAW = '@excalidraw/excalidraw@0.18.1'
 XIAOLAI = '@fontsource/xiaolai@5.2.1'
-SHIPPORI = 'https://raw.githubusercontent.com/google/fonts/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/shipporimincho/ShipporiMincho-SemiBold.ttf'
+GOOGLE = 'https://raw.githubusercontent.com/google/fonts/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/'
+DIRECT = {   # Google Fonts の固定した版から、そのまま取る書体
+    'ShipporiMincho-SemiBold.ttf': GOOGLE + 'shipporimincho/ShipporiMincho-SemiBold.ttf',    # rakugaki の活字、fuda の札
+    'ZenKakuGothicNew-Black.ttf': GOOGLE + 'zenkakugothicnew/ZenKakuGothicNew-Black.ttf',   # fuda の見出し
+}
 
 
 LOCK = json.loads((Path(__file__).resolve().parent.parent / 'versions.lock.json').read_text(encoding='utf-8'))['fonts']
@@ -68,12 +72,13 @@ def main():
         to_ttf(next((pkg / 'files').glob('*400-normal.woff2')), out / 'Xiaolai-Regular.ttf')
         print('OK  Xiaolai-Regular.ttf')
 
-    with urllib.request.urlopen(SHIPPORI) as r:
-        data = r.read()
-    verify(data, LOCK['ShipporiMincho-SemiBold.ttf']['sha256'], 'ShipporiMincho-SemiBold.ttf')
-    TTFont(io.BytesIO(data))   # 壊れていないか確かめる
-    (out / 'ShipporiMincho-SemiBold.ttf').write_bytes(data)
-    print('OK  ShipporiMincho-SemiBold.ttf')
+    for name, url in DIRECT.items():
+        with urllib.request.urlopen(url) as r:
+            data = r.read()
+        verify(data, LOCK[name]['sha256'], name)
+        TTFont(io.BytesIO(data))   # 壊れていないか確かめる
+        (out / name).write_bytes(data)
+        print(f'OK  {name}')
     print(f'書体は {out} に置いた')
 
 

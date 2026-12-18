@@ -5,7 +5,7 @@
   - どの要素も at: [句の番号, "その句の中の語", ずらす秒] で出る時刻を決める
   - 矢印は始点から終点へ引く。箱は薄い状態からふくらんで現れ、中の字を1字ずつ打つ
   - カメラは、要素が増えるたびに少しずつ引いて、いま出ている図の全体を収める
-秒数を手で書く所はない。色・大きさは design-system/tokens.json から読む。
+秒数を手で書く所はない。色・大きさは tokens.json（このフォルダ）から読む。
 部品（NODES）と状態（state）の足し方は docs/extending.md。
 """
 import json
@@ -14,8 +14,10 @@ from pathlib import Path
 
 from . import sketch as S
 
-ROOT = Path(__file__).resolve().parent.parent
-TOKENS = json.loads((ROOT / 'design-system' / 'tokens.json').read_text(encoding='utf-8'))
+HERE = Path(__file__).resolve().parent
+TOKENS = json.loads((HERE / 'tokens.json').read_text(encoding='utf-8'))
+CSS = HERE / 'rakugaki.css'
+EXAMPLES = {'explainer': 'dns-no-shikumi', 'quote': 'yozan-nasebanaru'}   # new --like で写す見本
 
 INK = TOKENS['color']['ink']
 S.INK = INK

@@ -1,8 +1,9 @@
-"""使い方:  python -m rakugaki <命令> <動画のフォルダ> [--tts kokoro|silent|command] [--tts-opt 名前=値 ...]
+"""使い方:  python3 -m code_as_video <命令> <動画のフォルダ> [--tts kokoro|silent|command] [--tts-opt 名前=値 ...]
 
 命令:
-  new     見本を写して、新しい動画のフォルダを作る（--like explainer|quote）
-  check   video.json を確かめる。--strict を付けると、合格の基準（密度・重なり・収まり）も判定する
+  new     見本を写して、新しい動画のフォルダを作る（--style でスタイル、--like で見本の型を選ぶ）
+  styles  使えるスタイルと、その見本の型をならべる
+  check   video.json を確かめる。--strict を付けると、合格の基準（密度・重なり・収まり。基準のあるスタイルだけ）も判定する
   script  人が読む台本 script.md を書く
   voice   句ごとに声を録る（build/audio/, build/segments.json）。時刻の記録 voice.lock.json と比べる
   build   場面を組む（build/video/）
@@ -19,12 +20,14 @@ import subprocess
 import sys
 from pathlib import Path
 
-LIKE = {'explainer': 'dns-no-shikumi', 'quote': 'yozan-nasebanaru'}
-
-
-def _new(proj, like):
+def _new(proj, style, like):
+    from . import styles
     from .check import NAME
-    from .scenes import ROOT
+    st = styles.load(style)
+    like = like or next(iter(st.examples), None)
+    if like not in st.examples:
+        print(f'NG  スタイル {st.name} の見本の型は {" / ".join(st.examples) or "（なし）"}', file=sys.stderr)
+        return 1
     if not NAME.fullmatch(proj.name):
         print(f'NG  フォルダの名前「{proj.name}」は英数字と - _ だけにする（先頭は英数字、64字まで。動画のファイル名になる）', file=sys.stderr)
         return 1
@@ -32,10 +35,15 @@ def _new(proj, like):
         print(f'NG  {proj} にはもう中身がある', file=sys.stderr)
         return 1
     proj.mkdir(parents=True, exist_ok=True)
-    q = json.loads((ROOT / 'examples' / LIKE[like] / 'video.json').read_text(encoding='utf-8'))
+    src = st.folder / 'examples' / st.examples[like]
+    q = json.loads((src / 'video.json').read_text(encoding='utf-8'))
     q['slug'] = proj.name
+    if st.name != styles.DEFAULT:
+        q['style'] = st.name
     (proj / 'video.json').write_text(json.dumps(q, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
-    print(f'OK  {proj / "video.json"}（見本 {LIKE[like]} の写し。中身を書き換える）')
+    if (src / 'assets.json').exists():   # 画像の一覧も写す（画像そのものは、自分で用意する）
+        shutil.copy(src / 'assets.json', proj / 'assets.json')
+    print(f'OK  {proj / "video.json"}（{st.name} の見本 {st.examples[like]} の写し。中身を書き換える）')
     return 0
 
 
@@ -62,10 +70,11 @@ def _frames(build, slug):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog='rakugaki', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('command', choices=['new', 'check', 'script', 'voice', 'build', 'render', 'frames', 'all', 'assets', 'doctor'])
+    ap = argparse.ArgumentParser(prog='code_as_video', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('command', choices=['new', 'check', 'script', 'voice', 'build', 'render', 'frames', 'all', 'assets', 'styles', 'doctor'])
     ap.add_argument('project', nargs='?', help='video.json があるフォルダ')
-    ap.add_argument('--like', choices=sorted(LIKE), default='explainer', help='new で写す見本')
+    ap.add_argument('--style', default=None, help='new で使うスタイル（既定 rakugaki。python3 -m code_as_video styles で一覧）')
+    ap.add_argument('--like', default=None, help='new で写す見本の型（rakugaki なら explainer / quote）')
     ap.add_argument('--strict', action='store_true', help='check で、合格の基準に届かなければ失敗にする')
     ap.add_argument('--draft', action='store_true', help='all で、基準に届かなくても先へ進む。build で、まだ無い画像を点線の枠にする')
     ap.add_argument('--update-lock', action='store_true', help='voice で、時刻の記録 voice.lock.json を録り直した値に書き換える')
@@ -81,31 +90,41 @@ def main(argv=None):
         for mark, text in rows:
             print(f'{mark:<3} {text}')
         return 1 if any(m == '違う' for m, _ in rows) else 0
+    if a.command == 'styles':
+        from . import styles
+        for name in styles.available():
+            st = styles.load(name)
+            print(f'{name:<10} 見本: ' + ('、'.join(f'{k}（{v}）' for k, v in st.examples.items()) or 'なし')
+                  + ('' if st.check and hasattr(st.check, 'quality') else '  ※合格の基準はまだない'))
+        return 0
     if not a.project:
         ap.error('動画のフォルダを書く')
     from . import assemble, assets, check, review, render, tts, voice
     proj = Path(a.project)
     if a.command == 'new':
-        return _new(proj, a.like)
+        return _new(proj, a.style, a.like)
     q = json.loads((proj / 'video.json').read_text(encoding='utf-8'))
-    bad = check.shape(q)   # 名前と型は、どの命令でも先に確かめる（ファイル名と HTML に入るため）
+    bad = check.shape(q)   # 名前と型とスタイルは、どの命令でも先に確かめる（ファイル名と HTML に入るため）
     if bad:
         print('\n'.join('NG  ' + e for e in bad), file=sys.stderr)
         return 1
     build = proj / 'build'
     steps = ['check', 'script', 'voice', 'build', 'render', 'frames'] if a.command == 'all' else [a.command]
-    other = q.get('style', 'rakugaki') != 'rakugaki'   # ほかのスタイルの検査は、まだない
+    dense, big_ = check.gates(q)   # 合格の基準（基準のないスタイルでは None）
     strict = a.strict or (a.command == 'all' and not a.draft)
 
     def gate(seg, stop):
         """合格の基準を判定して表示する。stop が真なら、届かないとき 1 を返す。"""
+        if dense is None:
+            print('注意 このスタイルには、合格の基準（密度・重なり）がまだない。コマを目で見て確かめる')
+            return 0
         bad = check.quality(assets.resolve(q, proj), seg)   # 画像の縦横比も入れて組む
         for sid, m, d, per in check.density(q, seg):
             print(f'    {sid}: 要素 {m} 個 / {d} 秒{"" if seg else "（見積もり）"} = 10秒あたり {per}')
         for b in bad:
             print(('NG  ' if stop else '注意 ') + b, file=sys.stderr if stop else sys.stdout)
         if not bad:
-            print(f'OK  合格の基準（10秒あたり {check.DENSE} 以上、濃い場面 {check.BIG} 個以上、重なりなし）')
+            print(f'OK  合格の基準（10秒あたり {dense} 以上、濃い場面 {big_} 個以上、重なりなし）')
         return 1 if bad and stop else 0
 
     if a.command == 'assets':
@@ -127,9 +146,7 @@ def main(argv=None):
                 print('NG  ' + e, file=sys.stderr)
             if errs or (strict and miss):
                 return 1
-        if other and step == 'check':
-            print('注意 このスタイルの検査（台本の誤り、合格の基準）は、まだない')
-        elif not other and (step == 'check' or a.command in ('voice', 'build') and step == a.command):
+        if step == 'check' or a.command in ('voice', 'build') and step == a.command:
             errs = check.check(q)
             if errs:
                 print('\n'.join('NG  ' + e for e in errs), file=sys.stderr)
@@ -155,7 +172,7 @@ def main(argv=None):
                 else:
                     voice.write_lock(proj, seg)
                     print(f'OK  {lock}（声の時刻の記録。Git に入れる）')
-            if a.command == 'all' and not other and gate(seg, strict):   # 実測でもう一度判定する
+            if a.command == 'all' and gate(seg, strict):   # 実測でもう一度判定する
                 return 1
         if step == 'build':
             kw = {'font_dir': a.font_dir} if a.font_dir else {}

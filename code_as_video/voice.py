@@ -7,9 +7,9 @@ import subprocess
 import wave
 from pathlib import Path
 
-from .scenes import TOKENS
+from . import ROOT
 
-V = TOKENS['voice']
+V = json.loads((ROOT / 'code_as_video' / 'voice.json').read_text(encoding='utf-8'))   # 句の間・速さ（どのスタイルでも同じ）
 
 
 def _trim(s, sr):

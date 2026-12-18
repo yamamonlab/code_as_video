@@ -46,7 +46,7 @@ html, body, #stage { width: 1920px; height: 1080px; overflow: hidden; }
 
 /* 飛ぶ札：候補の場所から、弧を描いて文の中へ */
 .fd-fly { opacity: 0; animation: fd-fly .82s cubic-bezier(.4,0,.3,1) forwards; }
-/* 本家の再現で測った軌道：その場で持ち上がり、パネルの上を低く進み、最後に列へ上がって収まる */
+/* 手本にした型を測った軌道：その場で持ち上がり、パネルの上を低く進み、最後に列へ上がって収まる */
 @keyframes fd-fly {
   0% { opacity: 1; transform: translate(var(--dx), var(--dy)) scale(var(--s)); }
   15% { opacity: 1; transform: translate(var(--dx), calc(var(--dy) - 30px)) scale(max(calc(var(--s) * 1.45), 1.2)) rotate(-5deg); }

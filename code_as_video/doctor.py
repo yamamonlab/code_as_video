@@ -5,7 +5,7 @@ import shutil
 import subprocess
 from importlib import metadata
 
-from .scenes import ROOT
+from . import ROOT
 
 
 def _sha(path):

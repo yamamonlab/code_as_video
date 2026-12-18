@@ -6,10 +6,12 @@ import subprocess
 import unittest
 from pathlib import Path
 
-from rakugaki import check, review, scenes, voice
+from code_as_video import review, voice
+from styles.rakugaki import check, scenes
 
 ROOT = Path(__file__).resolve().parent.parent
-EXAMPLES = sorted((ROOT / 'examples').glob('*/video.json'))
+STYLE = ROOT / 'styles' / 'rakugaki'
+EXAMPLES = sorted((STYLE / 'examples').glob('*/video.json'))
 
 
 def load(p):
@@ -240,7 +242,7 @@ class Reproducible(unittest.TestCase):
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
         want = load(ROOT / 'tests' / 'golden' / 'golden.json')
-        self.assertEqual(mod.style(), want.pop('design-system')['sha256'],
+        self.assertEqual(mod.style(), want.pop('style')['sha256'],
                          '色・大きさ・動きが変わった。意図した変更なら、書き出してコマを確かめてから python3 scripts/update_golden.py')
         got = mod.snapshot()
         self.assertEqual(sorted(got), sorted(want))
@@ -318,28 +320,28 @@ class Reproducible(unittest.TestCase):
 
 class Design(unittest.TestCase):
     def test_tokens_drive_palette(self):
-        t = json.loads((ROOT / 'design-system' / 'tokens.json').read_text(encoding='utf-8'))
+        t = json.loads((STYLE / 'tokens.json').read_text(encoding='utf-8'))
         self.assertEqual(scenes.PAL['blue'], tuple(t['color']['roles']['blue']))
         self.assertEqual(scenes.SW, t['stroke']['width'])
         for f in t['font'].values():
             self.assertEqual(f['license'], 'OFL-1.1')
 
     def test_css_paper_matches_tokens(self):
-        t = json.loads((ROOT / 'design-system' / 'tokens.json').read_text(encoding='utf-8'))
-        self.assertIn(t['canvas']['paper'], (ROOT / 'design-system' / 'rakugaki-video.css').read_text(encoding='utf-8'))
+        t = json.loads((STYLE / 'tokens.json').read_text(encoding='utf-8'))
+        self.assertIn(t['canvas']['paper'], (STYLE / 'rakugaki.css').read_text(encoding='utf-8'))
 
 
 class Repository(unittest.TestCase):
     def test_skill_copies_match(self):
-        src = ROOT / 'skills' / 'rakugaki-video' / 'SKILL.md'
+        src = ROOT / 'skills' / 'code-as-video' / 'SKILL.md'
         for t in ('.agents/skills', '.claude/skills'):
-            self.assertEqual((ROOT / t / 'rakugaki-video' / 'SKILL.md').read_bytes(), src.read_bytes(),
+            self.assertEqual((ROOT / t / 'code-as-video' / 'SKILL.md').read_bytes(), src.read_bytes(),
                              f'{t} が古い。python3 scripts/sync_skill.py を実行する')
 
     def test_skill_frontmatter(self):
-        text = (ROOT / 'skills' / 'rakugaki-video' / 'SKILL.md').read_text(encoding='utf-8')
+        text = (ROOT / 'skills' / 'code-as-video' / 'SKILL.md').read_text(encoding='utf-8')
         head = text.split('---')[1]
-        self.assertIn('name: rakugaki-video', head)
+        self.assertIn('name: code-as-video', head)
         self.assertIn('description:', head)
 
     def test_no_private_data_in_tracked_files(self):
@@ -358,7 +360,7 @@ class Repository(unittest.TestCase):
             text = p.read_text(encoding='utf-8', errors='ignore')
             for a in allow:
                 text = text.replace(a, '')
-            m = pat.search(text) if p.name != 'test_rakugaki.py' else None
+            m = pat.search(text) if p.name != 'test_style_rakugaki.py' else None
             self.assertIsNone(m, f'{f}: {m.group(0) if m else ""}')
 
     def test_generated_dirs_ignored(self):

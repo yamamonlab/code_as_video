@@ -1,0 +1,11 @@
+{
+  "head_pad": 0.45,
+  "gap": 0.32,
+  "gap_before_quote": 0.75,
+  "gap_after_quote_line": 0.65,
+  "tail_pad": 0.9,
+  "tail_pad_quote": 3.0,
+  "speed_narration": 0.92,
+  "speed_quote": 0.78,
+  "scene_gap": 0.4
+}

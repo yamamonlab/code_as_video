@@ -1,14 +1,20 @@
-# rakugaki-video
+# code-as-video
 
-しくみの解説や名言を、手描き風の図解とAI音声で伝える動画を作る道具。台本と図の指示を1つの JSON に書くと、声を録り、声の長さに合わせて図を1つずつ出す動画（MP4）ができる。
+解説動画を、コードのように書いて作る道具。台本と図の指示を1つの JSON に書くと、声を録り、声の長さに合わせて図を1つずつ出す動画（MP4）ができる。見た目はスタイルとして選べ、フォルダ1つで足せる。
 
-Hand-drawn explainer videos with AI narration. Write one JSON script, and the tool records narration, measures it, and renders an MP4 in which each box, arrow and label appears on the word that names it. Scenes are plain HTML and CSS, rendered with HyperFrames. Documentation is in Japanese.
+Explainer videos as code. Write one JSON script, and the tool records narration, measures it, and renders an MP4 in which each diagram element appears on the word that names it. Looks come from plug-in styles (hand-drawn `rakugaki`, card-board `fuda`); scenes are plain HTML and CSS, rendered with HyperFrames. Documentation is in Japanese.
 
 - 図は、話に出た瞬間に1つずつ現れる。秒数を手で書く所はない
-- 手書きの書体と淡い色の箱。引用した原文だけ活字にして、本人の言葉と解説を見分けられる
+- 見た目はスタイルで選ぶ。手描き風の **らくがき図解**（`rakugaki`）と、罫線紙に札を並べて組み替える **札ならべ図解**（`fuda`）
+- 実在の会社・製品・人・論文が出てきたら、描かずに本物のロゴや写真を取り込める。出所と条件は一覧に残る
 - 題材は選ばない。しくみの解説、手順の説明、名言の紹介などを、同じ台本の形で書ける
 - Claude Code、Codex、Antigravity などのエージェントが、同じスキルで作れる
-- 声の道具、図の部品、場面の型、見た目を足せる
+- スタイル、声の道具、図の部品、場面の型を足せる
+
+| らくがき図解（`rakugaki`） | 札ならべ図解（`fuda`） |
+|---|---|
+| 手書きの箱と矢印を、1つの図に足していく。カメラが少しずつ引く。引用は活字 | 生成りの罫線紙に白い札を並べ、状態を変え、札を飛ばして組み替える |
+| 見本: `styles/rakugaki/examples/`（解説 1 本、名言 2 本） | 見本: `styles/fuda/examples/`（かな漢字変換、画像の取り込み） |
 
 ## 準備
 
@@ -17,9 +23,9 @@ Hand-drawn explainer videos with AI narration. Write one JSON script, and the to
 ```bash
 npm ci                             # HyperFrames（書き出し）。版は package-lock.json のとおり
 pip install -r requirements.txt    # 書体の処理と、下書きの声
-python3 scripts/fetch_fonts.py     # 書体を .cache/fonts/ に取ってくる（約 30MB）
+python3 scripts/fetch_fonts.py     # 書体を .cache/fonts/ に取ってくる（約 35MB）
 bash scripts/fetch_kokoro.sh       # 下書きの声のモデルを .cache/kokoro/ に（約 340MB）
-python3 -m rakugaki doctor         # 道具の版が、固定した版と同じかを確かめる
+python3 -m code_as_video doctor    # 道具の版が、固定した版と同じかを確かめる
 ```
 
 声の道具を入れずに絵だけ確かめるなら、`requirements.txt` の上2行（fonttools、brotli）だけでよい。その場合は `--tts silent` を付ける。
@@ -29,24 +35,28 @@ python3 -m rakugaki doctor         # 道具の版が、固定した版と同じ�
 ## 作る
 
 ```bash
-python3 -m rakugaki all examples/dns-no-shikumi
+python3 -m code_as_video all styles/rakugaki/examples/dns-no-shikumi
 ```
 
-`examples/dns-no-shikumi/build/dns-no-shikumi.mp4` ができる。1本（約 70 秒）で 3 分ほどかかる。
+`styles/rakugaki/examples/dns-no-shikumi/build/dns-no-shikumi.mp4` ができる。1本（約 70 秒）で 3 分ほどかかる。
 
-`all` は、合格の基準（情報量、重なり、収まり）を判定してから進み、届かなければ止まる。終わると `build/frames/sheet.png` に、場面ごとのコマが並ぶ。
+札ならべ図解の見本は `python3 -m code_as_video all styles/fuda/examples/kana-kanji-henkan`。
+
+`all` は、合格の基準（情報量、重なり、収まり）を判定してから進み、届かなければ止まる（基準があるのは、いまは らくがき図解 だけ）。終わると `build/frames/sheet.png` に、場面ごとのコマが並ぶ。
 
 1段ずつ進めるとき：
 
 ```bash
-python3 -m rakugaki new    videos/<名前>            # 合格した見本を写して始める
-python3 -m rakugaki check  <フォルダ> --strict      # 台本の誤りと、合格の基準
-python3 -m rakugaki script <フォルダ>               # 人が読む台本 script.md
-python3 -m rakugaki voice  <フォルダ> --tts kokoro  # 声を録る（silent なら無音）
-python3 -m rakugaki build  <フォルダ>               # 場面を組む
-python3 -m rakugaki render <フォルダ>               # MP4 に書き出す
-python3 -m rakugaki frames <フォルダ>               # 場面ごとのコマを取り出す
-python3 -m rakugaki assets <フォルダ>               # 使う画像（ロゴ・写真・紙面）の一覧と、入れると伝わりやすそうな所
+python3 -m code_as_video styles                         # 使えるスタイルと見本の型
+python3 -m code_as_video new    videos/<名前>            # 合格した見本を写して始める（--style fuda で札ならべ）
+python3 -m code_as_video check  <フォルダ> --strict      # 台本の誤りと、合格の基準
+python3 -m code_as_video script <フォルダ>               # 人が読む台本 script.md
+python3 -m code_as_video voice  <フォルダ> --tts kokoro  # 声を録る（silent なら無音）
+python3 -m code_as_video build  <フォルダ>               # 場面を組む
+python3 -m code_as_video render <フォルダ>               # MP4 に書き出す
+python3 -m code_as_video frames <フォルダ>               # 場面ごとのコマを取り出す
+python3 -m code_as_video assets <フォルダ>               # 使う画像（ロゴ・写真・紙面）の一覧と、入れると伝わりやすそうな所
+python3 -m code_as_video build  <フォルダ> --draft       # まだ無い画像を点線の枠にして組む（下書き）
 ```
 
 自分の動画は、`new` で作った `videos/<名前>/video.json` を書き換える。書き方は [docs/video-json.md](docs/video-json.md)、場面の組み立て方は [docs/recipes.md](docs/recipes.md)。実在の会社・製品・人・論文・画面が出るなら、描かずに本物のロゴや写真を入れられる（[docs/assets.md](docs/assets.md)）。
@@ -55,7 +65,7 @@ python3 -m rakugaki assets <フォルダ>               # 使う画像（ロゴ�
 
 誰がどのエージェントで作っても見本と同じ水準になるよう、4つを入れてある。くわしくは [docs/reproducibility.md](docs/reproducibility.md)。
 
-- **合格の基準を機械が判定する。** どの場面も 10 秒あたり 15 個以上の要素、いちばん濃い場面は 40 個以上、重なりなし
+- **合格の基準を機械が判定する。** どの場面も 10 秒あたり 15 個以上の要素、いちばん濃い場面は 40 個以上、重なりなし（らくがき図解。札ならべ図解の基準はこれから）
 - **声の時刻を記録する。** `voice.lock.json` を Git に入れ、録り直しても絵が変わらないようにする
 - **道具の版を固定する。** 書体、声のモデル、パッケージの版と sha256 を `versions.lock.json` に書き、取得時に照合する
 - **ゴールデン比較。** 合格した見本3本と同じ絵がいまのコードから出るかを、テストと CI が比べる
@@ -66,47 +76,51 @@ python3 -m rakugaki assets <フォルダ>               # 使う画像（ロゴ�
 
 | エージェント | スキルを探す場所 |
 |---|---|
-| Claude Code | `.claude/skills/rakugaki-video/` |
-| Codex | `.agents/skills/rakugaki-video/` |
-| Antigravity | `.agents/skills/rakugaki-video/` |
-| そのほか | `AGENTS.md` から `skills/rakugaki-video/SKILL.md` を読む |
+| Claude Code | `.claude/skills/code-as-video/` |
+| Codex | `.agents/skills/code-as-video/` |
+| Antigravity | `.agents/skills/code-as-video/` |
+| そのほか | `AGENTS.md` から `skills/code-as-video/SKILL.md` を読む |
 
 正本は `skills/` にある。直したら `python3 scripts/sync_skill.py` で写しをそろえる。
 
 ## しくみ
 
 ```
-video.json ─ check ─ voice ───────── build ─────────── render ─ MP4
-             確かめる 句ごとに録って   声の実測から、図が   HyperFrames
+video.json ─ check ─ voice ───────── build ─────────────── render ─ MP4
+assets.json  確かめる 句ごとに録って   声の実測から、図が       HyperFrames
                      長さを測る       出る時刻を決める
+                                      （場面の HTML はスタイルが作る）
 ```
+
+土台（`code_as_video/`）が、台本の検査、声、画像の取り込み、書体、組み立て、書き出しを受け持つ。スタイル（`styles/<名前>/`）は「場面の HTML を作る」ことと、そのスタイルの点検だけを受け持つ。台本に `"style": "fuda"` と書くと切り替わる。リポジトリの外に置いたスタイルも、環境変数 `CODE_AS_VIDEO_STYLES` で読める。
 
 | 場所 | 中身 |
 |---|---|
-| `rakugaki/` | 道具の本体（Python） |
-| `design-system/` | 見た目の決まり。[DESIGN.md](design-system/DESIGN.md)、`tokens.json`、`rakugaki-video.css` |
-| `examples/` | 見本 3 本（解説 1 本、名言 2 本） |
-| `docs/` | [video.json の書き方](docs/video-json.md)、[場面の型](docs/recipes.md)、[再現のしくみ](docs/reproducibility.md)、[拡張のしかた](docs/extending.md) |
+| `code_as_video/` | 土台（Python） |
+| `styles/rakugaki/` | らくがき図解。[DESIGN.md](styles/rakugaki/DESIGN.md)、`tokens.json`、`rakugaki.css`、点検と合格の基準、見本 3 本 |
+| `styles/fuda/` | 札ならべ図解。[DESIGN.md](styles/fuda/DESIGN.md)、`tokens.json`、`fuda.css`、点検、見本 2 本 |
+| `docs/` | [video.json の書き方](docs/video-json.md)、[場面の型](docs/recipes.md)、[本物の画像の取り込み](docs/assets.md)、[再現のしくみ](docs/reproducibility.md)、[拡張のしかた](docs/extending.md) |
 | `skills/` | エージェント用のスキル |
 
 動きは CSS の `@keyframes` だけで書いてあり、JavaScript の時計を使わない。どのコマに飛んでも同じ絵になるので、書き出しがずれない。
 
 ## 広げる
 
-声の道具、図の部品、場面の型、状態、見た目は、それぞれ1か所に登録して足せる。[docs/extending.md](docs/extending.md) に例がある。好きな読み上げコマンドは、コードを書かずにつなげる。
+スタイル、声の道具、図の部品、場面の型、状態、見た目は、それぞれ1か所に登録して足せる。[docs/extending.md](docs/extending.md) に例がある。好きな読み上げコマンドは、コードを書かずにつなげる。
 
 ```bash
-python3 -m rakugaki voice <フォルダ> --tts command --tts-opt cmd="mytts --text {text} --out {out}"
+python3 -m code_as_video voice <フォルダ> --tts command --tts-opt cmd="mytts --text {text} --out {out}"
 ```
 
 ## いまできないこと
 
 - 図が出る時刻は、句の長さを字数で割った見積もり。語と 0.2 秒ほどずれることがある
-- 場面の型は、図を足していく `graph` と、人物の言葉を引用する `quote` の2つ。年表や比較表などは、型を足して作る
+- らくがき図解の場面の型は、図を足していく `graph` と、人物の言葉を引用する `quote` の2つ。年表や比較表などは、型を足して作る
+- 札ならべ図解には、まだ合格の基準（密度・重なり）とゴールデン比較がない。コマを目で見て確かめる
 - 縦長（1080 × 1920）は未対応
 - 同梱の声（kokoro）は下書き向け。固有名詞の読みを誤ることがあり、`tts` にかなで書いて直す
 - BGM、効果音は入らない
-- 肖像は同梱しない。引用の場面では、丸い枠に人の印が出る
+- 肖像やロゴは同梱しない。使うときは動画ごとに `assets/` に置き、`assets.json` に出所と条件を書く。置かなければ、引用の場面では丸い枠に人の印が出る
 
 ## テスト
 

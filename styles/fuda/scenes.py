@@ -11,6 +11,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 TOKENS = json.loads((HERE / 'tokens.json').read_text(encoding='utf-8'))
 CSS = HERE / 'fuda.css'
+EXAMPLES = {'explainer': 'kana-kanji-henkan', 'assets': 'asset-demo'}   # new --like で写す見本
 C, K, M = TOKENS['color'], TOKENS['card'], TOKENS['motion']
 W, H = TOKENS['canvas']['width'], TOKENS['canvas']['height']
 
@@ -20,7 +21,7 @@ def T(x):
 
 
 def esc(s):
-    return str(s).replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+    return str(s).replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;').replace('"', '&quot;').replace("'", '&#39;')
 
 
 def tw(text, size):
@@ -347,7 +348,7 @@ def render_scene(q, sc, seg, idx):
     b = Board(sid, seg['phrases'], seg['slide_duration'])
     layout(b, sc['items'])
     if sc.get('step'):
-        b.put(64, 54, 104, 104, f'<div class="fd-step">{sc["step"]}</div>', b.at(sc.get('step_at'), 0.15))
+        b.put(64, 54, 104, 104, f'<div class="fd-step">{esc(sc["step"])}</div>', b.at(sc.get('step_at'), 0.15))
     for it in sc['items']:
         ITEMS[it['type']](b, it)
     css = f'<style>{"".join(b.css)}</style>\n' if b.css else ''

@@ -4,7 +4,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from .scenes import ROOT
+from . import ROOT
 
 
 def _cli():

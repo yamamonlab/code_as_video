@@ -9,10 +9,10 @@
 
 assets.json の形:
 
-    {"openai": {"file": "assets/openai.png", "kind": "logo", "what": "OpenAI のロゴ（横組み、黒）",
-                "source": "https://openai.com/brand", "credit": "OpenAI", "license": "商標。形と色を変えずに使う"}}
+    {"example-ai": {"file": "assets/example-ai.png", "kind": "logo", "what": "Example AI 社のロゴ（横組み、黒）",
+                "source": "https://example.com/brand", "credit": "Example AI", "license": "商標。形と色を変えずに使う"}}
 
-台本の側では、部品に "asset": "openai" と書く（札の中の小さな画像は "img": "openai"）。
+台本の側では、部品に "asset": "example-ai" と書く（札の中の小さな画像は "img": "example-ai"）。
 画像の道具（Pillow など）は使わず、ファイルの頭から大きさと透明の有無だけを読む。
 """
 import copy
@@ -32,6 +32,8 @@ KINDS = {
 NEEDS_SOURCE = {'logo', 'person', 'screen', 'document', 'photo'}   # 自作の icon 以外は、出所と条件を書く
 REF_KEYS = ('asset', 'img', 'src')
 EXT = ('.png', '.jpg', '.jpeg', '.svg', '.webp')
+NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]{0,63}')   # 一覧の名前
+SAFE = re.compile(r'assets/(?:[A-Za-z0-9][A-Za-z0-9._-]{0,127}/){0,4}[A-Za-z0-9][A-Za-z0-9._-]{0,127}')   # HTML に入る道筋
 
 
 def load(proj):
@@ -125,21 +127,33 @@ def problems(quote, proj, manifest=None):
     """(誤り, 注意) を返す。誤りは、一覧に無い名前と、出所の書いていない実在のものの画像。注意は、まだ置いていない画像など。"""
     manifest = load(proj) if manifest is None else manifest
     errs, warns = [], []
+    if not isinstance(manifest, dict):
+        return ['assets.json の一番上は { "名前": { … } } にする'], []
     for name, a in manifest.items():
-        if not isinstance(a, dict) or not a.get('file'):
+        if not NAME.fullmatch(name):
+            errs.append(f'assets.json の「{name}」: 名前は英数字と - _ だけ（先頭は英数字、64字まで）')
+        if not isinstance(a, dict) or not isinstance(a.get('file'), str) or not a['file']:
             errs.append(f'assets.json の {name}: file が要る')
             continue
+        for k in ('kind', 'what', 'source', 'credit', 'license'):
+            if k in a and not isinstance(a[k], str):
+                errs.append(f'assets.json の {name}: {k} は字にする')
         if a.get('kind') not in KINDS:
             errs.append(f'assets.json の {name}: kind は {" / ".join(KINDS)} のどれか')
         if a.get('kind') in NEEDS_SOURCE and not (a.get('source') and a.get('license')):
             errs.append(f'assets.json の {name}: 実在のものの画像には source（どこから）と license（使ってよい条件）が要る')
         if not a['file'].startswith('assets/'):
             errs.append(f'assets.json の {name}: 画像は assets/ の下に置く（Git に入れないため）')
+        elif not SAFE.fullmatch(a['file']) or '..' in a['file'].split('/'):
+            errs.append(f'assets.json の {name}: file は assets/ の下の、英数字と . - _ だけの名前にする')
     used = set()
     for sid, v in refs(quote):
         if v not in manifest and not is_path(v):
             if v.isascii() and v.replace('-', '').replace('_', '').isalnum():
                 errs.append(f'{sid}: 画像の名前「{v}」が assets.json に無い')
+            continue
+        if v not in manifest and (not SAFE.fullmatch(v) or '..' in v.split('/')):
+            errs.append(f'{sid}: 画像の道筋「{v}」は assets/ の下の、英数字と . - _ だけの名前にする')
             continue
         used.add(v)
         f = Path(proj) / file_of(v, manifest)

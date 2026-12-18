@@ -1,44 +1,19 @@
-"""video.json を、声を録る前に確かめる。直す所を全部ならべて返す。"""
-import math
+"""らくがき図解（rakugaki）の台本を、声を録る前に確かめる。直す所を全部ならべて返す。"""
 import re
+
+from code_as_video.check import NAME, _at, _cue, _num, estimate_segments, names  # noqa: F401  土台の共通の点検
 
 from .scenes import NODES, PAL, SCENES
 from .sketch import ICONS
 
-NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]{0,63}')   # ファイル名と HTML の id に使う名前
 CROWD_MAX = 24
 
-
-def _num(v):
-    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
-
-
-def names(q):
-    """slug と場面の id が、ファイル名と HTML の id に使って安全な字だけか。"""
-    errs = []
-    if not isinstance(q.get('slug'), str) or not NAME.fullmatch(q['slug']):
-        errs.append('slug は英数字と - _ だけ（先頭は英数字、64字まで）')
-    for sc in q.get('scenes') or []:
-        sid = sc.get('id') if isinstance(sc, dict) else None
-        if not isinstance(sid, str) or not NAME.fullmatch(sid):
-            errs.append(f'場面の id「{sid}」は英数字と - _ だけ（先頭は英数字、64字まで）')
-    return errs
 
 
 SIZES = ('w', 'h', 'size', 'every', 'dur', 'dx', 'dy', 'cols')   # 0 より大きい数で書く項目
 TEXTS = ('id', 'kind', 'label', 'sub', 'unit', 'icon', 'fill', 'source', 'from', 'node', 'color')
 FILE = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]{0,127}')   # assets/ に置く画像の名前
 BIG_SIZE, FAR = 4000, 100   # 大きさ（px）と pos（マス）の上限
-
-
-def _cue(spec):
-    """at の形: 秒の数か、[句の番号, "語", ずらす秒]。"""
-    if spec is None:
-        return True
-    if not isinstance(spec, list):
-        return _num(spec) and abs(spec) <= 3600
-    return (1 <= len(spec) <= 3 and isinstance(spec[0], int) and not isinstance(spec[0], bool)
-            and (len(spec) < 2 or spec[1] is None or isinstance(spec[1], str)) and (len(spec) < 3 or (_num(spec[2]) and abs(spec[2]) <= 3600)))
 
 
 def _people(q, errs):
@@ -51,8 +26,10 @@ def _people(q, errs):
             if k in person and not isinstance(person[k], str):
                 errs.append(f'person.{k} は字にする')
         por = person.get('portrait')
-        if por is not None and not (isinstance(por, dict) and isinstance(por.get('file'), str) and FILE.fullmatch(por['file'])):
-            errs.append('person.portrait は { "file": "名前.jpg" }。名前は英数字と . - _ だけ（assets/ に置く）')
+        if por is not None and not (isinstance(por, dict) and (
+                isinstance(por.get('file'), str) and FILE.fullmatch(por['file'])
+                or isinstance(por.get('asset'), str) and NAME.fullmatch(por['asset']))):
+            errs.append('person.portrait は { "asset": "assets.json の名前" } か { "file": "名前.jpg" }。名前は英数字と . - _ だけ（assets/ に置く）')
     if quote is not None:
         if not isinstance(quote, dict):
             return errs.append('quote は { } にする')
@@ -140,17 +117,6 @@ def shape(q):
 
 
 STATES = tuple(PAL) + ('dim', 'strike', 'circle', 'check')
-
-
-def _at(errs, where, spec, phrases):
-    if not isinstance(spec, list):   # 型は shape が確かめている
-        return
-    if not 0 <= spec[0] < len(phrases):
-        errs.append(f'{where}: 句の番号 {spec[0]} がない（句は {len(phrases)} 個）')
-        return
-    word = spec[1] if len(spec) > 1 else None
-    if word and word != '$' and word not in phrases[spec[0]]['text']:
-        errs.append(f'{where}: 語「{word}」が句「{phrases[spec[0]]["text"]}」にない')
 
 
 def check(q):
@@ -274,19 +240,6 @@ def density(q, seg=None):
 
 
 BIG = 40     # いちばん濃い場面の終わりに画面にある要素の目安（手本の動画で 40〜50）
-
-
-def estimate_segments(q):
-    """声を録る前の、句の時刻の見積もり（1秒に約5.5字、句の間 0.32 秒）。"""
-    slides = []
-    for sc in q['scenes']:
-        t, ph = 0.45, []
-        for p in sc['phrases']:
-            d = max(len(p['text']) / 5.5, 0.6)
-            ph.append({'text': p['text'], 'role': p.get('role', 'narration'), 'offset': round(t, 3), 'duration': round(d, 3)})
-            t += d + 0.32
-        slides.append({'id': sc['id'], 'phrases': ph, 'slide_duration': round(t + 0.9, 3)})
-    return {'provider': 'estimate', 'slides': slides}
 
 
 def quality(q, seg=None):

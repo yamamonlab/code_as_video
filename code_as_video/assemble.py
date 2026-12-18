@@ -5,20 +5,13 @@ import subprocess
 import sys
 from pathlib import Path
 
-import importlib
-
-from . import assets
-from .scenes import ROOT
+from . import ROOT, assets, styles
 
 
 def style_of(quote):
     """台本の style から、(tokens, CSS の場所, 場面を作る関数) を返す。既定は rakugaki。"""
-    name = quote.get('style', 'rakugaki')
-    if name == 'rakugaki':
-        from . import scenes
-        return scenes.TOKENS, ROOT / 'design-system' / 'rakugaki-video.css', scenes.render_scene
-    mod = importlib.import_module(f'styles.{name}.scenes')
-    return mod.TOKENS, mod.CSS, mod.render_scene
+    st = styles.of(quote)
+    return st.tokens, st.css, st.render_scene
 
 FONT_DIR = ROOT / '.cache' / 'fonts'
 

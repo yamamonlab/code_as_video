@@ -7,7 +7,8 @@ import unittest
 import zlib
 from pathlib import Path
 
-from rakugaki import assets, check, review, scenes
+from code_as_video import assets, review
+from styles.rakugaki import check, scenes
 
 ROOT = Path(__file__).resolve().parent.parent
 DEMO = ROOT / 'styles' / 'fuda' / 'examples' / 'asset-demo'
