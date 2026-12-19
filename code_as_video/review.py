@@ -15,7 +15,13 @@ def write(q, path):
         out += ['- 根拠: ' + '、'.join(q['sources']), '']
     out += ['| 場面 | 型 | 見出し | 読み上げ | 画面に出るもの |', '|---|---|---|---|---|']
     for sc in q['scenes']:
-        said = '<br>'.join(('「' + p['text'] + '」') if p.get('role') == 'quote' else p['text'] for p in sc['phrases'])
+        lines = []
+        for p in sc['phrases']:
+            line = '「' + p['text'] + '」' if p.get('role') == 'quote' else p['text']
+            if 'tts' in p and p['tts'] != p['text']:
+                line += f'<br>（読み：{p["tts"]}）'
+            lines.append(line.replace('|', r'\|').replace('\n', '<br>'))
+        said = '<br>'.join(lines)
         kind = sc.get('type') or q.get('style', 'graph')
         if kind == 'quote':
             shown = '人物、引用の札、出典'

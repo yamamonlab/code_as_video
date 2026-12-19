@@ -5,7 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import ROOT, assets, styles
+from . import ROOT, assets, check, styles, voice
 
 
 def style_of(quote):
@@ -39,20 +39,27 @@ def assemble(quote, build_dir, font_dir=FONT_DIR, draft=False):
     """draft なら、まだ用意していない画像を点線の枠にして組む（仕上げでは止まる）。"""
     build_dir = Path(build_dir)
     proj = build_dir.parent
+    seg = json.loads((build_dir / 'segments.json').read_text(encoding='utf-8'))
+    if not voice.matches(seg, quote):
+        raise ValueError('声の記録（build/segments.json）が台本と合わない。voice をやり直す')
+    for slide in seg['slides']:
+        expected = f"audio/{slide['id']}.wav"
+        if slide.get('file') != expected or not (build_dir / expected).is_file():
+            raise ValueError(f'場面 {slide["id"]} の音声が見つからない。voice をやり直す')
     manifest = assets.load(proj)
     miss = assets.missing(quote, proj, manifest)
     if miss and not draft:
         raise FileNotFoundError('画像がまだ無い: ' + '、'.join(miss) + '（assets.json の file の所に置く。仮の枠で見るなら --draft）')
+    if not draft:
+        issues = check.quality(assets.resolve(quote, proj, manifest), seg)
+        if issues:
+            raise ValueError('\n'.join(issues))
     video = build_dir / 'video'
     if video.exists():
         shutil.rmtree(video / 'assets', ignore_errors=True)
     original = quote
     quote = assets.resolve(quote, proj, manifest, draft=draft, out_dir=video)
     TOKENS, css, render_scene = style_of(quote)
-    seg = json.loads((build_dir / 'segments.json').read_text(encoding='utf-8'))
-    if [s['id'] for s in seg['slides']] != [sc['id'] for sc in quote['scenes']] or any(
-            [p['text'] for p in s['phrases']] != [p['text'] for p in sc['phrases']] for s, sc in zip(seg['slides'], quote['scenes'])):
-        raise ValueError('声の記録（build/segments.json）が台本と合わない。台本を直したら voice をやり直す')
     segs = {s['id']: s for s in seg['slides']}
     (video / 'audio').mkdir(parents=True, exist_ok=True)
     c = TOKENS['canvas']

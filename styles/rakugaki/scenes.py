@@ -12,6 +12,8 @@ import json
 import re
 from pathlib import Path
 
+from code_as_video.cues import seconds
+
 from . import sketch as S
 
 HERE = Path(__file__).resolve().parent
@@ -82,22 +84,7 @@ class Stage:
         self.svg, self.html, self.items, self.focus = [], [], [], []
 
     def at(self, spec, default=0.2):
-        """[句の番号, 語, ずらす秒] → 場面の頭からの秒。語が句の何文字目かで按分する。"""
-        if spec is None:
-            return default
-        if isinstance(spec, (int, float)):
-            return float(spec)
-        p = self.ph[min(spec[0], len(self.ph) - 1)]
-        t = p['offset']
-        if len(spec) > 1 and spec[1]:
-            if spec[1] == '$':
-                t += p['duration']
-            else:
-                i = p['text'].find(spec[1])
-                if i < 0:
-                    raise ValueError(f"{self.sid}: 語「{spec[1]}」が句「{p['text']}」にない")
-                t += p['duration'] * i / max(len(p['text']), 1)
-        return t + (spec[2] if len(spec) > 2 else 0)
+        return seconds(spec, self.ph, default)
 
     def seen(self, t, x, y, w, h):
         self.items.append((t, x, y, x + w, y + h))
@@ -555,10 +542,19 @@ def render_scene(q, sc, seg, idx):
 
 
 def layout_issues(q, sc, seg, idx=0):
-    """組んだ場面の、部品どうしの重なりと、カメラに収まらない広がりを文で返す（graph の場面だけ）。"""
-    if sc.get('type') != 'graph':
-        return []
+    """組んだ場面の、部品どうしの重なりと、カメラに収まらない広がりを文で返す。"""
     st = Stage(sc['id'], seg['phrases'], seg['slide_duration'])
+    if sc.get('type') == 'quote':
+        lines = q['quote']['lines']
+        if len(lines) != sum(p.get('role') == 'quote' for p in st.ph):
+            return [f'{st.sid}: 引用の行数と読み上げる句の数をそろえる']
+        scene_quote(q, sc, st, idx)
+        width = max(x1 for _, _, _, x1, _ in st.items) - min(x0 for _, x0, *_ in st.items)
+        height = max(y1 for *_, y1 in st.items) - min(y0 for _, _, y0, *_ in st.items)
+        scale = min(VW / (width + 2 * PAD), VH / (height + 2 * PAD), MAX_SCALE)
+        if scale < MIN_SCALE or scale * TOKENS['type']['quote'] < 28:
+            return [f'{st.sid}: 引用が画面に収まらない。行の長さを短くする']
+        return []
     heading(st, idx, sc['headline'], sc.get('color', SCENE_COLOR[idx % 5]))
     head = st.items[-1]
     scene_graph(q, sc, st, idx)

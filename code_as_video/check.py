@@ -80,9 +80,13 @@ def base(q):
     errs = names(q)
     if not isinstance(q['title'], str):
         errs.append('title は字にする')
+    if 'sources' in q and not (isinstance(q['sources'], list) and all(isinstance(s, str) for s in q['sources'])):
+        errs.append('sources は字の並びにする')
     seen = set()
     for sc in q['scenes']:
         sid = sc.get('id')
+        if not isinstance(sid, str):
+            continue
         if sid in seen:
             errs.append(f'{sid}: 場面の id が重なっている')
         seen.add(sid)
@@ -91,6 +95,9 @@ def base(q):
             errs.append(f'{sid}: phrases は {{ "text": "…" }} の並びにする（1つ以上）')
             continue
         for i, p in enumerate(ph):
+            if q.get('style', styles.DEFAULT) in ('rakugaki', 'fuda'):
+                for key in p.keys() - {'text', 'tts', 'role'}:
+                    errs.append(f'{sid}.phrases[{i}]: 未知の項目 {key}')
             for k in ('tts', 'role'):
                 if k in p and not isinstance(p[k], str):
                     errs.append(f'{sid}.phrases[{i}]: {k} は字にする')
@@ -142,6 +149,10 @@ def quality(q, seg=None):
 def density(q, seg=None):
     st = styles.of(q)
     return st.check.density(q, seg) if st.check and hasattr(st.check, 'density') else []
+
+
+def has_quality(q):
+    return callable(getattr(styles.of(q).check, 'quality', None))
 
 
 def gates(q):

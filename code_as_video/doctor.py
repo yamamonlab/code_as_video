@@ -35,7 +35,7 @@ def report():
         out.append(('ない', f'hyperframes（固定は {want}）。npm ci'))
     for tool in ('ffmpeg', 'ffprobe', 'node'):
         out.append(('OK', tool) if shutil.which(tool) else ('ない', tool))
-    for name in ('Excalifont-Regular.ttf', 'Xiaolai-Regular.ttf', 'ShipporiMincho-SemiBold.ttf'):
+    for name in ('Excalifont-Regular.ttf', 'Xiaolai-Regular.ttf', 'ShipporiMincho-SemiBold.ttf', 'ZenKakuGothicNew-Black.ttf'):
         p = ROOT / '.cache' / 'fonts' / name
         if not p.exists():
             out.append(('ない', f'書体 {name}。python3 scripts/fetch_fonts.py'))

@@ -8,10 +8,16 @@
 import json
 from pathlib import Path
 
+from code_as_video.cues import seconds
+
 HERE = Path(__file__).resolve().parent
 TOKENS = json.loads((HERE / 'tokens.json').read_text(encoding='utf-8'))
 CSS = HERE / 'fuda.css'
 EXAMPLES = {'explainer': 'kana-kanji-henkan', 'assets': 'asset-demo'}   # new --like で写す見本
+EXAMPLE_ASSETS = {
+    'explainer': ('dict-icon.svg',),
+    'assets': ('alpha-logo.svg', 'beta-logo.svg', 'gamma-logo.svg', 'researcher.svg', 'lab-photo.svg', 'paper-page.svg'),
+}
 C, K, M = TOKENS['color'], TOKENS['card'], TOKENS['motion']
 W, H = TOKENS['canvas']['width'], TOKENS['canvas']['height']
 
@@ -36,23 +42,7 @@ class Board:
         self.css = []
 
     def at(self, spec, default=None):
-        if spec is None:
-            return default
-        if spec == 'start':
-            return None                      # 場面の頭からある（前の盤から持ち越した物）
-        if isinstance(spec, (int, float)):
-            return float(spec)
-        p = self.ph[min(spec[0], len(self.ph) - 1)]
-        t = p['offset']
-        if len(spec) > 1 and spec[1]:
-            if spec[1] == '$':
-                t += p['duration']
-            else:
-                i = p['text'].find(spec[1])
-                if i < 0:
-                    raise ValueError(f"{self.sid}: 語「{spec[1]}」が句「{p['text']}」にない")
-                t += p['duration'] * i / max(len(p['text']), 1)
-        return t + (spec[2] if len(spec) > 2 else 0)
+        return seconds(spec, self.ph, default)
 
     def put(self, x, y, w, h, inner, t=None, out=None, anim='fd-pop', extra='', slide=None):
         """外側（場所と消える時刻）と内側（出方）に分けて置く。slide は外側の動き（列のそろえ直し）。"""
@@ -135,7 +125,7 @@ def row(b, it):
             pos[k] = x; x += ws[k] + K['gap']
         return pos
     layouts = [(-1, lay(-1))] + [(t, lay(t)) for t in events]
-    it.setdefault('_final', {}).update(layouts[-1][1])
+    b.row_layouts = (layouts, ws, span, h)
     dur = max(b.dur, .1)
     for c, k in zip(it['cards'], keys):
         x0, y, w, hh = b.rects[k]
@@ -329,7 +319,7 @@ def lead(b, it):
 
 def mini(b, it):
     inner = (f'<div class="fd-card" style="font-size:{it.get("size", 60)}px;justify-content:flex-start;padding-left:28px;gap:24px">'
-             f'<span class="fd-step" style="width:84px;height:84px;font-size:48px;box-shadow:none;flex:none">{it["num"]}</span>{esc(it["text"])}</div>')
+             f'<span class="fd-step" style="width:84px;height:84px;font-size:48px;box-shadow:none;flex:none">{esc(it["num"])}</span>{esc(it["text"])}</div>')
     b.put(it['x'], it['y'], it['w'], it['h'], inner, b.at(it['at']), b.at(it.get('out')))
 
 

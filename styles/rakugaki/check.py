@@ -3,6 +3,8 @@ import re
 
 from code_as_video.check import NAME, _at, _cue, _num, estimate_segments, names  # noqa: F401  土台の共通の点検
 
+from code_as_video.cues import timing_issues
+
 from .scenes import NODES, PAL, SCENES
 from .sketch import ICONS
 
@@ -47,6 +49,13 @@ def _people(q, errs):
             errs.append('quote.circle は { "line": 行の番号, "text": "語", "note": "添える字" }。line は lines の中の行')
 
 
+FIELDS = {
+    'nodes': set('id kind pos label sub unit icon fill source color to tilt items n pose img asset src _aspect _alpha _kind shape bend at slot_at'.split()) | set(SIZES),
+    'edges': set('from to at label color bend flow dash'.split()),
+    'states': set('node to at cross'.split()),
+}
+
+
 def shape(q):
     """video.json の型（辞書・並び・数・字）が合っているか。絵や声を作るコードは、これが通った台本だけを受け取る。"""
     if not isinstance(q, dict):
@@ -64,6 +73,8 @@ def shape(q):
     _people(q, errs)
     for sc in q['scenes']:
         sid = sc['id']
+        for key in sc.keys() - {'id', 'type', 'headline', 'color', 'phrases', 'person_at', *FIELDS}:
+            errs.append(f'{sid}: 未知の項目 {key}')
         for k in ('type', 'headline', 'color'):
             if k in sc and not isinstance(sc[k], str):
                 errs.append(f'{sid}: {k} は字にする')
@@ -84,6 +95,8 @@ def shape(q):
         for kind in ('nodes', 'edges', 'states'):
             for i, n in enumerate(sc.get(kind, [])):
                 w = f'{sid}.{kind}[{i}]'
+                for key in n.keys() - FIELDS[kind]:
+                    errs.append(f'{w}: 未知の項目 {key}')
                 if kind == 'nodes' and not (isinstance(n.get('id'), str) and NAME.fullmatch(n['id'])):
                     errs.append(f'{w}: id は英数字と - _ の名前にする（HTML の id に入るため）')
                 if 'tilt' in n and not (_num(n['tilt']) and abs(n['tilt']) <= 360):
@@ -151,11 +164,15 @@ def check(q):
         if not sc.get('headline'):
             errs.append(f'{sid}: headline がない')
         if sc['type'] == 'quote':
+            if any(k in sc for k in FIELDS):
+                errs.append(f'{sid}: quote では nodes・edges・states は使えない')
             n = sum(1 for p in ph if p.get('role') == 'quote')
             if n == 0:
                 errs.append(f'{sid}: quote の場面には role が "quote" の句が要る')
             _at(errs, f'{sid}.person_at', sc.get('person_at'), ph)
             continue
+        if 'person_at' in sc:
+            errs.append(f'{sid}: person_at は quote で使う')
         nodes = {}
         for n in sc.get('nodes', []):
             w = f'{sid}.nodes.{n.get("id", "?")}'
@@ -185,7 +202,10 @@ def check(q):
                 elif n.get('dx', 84) < fig * 0.5 or n.get('dy', 150) < fig:
                     errs.append(f'{w}: 人が重なる。dx は h の半分以上、dy は h 以上にする')
             _at(errs, w, n.get('at'), ph)
-            nodes[n.get('id')] = n
+            _at(errs, w + '.slot_at', n.get('slot_at'), ph)
+            if n['id'] in nodes:
+                errs.append(f'{w}: 部品の id が重なっている')
+            nodes[n['id']] = n
         for i, e in enumerate(sc.get('edges', [])):
             w = f'{sid}.edges[{i}]'
             for end in ('from', 'to'):
@@ -256,5 +276,7 @@ def quality(q, seg=None):
         out.append(f'いちばん濃い場面でも要素が {max(m for _, m, _, _ in rows)} 個。同じ図を育てる場面を1つ作り、{BIG} 個以上にする')
     segs = {s['id']: s for s in (seg or estimate_segments(q))['slides']}
     for i, sc in enumerate(q['scenes']):
-        out += layout_issues(q, sc, segs[sc['id']], i)
+        slide = segs[sc['id']]
+        out += timing_issues(sc, slide, {'at', 'slot_at', 'person_at'})
+        out += layout_issues(q, sc, slide, i)
     return out

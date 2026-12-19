@@ -99,14 +99,16 @@ def matches(seg, quote):
         return False
     for s, sc in zip(slides, quote['scenes']):
         ph = s.get('phrases', [])
-        spoken = {p['text']: min(len(p['text']), len(p.get('tts', p['text']))) for p in sc['phrases']}   # 読ませ方が短い句は、その字数で見る
         if [p.get('text') for p in ph] != [p['text'] for p in sc['phrases']]:
             return False
         end = 0.0
-        for p in ph:   # 句は順に並び、重ならず、文の長さに見合う長さがある
+        for p, phrase in zip(ph, sc['phrases']):   # 句は順に並び、重ならず、文の長さに見合う長さがある
             if not (num(p.get('offset')) and num(p.get('duration'))):
                 return False
-            if p['offset'] + 0.01 < end or p['duration'] < spoken[p['text']] / MAX_CPS:
+            if p.get('role', 'narration') != phrase.get('role', 'narration'):
+                return False
+            spoken = min(len(phrase['text']), len(phrase.get('tts', phrase['text'])))
+            if p['offset'] + 0.01 < end or p['duration'] <= 0 or p['duration'] < spoken / MAX_CPS:
                 return False
             end = p['offset'] + p['duration']
         if not num(s.get('slide_duration')) or s['slide_duration'] + 0.05 < end:

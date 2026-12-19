@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 def _new(proj, style, like):
-    from . import styles
+    from . import styles, voice
     from .check import NAME
     st = styles.load(style)
     like = like or next(iter(st.examples), None)
@@ -41,8 +41,18 @@ def _new(proj, style, like):
     if st.name != styles.DEFAULT:
         q['style'] = st.name
     (proj / 'video.json').write_text(json.dumps(q, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
-    if (src / 'assets.json').exists():   # 画像の一覧も写す（画像そのものは、自分で用意する）
+    if (src / 'assets.json').exists():
         shutil.copy(src / 'assets.json', proj / 'assets.json')
+    lock = src / voice.LOCK
+    if lock.is_file() and voice.matches(json.loads(lock.read_text(encoding='utf-8')), q):
+        shutil.copy(lock, proj / voice.LOCK)
+    # 同梱して再配布できると宣言された見本素材だけを写す。
+    for name in getattr(st.scenes, 'EXAMPLE_ASSETS', {}).get(like, ()):
+        path = src / 'assets' / name
+        if Path(name).name != name or path.is_symlink() or not path.is_file():
+            raise ValueError(f'見本の素材が不正です（{name}）')
+        (proj / 'assets').mkdir(exist_ok=True)
+        shutil.copy(path, proj / 'assets' / name)
     print(f'OK  {proj / "video.json"}（{st.name} の見本 {st.examples[like]} の写し。中身を書き換える）')
     return 0
 
@@ -115,16 +125,18 @@ def main(argv=None):
 
     def gate(seg, stop):
         """合格の基準を判定して表示する。stop が真なら、届かないとき 1 を返す。"""
-        if dense is None:
+        if not check.has_quality(q):
             print('注意 このスタイルには、合格の基準（密度・重なり）がまだない。コマを目で見て確かめる')
             return 0
         bad = check.quality(assets.resolve(q, proj), seg)   # 画像の縦横比も入れて組む
-        for sid, m, d, per in check.density(q, seg):
+        rows = check.density(q, seg)
+        for sid, m, d, per in rows:
             print(f'    {sid}: 要素 {m} 個 / {d} 秒{"" if seg else "（見積もり）"} = 10秒あたり {per}')
         for b in bad:
             print(('NG  ' if stop else '注意 ') + b, file=sys.stderr if stop else sys.stdout)
         if not bad:
-            print(f'OK  合格の基準（10秒あたり {dense} 以上、濃い場面 {big_} 個以上、重なりなし）')
+            detail = f'、図は10秒あたり {dense} 以上、濃い場面 {big_} 個以上' if dense and rows else ''
+            print(f'OK  合格の基準（時刻・配置{detail}）')
         return 1 if bad and stop else 0
 
     if a.command == 'assets':
@@ -137,7 +149,7 @@ def main(argv=None):
         return 1 if errs else 0
 
     for step in steps:
-        if step == 'check':   # 画像の一覧は、どのスタイルでも確かめる
+        if step == 'check' or a.command == 'build':   # 画像の一覧は、どのスタイルでも確かめる
             errs, warns = assets.problems(q, proj)
             miss = [w for w in warns if 'まだ無い' in w]
             for w in warns:
@@ -146,7 +158,7 @@ def main(argv=None):
                 print('NG  ' + e, file=sys.stderr)
             if errs or (strict and miss):
                 return 1
-        if step == 'check' or a.command in ('voice', 'build') and step == a.command:
+        if step == 'check' or a.command in ('voice', 'build'):
             errs = check.check(q)
             if errs:
                 print('\n'.join('NG  ' + e for e in errs), file=sys.stderr)
@@ -184,7 +196,11 @@ def main(argv=None):
                 return 1
         if step == 'build':
             kw = {'font_dir': a.font_dir} if a.font_dir else {}
-            total = assemble.assemble(q, build, draft=a.draft, **kw)
+            try:
+                total = assemble.assemble(q, build, draft=a.draft, **kw)
+            except (ValueError, FileNotFoundError) as e:
+                print(f'NG  {e}', file=sys.stderr)
+                return 1
             print(f'OK  {build / "video" / "index.html"}（{total:.1f} 秒）')
         if step == 'render':
             out = render.render(build, build / f'{q["slug"]}.mp4', lint=not a.no_lint)

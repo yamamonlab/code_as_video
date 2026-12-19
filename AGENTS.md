@@ -25,11 +25,11 @@ npm test                                                # テストとゴール�
 |---|---|
 | `code_as_video/` | 土台。`check.py` が共通の点検、`voice.py` が声（句の間は `voice.json`）、`assets.py` が画像、`assemble.py` が組み立て、`render.py` が書き出し、`styles.py` がスタイルの読み込み |
 | `styles/rakugaki/` | らくがき図解。`scenes.py` が絵、`check.py` が点検と合格の基準、値は `tokens.json`、動きは `rakugaki.css`、理由は `DESIGN.md`、見本は `examples/` |
-| `styles/fuda/` | 札ならべ図解。同じ形（合格の基準はまだない） |
+| `styles/fuda/` | 札ならべ図解。時刻、画面内の配置、重なり、文字サイズを点検 |
 | `videos/` | 自分の動画を置く所 |
 | `docs/` | `video-json.md`（書き方）、`recipes.md`（場面の型）、`assets.md`（本物の画像の取り込み）、`reproducibility.md`（再現のしくみ）、`extending.md`（スタイルや部品の足し方） |
 | `versions.lock.json` | 固定している書体・声・道具の版 |
-| `tests/golden/` | らくがき図解の合格した見本の記録 |
+| `tests/golden/` | 両スタイルの合格した見本の記録 |
 | `skills/` | スキルの正本。直したら `python3 scripts/sync_skill.py` で写しをそろえる |
 
 ## 守ること
@@ -38,5 +38,5 @@ npm test                                                # テストとゴール�
 - `build/`、`.cache/`、`node_modules/`、`videos/*/assets/` を Git に入れない。書体、声のモデル、動画、他社のロゴや写真は同梱しない。
 - 色や大きさをコードに直に書かず、そのスタイルの `tokens.json` から読む。
 - HTML に入る字は必ず置き換える。数を入れる所は、そのスタイルの `check.py` で数だと確かめる。
-- コードを直したら `npm test` を通す。絵が変わるとゴールデン比較が落ちる。意図した変更なら、見本を書き出してコマを確かめてから `python3 scripts/update_golden.py`。
+- コードを直したら `npm test` を通す。絵が変わるとゴールデン比較が落ちる。意図した変更なら、見本を書き出してコマを確かめてから `python3 scripts/update_golden.py`（札ならべは `--fuda` を付ける）。
 - 合格の基準の値、テスト、ゴールデンの記録を、通すためだけに書き換えない。

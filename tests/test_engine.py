@@ -142,7 +142,8 @@ class Fuda(unittest.TestCase):
         html = fuda.render_scene(q, sc, seg, 0)
         self.assertNotIn('<b>"x"', html)
 
-    def test_no_quality_gate_yet(self):
+    def test_layout_gate_without_density(self):
+        self.assertTrue(check.has_quality(self.q()))
         self.assertEqual(check.gates(self.q()), (None, None))
 
 
