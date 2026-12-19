@@ -13,12 +13,15 @@ import re
 from pathlib import Path
 
 from code_as_video import relations, routes
+from code_as_video.tables import Table, project as layout_table
+from styles import table
 from code_as_video.cues import seconds
 
 from . import sketch as S
 
 HERE = Path(__file__).resolve().parent
 TOKENS = json.loads((HERE / 'tokens.json').read_text(encoding='utf-8'))
+TOKENS['table'] = table.dimensions()
 CSS = HERE / 'rakugaki.css'
 EXAMPLES = {'explainer': 'dns-no-shikumi', 'quote': 'yozan-nasebanaru'}   # new --like で写す見本
 
@@ -592,6 +595,12 @@ def subs(st):
 
 
 def render_scene(q, sc, seg, idx):
+    if isinstance(sc, Table):
+        caption = ''.join(subs(Stage(sc['id'], seg['phrases'], seg['slide_duration'])))
+        colors = {}
+        for key, role in zip(('sun', 'blue', 'mint', 'lilac', 'orange'), ('yellow', 'blue', 'green', 'purple', 'orange')):
+            colors[key], colors[key + '-line'] = PAL[role]
+        return table.render(sc, seg, TOKENS, colors, caption)
     sid = sc['id']
     st = Stage(sid, seg['phrases'], seg['slide_duration'])
     color = sc.get('color', SCENE_COLOR[idx % 5])
@@ -618,6 +627,8 @@ def quote_matches(lines, phrases):
 
 def layout_issues(q, sc, seg, idx=0):
     """組んだ場面の、部品どうしの重なりと、カメラに収まらない広がりを文で返す。"""
+    if isinstance(sc, Table):
+        return table.issues(sc, seg, TOKENS)
     st = Stage(sc['id'], seg['phrases'], seg['slide_duration'])
     if sc.get('type') == 'quote':
         lines = quote_data(q, sc)[1]['lines']

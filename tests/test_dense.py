@@ -187,9 +187,11 @@ class Dense(unittest.TestCase):
         self.assertEqual(result[1]['references']['n0']['home'], 1)
         self.assertCountEqual([e for page in result for e in page['edges']], g['edges'])
 
-    def test_complete_graph_at_the_limit_preserves_every_arrow(self):
+    def test_individual_arrow_fallback_at_the_limit(self):
         raw = complete(64, loops=True)
-        src = story.parse(raw)['scenes']
+        # 関係表に切り替えられない場合も、元の1画面7本までの分割をそのまま通す。
+        with patch.object(dense, '_shorter', return_value=False):
+            src = story.parse(raw)['scenes']
         self.assertEqual([p['text'] for page in src for p in page['phrases']],
                          [n['text'] for n in raw['scenes'][0]['nodes']])
         self.assertCountEqual([(e['from'], e['to'], e['label']) for page in src for e in page['edges']],

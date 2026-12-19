@@ -60,8 +60,11 @@ def write(q, path):
             shown = f'{prefix}{sc["author"]}（出典：{sc["source"]}）'.replace('|', r'\|')
         elif kind == 'quote':
             shown = '人物、引用の札、出典'
-        elif kind == 'graph' and 'layers' in sc:
+        elif kind == 'graph' and ('layers' in sc or 'columns' in sc):
             shown = _graph_rows(sc, connections_table)
+            if 'columns' in sc:
+                kind = '関係表'
+                shown = f'{sc["page"]}/{sc["pages"]}（行が始点、列が終点）<br>' + shown
         else:   # graph の nodes か、ほかのスタイルの items
             shown = '、'.join(str(n.get('label') or n.get('text') or n.get('caption') or n.get('asset') or n.get('kind') or n.get('type'))
                              for n in sc.get('nodes', sc.get('items', [])))

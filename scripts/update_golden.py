@@ -16,6 +16,7 @@ from code_as_video import assets, check as engine, voice   # noqa: E402
 from styles.rakugaki import check, scenes   # noqa: E402
 
 STYLE = ROOT / 'styles' / 'rakugaki'
+TABLE_FILES = (ROOT / 'styles/table.css', ROOT / 'styles/table.json')
 
 
 def style():
@@ -23,6 +24,8 @@ def style():
     h = hashlib.sha256()
     for name in ('tokens.json', 'rakugaki.css'):
         h.update((STYLE / name).read_bytes())
+    for path in TABLE_FILES:
+        h.update(path.read_bytes())
     return h.hexdigest()
 
 
@@ -53,6 +56,8 @@ def fuda_snapshot():
         out[p.parent.name] = hashlib.sha256(html.encode('utf-8')).hexdigest()
     for name in ('fuda.css', 'tokens.json'):
         out[name] = hashlib.sha256((folder / name).read_bytes()).hexdigest()
+    for path in TABLE_FILES:
+        out[path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
     return out
 
 

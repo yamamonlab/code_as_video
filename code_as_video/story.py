@@ -1,7 +1,7 @@
 """共通台本を読み、読み上げ順を確定してから各スタイルに配置を任せる。"""
 from copy import deepcopy
 
-from . import check, pages, relations, styles
+from . import check, pages, relations, styles, tables
 from .cues import Continuation
 
 FORMAT = 'story-v1'
@@ -138,10 +138,15 @@ def project(story, name):
     q = {k: v for k, v in story.items() if k not in ('format', 'scenes')}
     q.update(style=st.name, scenes=[])
     for sc in story['scenes']:
-        kind = sc['type']
+        kind = 'table' if isinstance(sc, tables.Table) else sc['type']
         layout = getattr(st.scenes, 'layout_' + kind, None)
         if not callable(layout):
             raise ValueError(f'{name} は {FORMAT} の {kind} に未対応')
+        if kind == 'table':
+            table = layout(sc)
+            table.update(id=sc['id'], phrases=deepcopy(sc['phrases']))
+            q['scenes'].append(table)
+            continue
         if kind == 'process':
             result = layout(sc['headline'], deepcopy(sc['steps']))
         elif kind == 'quote':

@@ -45,6 +45,7 @@ python3 -m code_as_video doctor    # 道具の版が、固定した版と同じ�
 | [交差の削減と自動分割](examples/network/video.json) | 一つの台本から二つの動画を作り、両方を確認する図 | `new videos/duo --like network` |
 | [分岐・合流が多い図](examples/junction/video.json) | 上映前に10項目を確かめ、すべてそろったら上映する図 | `new videos/duo --like junction` |
 | [密集した関係図](examples/dense/video.json) | 7つの島が互いに絵はがきを送る図。双方向で計42本 | `new videos/duo --like dense` |
+| [十二の島の気象だより](examples/weather/video.json) | 12の島が観測結果を送り合う132本の関係を2枚の表で表示 | `new videos/duo --like weather` |
 
 [七つの島の絵はがき](examples/dense/video.json)を2つのデザインで作る。7つの島がそれぞれほかの6島に1枚ずつ送る。1枚目は「01 浜の島」を中心に、届く絵はがきと送る絵はがきを見せる。全10場面のうち3場面は「続き」として図だけを見せる。読み上げは各項目1回で、`script.md` に予告と再掲の一覧が付く。
 
@@ -65,6 +66,26 @@ python3 -m code_as_video all videos/duo --style rakugaki --style fuda
 | 各スタイルの `frames/sheet.png`、`timing.json` | 画面と場面の時刻を確認する資料。13場面目からは `sheet_2.png`、`sheet_3.png` と続く |
 
 `--style` を省くと `rakugaki` だけを作る。`all` は毎回録音する。表示だけを直して録音を再利用するときは、[共通台本の書き方](docs/video-json.md#共通台本)の手順で `build` から進める。
+
+### 大きな図を短く見せる
+
+同じ `graph` の書式で、特に密集した図は[関係表](docs/video-json.md#関係表)に自動で切り替わる。左の行が始点、上の列が終点。行ごとに読み上げ、複数の相手が同じ関係なら連番でまとめる。全ての接続は `script.md` で1本ずつ確認できる。
+
+検証用に24項目553本と64項目4,096本の台本を作れる。次は空のフォルダから無音で両方を書き出す例。各動画は台本のフォルダ内の `build/<スタイル>/demo.mp4` に出力される。
+
+```bash
+mkdir -p videos
+for n in 24 64; do
+  dir="videos/large-$n"
+  mkdir "$dir" || continue
+  python3 scripts/large_graph.py "$n" > "$dir/video.json"
+  python3 -m code_as_video check "$dir" --strict --style rakugaki --style fuda
+  python3 -m code_as_video script "$dir"
+  python3 -m code_as_video all "$dir" --style rakugaki --style fuda --tts silent
+done
+```
+
+24項目は4種類のラベルが混在して9場面。64項目は自分を含む全項目が同じラベルでつながるため8場面になる。項目数が同じでも、接続の違いによって場面数と再生時間が変わる。
 
 ## スタイル固有の台本で作る
 

@@ -99,3 +99,17 @@ html, body, #stage { width: 1920px; height: 1080px; overflow: hidden; }
 .fd-cap { position: absolute; left: -40%; right: -40%; top: 100%; margin-top: 18px; text-align: center; font-family: var(--serif); color: var(--ink); white-space: nowrap; line-height: 1.1; }
 .g-ink .fd-cap, .g-accent .fd-cap { color: #fff; }
 .fd-ico { display: block; width: auto; margin-right: .2em; flex: none; }
+
+/* 関係表。藍色の見出し札と、行ごとに揃う白い札。 */
+.mt-title,.mt-guide,.mt-from b,.mt-dest b { font-family:var(--gothic); }
+.mt-title span,.mt-title b { background:var(--ink); color:var(--paper); border-radius:.24em; }
+.mt-title b { background:var(--accent); }
+.mt-guide { border-top:3px solid var(--ink); border-bottom:3px solid var(--ink); gap:.34em; }
+.mt-dest,.mt-from,.mt-cell { box-shadow:0 .08em .12em rgb(0 0 0 / .15); border-radius:.22em; }
+.mt-dest { background:var(--accent); color:var(--white); }
+.mt-from { background:var(--ink); color:var(--white); }
+.mt-cell { background:var(--white); color:var(--accent); border:2px solid var(--accent); }
+.mt-cell.t1 { background:var(--accent); color:var(--white); }
+.mt-cell.t2 { color:var(--ink); border-color:var(--ink); }
+.mt-cell.t3 { color:var(--ink); background:var(--accent-pale); border-color:var(--accent-pale); }
+.mt-empty { border:2px dashed var(--gray-text); border-radius:.22em; }

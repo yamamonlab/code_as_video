@@ -6,11 +6,14 @@ HTML に入る値は、字なら組むときに置き換え、数・名前はこ
 """
 import re
 
+from code_as_video.tables import Table
+from styles import table
+
 from code_as_video import routes
 from code_as_video.check import _at, _cue, _num, estimate_segments, orthogonal, trial
 from code_as_video.cues import timing_issues
 
-from .scenes import H, ITEMS, W, Board, layout, render_scene
+from .scenes import H, ITEMS, TOKENS, W, Board, layout, render_scene
 
 GROUNDS = ('paper', 'ink', 'accent')
 ENUMS = {'shape': ('sticker', 'circle', 'plain', 'frame'), 'enter': ('pop', 'rise', 'in'), 'anchor': ('left', 'right', 'center'),
@@ -108,6 +111,8 @@ def check(q):
     errs = []
     for sc in q['scenes']:
         sid = sc['id']
+        if isinstance(sc, Table):
+            continue
         if sc.get('ground', 'paper') not in GROUNDS:
             errs.append(f'{sid}: ground は {" / ".join(GROUNDS)} のどれか')
         items = sc.get('items')
@@ -126,6 +131,8 @@ def check(q):
     if errs:
         return errs
     for sc in q['scenes']:
+        if isinstance(sc, Table):
+            continue
         for i, item in enumerate(sc['items']):
             where = f"{sc['id']}.items[{i}]"
             if item['type'] not in ('row', 'panel'):
@@ -168,6 +175,8 @@ class _Layout(Board):
 
 
 def graph_issues(sc, slide):
+    if isinstance(sc, Table):
+        return table.issues(sc, slide, TOKENS)
     b = _Layout(sc['id'], slide['phrases'], slide['slide_duration'])
     layout(b, sc['items'])
     regions, errors, paths = [], [], []

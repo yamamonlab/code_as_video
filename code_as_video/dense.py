@@ -1,7 +1,7 @@
 """読み上げる項目を中心に、入る矢印と出る矢印を別の段にまとめる。"""
 from collections import Counter
 
-from . import connections, relations
+from . import check, connections, relations, tables, voice
 from .cues import Continuation
 
 
@@ -63,9 +63,34 @@ def _page(sc, indices, focus, edges, speak):
                  focus=sc['nodes'][focus]['id'])
 
 
+def _shorter(groups, pages, n):
+    """同じ句の音声は相殺し、前後の間・句間・場面間・続きを比較する。"""
+    v = voice.V
+    spoken = sum(bool(page['phrases']) for page in pages)
+    saved = (n - spoken) * (v['head_pad'] + v['tail_pad'] - v['gap'])
+    saved += (len(groups) - len(pages)) * v['scene_gap']
+    saved += (len(groups) - n) * Continuation.duration
+    return len(pages) < len(groups) and saved > (len(pages) - spoken) * tables.More.duration
+
+
+def _fits(pages):
+    # 受け取り専用の行が続くと、説明文の長さに対して画面の変化が足りないことがある。
+    scenes = []
+    for page in pages:
+        scene = tables.project(page)
+        scene.update(id=f"page_{page['page']}", phrases=page['phrases'])
+        scenes.append(scene)
+    return all(not check.quality(dict(style=name, scenes=scenes)) for name in ('rakugaki', 'fuda'))
+
+
 def split(sc, indices, check_fit):
     """全ての図を実寸で検査し、収まらない束だけを小さくして再試行する。"""
     groups = list(_groups(sc, indices))
+    # 1項目あたり入出力各3本を超える規模でも、続きの多い表は採用しない。
+    if len(indices) > tables.SIDE and len(sc['edges']) > 6 * len(indices):
+        compact = tables.split(sc, indices)
+        if _shorter(groups, compact, len(indices)) and _fits(compact):
+            return compact
     while True:
         pages = [_page(sc, indices, *group) for group in groups]
         refs = connections.references(pages, indices)

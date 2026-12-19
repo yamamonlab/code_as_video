@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 from . import ROOT, assets, check, styles, voice
+from .tables import Table
 
 
 def style_of(quote):
@@ -27,6 +28,9 @@ def subset_fonts(quote, out_dir, font_dir=FONT_DIR, TOKENS=None):
     """使う字だけを含む woff2 を作る（どの書体も OFL。配るのは build の出力の中だけ）。"""
     text = ''.join(sorted(set(json.dumps(quote, ensure_ascii=False)) | set('出典：伝—「」『』0123456789–、。・？！＝×')))
     out_dir.mkdir(parents=True, exist_ok=True)
+    if any(isinstance(sc, Table) for sc in quote['scenes']):
+        from styles.table import FONT_TEXT
+        text += FONT_TEXT
     for f in TOKENS['font'].values():
         src = Path(font_dir) / f'{f["file"]}.ttf'
         if not src.exists():
@@ -83,6 +87,9 @@ def assemble(quote, build_dir, font_dir=FONT_DIR, draft=False, *, recording_dir=
            f'data-start="0" data-duration="{t:.2f}" data-fps="{c["fps"]}">\n\n' + '\n'.join(parts) + '\n' + '\n'.join(audio) + '\n</main>\n</body>\n</html>\n')
     (video / 'index.html').write_text(doc, encoding='utf-8')
     shutil.copy(css, video / css.name)
+    if any(isinstance(sc, Table) for sc in quote['scenes']):
+        with (video / css.name).open('a', encoding='utf-8') as out:
+            out.write((ROOT / 'styles/table.css').read_text(encoding='utf-8'))
     if (proj / 'assets').is_dir():   # 肖像などの画像
         shutil.copytree(proj / 'assets', video / 'assets', dirs_exist_ok=True)
     (video / 'fonts.css').write_text(fonts_css(TOKENS), encoding='utf-8')

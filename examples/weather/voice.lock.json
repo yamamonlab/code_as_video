@@ -1,0 +1,91 @@
+{
+ "provider": "Irodori-TTS-v5-Small 落ち着いた低めの声の男性 / seed 42 / はっきりと、ほどよい速さで読むナレーション / pace 1.4",
+ "script": "c3cf899a8d240133b6c1f544fe9df2263a728623150e01f3d7b7469a562a6b6a",
+ "scene_gap": 0.4,
+ "slides": [
+  {
+   "id": "weather",
+   "phrases": [
+    {
+     "text": "十二の島が、毎朝、天気を知らせ合います。浜の島からは気温です。",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 5.458
+    },
+    {
+     "text": "岬の島は、風が吹いてくる方角を送ります。",
+     "role": "narration",
+     "offset": 6.228,
+     "duration": 3.405
+    },
+    {
+     "text": "森の島から届くのは、夜の間に降った雨の量です。",
+     "role": "narration",
+     "offset": 9.953,
+     "duration": 3.697
+    },
+    {
+     "text": "港の島は、船を出す前に風の速さを測ります。",
+     "role": "narration",
+     "offset": 13.969,
+     "duration": 3.826
+    },
+    {
+     "text": "花の島の気温は、浜辺と比べるとどうでしょう。",
+     "role": "narration",
+     "offset": 18.116,
+     "duration": 3.456
+    },
+    {
+     "text": "塔の島も、残る十一の島に風向きを伝えます。",
+     "role": "narration",
+     "offset": 21.892,
+     "duration": 3.662
+    }
+   ],
+   "slide_duration": 26.454
+  },
+  {
+   "id": "weather_2",
+   "phrases": [
+    {
+     "text": "次は丘の島です。左の島から上の島へ、雨の量を伝えます。",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 5.28
+    },
+    {
+     "text": "橋の島で測るのは、橋を吹き抜ける風の速さです。",
+     "role": "narration",
+     "offset": 6.05,
+     "duration": 3.837
+    },
+    {
+     "text": "池の島から届くのは、水辺の気温です。",
+     "role": "narration",
+     "offset": 10.207,
+     "duration": 3.016
+    },
+    {
+     "text": "岩の島は、崖の上で風向きを調べます。",
+     "role": "narration",
+     "offset": 13.542,
+     "duration": 3.127
+    },
+    {
+     "text": "谷の島で測った雨の量も、ほかの島へ届きます。",
+     "role": "narration",
+     "offset": 16.989,
+     "duration": 3.689
+    },
+    {
+     "text": "最後は星の島の風速です。十二の島の間で、百三十二通の便りが行き交いました。",
+     "role": "narration",
+     "offset": 20.999,
+     "duration": 6.898
+    }
+   ],
+   "slide_duration": 28.797
+  }
+ ]
+}

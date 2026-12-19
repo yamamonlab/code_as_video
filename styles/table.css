@@ -1,0 +1,23 @@
+/* 行幅は styles/table.py の検査と同じ値。全行が揃うまで列の位置は動かさない。 */
+.mt { font-size:var(--mt-text); line-height:1.35; white-space:nowrap; }
+.mt-title,.mt-body { position:absolute; left:var(--mt-margin); right:var(--mt-margin); }
+.mt-title { top:0; height:var(--mt-top); display:flex; align-items:center; gap:.75em; }
+.mt-title span,.mt-title b { padding:.38em .65em; }
+.mt-title strong { font-size:var(--mt-heading); line-height:1.5; }
+.mt-title div { margin-left:auto; }
+.mt-body { top:var(--mt-top); }
+.mt-head,.mt-row { display:grid; grid-template-columns:var(--mt-source) repeat(var(--mt-cols),minmax(0,1fr)); }
+.mt-head { height:var(--mt-header); }
+.mt-row { position:relative; height:var(--mt-row); }
+.mt-row::before { position:absolute; inset:.25em .5em; content:attr(data-number);
+  display:flex; align-items:center; padding-left:.35em; border-bottom:1px dashed currentColor; opacity:.36; }
+.mt-head>div,.mt-row>div { margin:calc(var(--mt-gap) / 2); box-sizing:border-box; display:flex;
+  flex-direction:column; align-items:center; justify-content:center; }
+.mt small { font-size:var(--mt-text); }
+.mt-guide b,.mt-from b { line-height:1.35; }
+.mt-row .mt-from { align-items:flex-start; padding-left:.7em; }
+.mt-cell { font-size:var(--mt-value); }
+.mt-dots { display:flex; gap:.15em; }
+.mt-dots i { width:.24em; height:.24em; margin-top:.14em; background:currentColor; border-radius:50%; }
+.mt-row>div { animation:mt-enter .32s ease-out both; animation-delay:var(--at); }
+@keyframes mt-enter { from { opacity:0; transform:translateY(.18em); } to {opacity:1; transform:translateY(0);} }

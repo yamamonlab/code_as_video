@@ -1,6 +1,9 @@
 """らくがき図解（rakugaki）の台本を、声を録る前に確かめる。直す所を全部ならべて返す。"""
 import re
 
+from code_as_video.tables import Table
+from styles import table
+
 from code_as_video.check import NAME, _at, _cue, _num, estimate_segments, names, orthogonal, point  # noqa: F401  土台の共通の点検
 
 from code_as_video.cues import Continuation, timing_issues
@@ -86,6 +89,8 @@ def shape(q):
     _people(q, errs)
     for sc in q['scenes']:
         sid = sc['id']
+        if isinstance(sc, Table):
+            continue
         for key in sc.keys() - {'id', 'type', 'headline', 'color', 'phrases', 'person_at', 'citation', *FIELDS}:
             errs.append(f'{sid}: 未知の項目 {key}')
         for k in ('type', 'headline', 'color'):
@@ -182,6 +187,8 @@ def check(q):
         if not ph and not isinstance(sc, Continuation):
             errs.append(f'{sid}: phrases がない')
             continue
+        if isinstance(sc, Table):
+            continue
         if sc.get('type') not in SCENES:
             errs.append(f'{sid}: type は {" / ".join(SCENES)} のどれか')
             continue
@@ -267,6 +274,8 @@ DENSE = 15   # 10秒あたりに出る・変わる要素の目安（手本の動
 
 def marks(sc):
     """場面に出る・変わる要素の数。箱とその字は別に数える（手本の動画を数えたときと同じ数え方）。"""
+    if isinstance(sc, Table):
+        return table.marks(sc)
     if sc.get('type') != 'graph':
         return None
     m = 1   # 見出し

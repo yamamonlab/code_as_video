@@ -63,3 +63,18 @@ html, body, #stage { width: 1920px; height: 1080px; overflow: hidden; }
 /* 量のバーが左から伸びる */
 .rk-grow { transform-box: fill-box; transform-origin: left center; animation: rk-grow var(--dur, 1.6s) cubic-bezier(.3,.6,.3,1) both; }
 @keyframes rk-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+/* 関係表。手描きの下線と、接続ラベルごとのパステル色。 */
+.mt-title span,.mt-title b { border:2px solid var(--ink); border-radius:10% 8% 12% 6%; background:var(--sun); }
+.mt-title strong { border-bottom:4px solid var(--blue-line); }
+.mt-title b { background:var(--blue); }
+.mt-guide { border-bottom:3px solid var(--ink); gap:.3em; }
+.mt-dest { background:var(--blue); border:2px solid var(--blue-line); border-radius:14% 6% 12% 8% / 9% 12% 8% 14%; }
+.mt-dest:nth-child(odd),.mt-row:nth-child(odd) .mt-from { border-radius:5% 11% 7% 12% / 13% 7% 11% 7%; }
+.mt-dest b,.mt-from b { color:var(--ink); }
+.mt-from { background:var(--sun); border:2px solid var(--sun-line); border-radius:12% 7% 9% 6% / 11% 6% 12% 7%; }
+.mt-cell { background:var(--mint); border-bottom:3px solid var(--mint-line); border-radius:7% 18% 8% 12% / 12% 8% 10% 14%; }
+.mt-cell.t1 { background:var(--lilac); border-color:var(--lilac-line); }
+.mt-cell.t2 { background:var(--orange); border-color:var(--orange-line); }
+.mt-cell.t3 { background:var(--blue); border-color:var(--blue-line); }
+.mt-empty { border:2px dashed var(--ink-3); border-radius:12% 9% 10% 6%; }

@@ -9,10 +9,13 @@ import json
 from pathlib import Path
 
 from code_as_video import relations, routes
+from code_as_video.tables import Table, project as layout_table
+from styles import table
 from code_as_video.cues import seconds
 
 HERE = Path(__file__).resolve().parent
 TOKENS = json.loads((HERE / 'tokens.json').read_text(encoding='utf-8'))
+TOKENS['table'] = table.dimensions()
 CSS = HERE / 'fuda.css'
 EXAMPLES = {'explainer': 'kana-kanji-henkan', 'assets': 'asset-demo'}   # new --like で写す見本
 EXAMPLE_ASSETS = {
@@ -353,6 +356,8 @@ ITEMS = {'image': image, 'logo': logo, 'row': row, 'box': box, 'panel': panel, '
 
 
 def render_scene(q, sc, seg, idx):
+    if isinstance(sc, Table):
+        return table.render(sc, seg, TOKENS, colors={'white': C['white']})
     sid = sc['id']
     b = Board(sid, seg['phrases'], seg['slide_duration'])
     layout(b, sc['items'])
