@@ -8,7 +8,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from code_as_video import cli, tts   # noqa: E402
-from code_as_video.tts import irodori   # noqa: E402
+from code_as_video.tts import irodori, irodori_worker   # noqa: E402
 
 FAKE = '''
 import json, sys, wave
@@ -75,6 +75,41 @@ class Irodori(unittest.TestCase):
         (self.d / 'worker.py').write_text('raise SystemExit(3)', encoding='utf-8')
         with self.assertRaisesRegex(RuntimeError, '終了 3'):
             tts.get('irodori')
+
+    def test_worker_that_dies_between_phrases_is_reported_and_cleaned_up(self):
+        p = tts.get('irodori')
+        p.proc.kill()
+        p.proc.wait()
+        with self.assertRaisesRegex(RuntimeError, 'Irodori が止まった'):
+            p.synth('つぎ。', 'narration', 1.0)
+        tmp = Path(p.tmp.name)
+        p.close()
+        self.assertFalse(tmp.exists())
+
+
+class Fetch(unittest.TestCase):
+    def test_interrupted_download_is_resumed(self):
+        with tempfile.TemporaryDirectory() as d:
+            calls = []
+
+            def download(local_files_only=False, **kw):
+                calls.append(local_files_only)
+                for f in irodori_worker.NEEDED if not local_files_only else ['tokenizer/tokenizer.json']:
+                    (Path(d) / f).parent.mkdir(exist_ok=True)
+                    (Path(d) / f).touch()
+                return d
+
+            self.assertEqual(irodori_worker.fetch(download, 'm', 'r'), d)
+            self.assertEqual(calls, [True, False])   # 取り置きが途中までなら、取りに行く
+            irodori_worker.fetch(download, 'm', 'r')
+            self.assertEqual(calls, [True, False, True])   # そろえば、もう取りに行かない
+
+    def test_nothing_downloaded_yet(self):
+        def download(local_files_only=False, **kw):
+            if local_files_only:
+                raise FileNotFoundError
+            return 'snap'
+        self.assertEqual(irodori_worker.fetch(download, 'm', 'r'), 'snap')
 
 
 class Missing(unittest.TestCase):

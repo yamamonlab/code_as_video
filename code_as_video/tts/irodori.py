@@ -96,8 +96,11 @@ class Irodori:
         return r
 
     def _ask(self, **req):
-        self.proc.stdin.write(json.dumps({'seed': self.seed, 'num_steps': self.steps, **req}, ensure_ascii=False) + '\n')
-        self.proc.stdin.flush()
+        try:
+            self.proc.stdin.write(json.dumps({'seed': self.seed, 'num_steps': self.steps, **req}, ensure_ascii=False) + '\n')
+            self.proc.stdin.flush()
+        except OSError:
+            pass   # 係が止まっている。理由は _read が伝える
         return self._read()
 
     def synth(self, text, role, speed):
@@ -108,7 +111,10 @@ class Irodori:
 
     def close(self):
         if self.proc:
-            self.proc.stdin.close()
+            try:
+                self.proc.stdin.close()
+            except OSError:
+                pass   # 先に止まっていても、後片づけは続ける
             try:
                 self.proc.wait(timeout=10)
             except subprocess.TimeoutExpired:
