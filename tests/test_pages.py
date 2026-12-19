@@ -178,7 +178,7 @@ class Pages(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, '孤立'):
             story.parse(raw)
 
-    def test_cli_explains_split_and_rejects_impossible_join_before_voice(self):
+    def test_cli_explains_split_and_rejects_excessive_density_before_voice(self):
         with tempfile.TemporaryDirectory() as tmp:
             project = Path(tmp) / 'demo'
             self.assertEqual(quiet(cli.main, ['new', str(project), '--like', 'network'])[0], 0)
@@ -192,6 +192,10 @@ class Pages(unittest.TestCase):
             self.assertEqual(md.count('手描き版は、左から右へ。'), 1)
             raw = chain(10)
             raw['scenes'][0]['edges'] += [{'from': f'n{i}', 'to': 'n9'} for i in range(8)]
+            # 以前は合流先に10個の箱が集中していた。予告に分散できる。
+            (project / 'video.json').write_text(json.dumps(raw))
+            self.assertEqual(quiet(cli.main, ['check', str(project), '--strict', *BOTH])[0], 0)
+            raw['scenes'][0]['edges'] = [{'from': f'n{i}', 'to': f'n{j}'} for i in range(10) for j in range(i)]
             (project / 'video.json').write_text(json.dumps(raw))
             with patch.object(voice, 'record') as record:
                 rc, message = quiet(cli.main, ['all', str(project), *BOTH])

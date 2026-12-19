@@ -159,7 +159,8 @@ BOX_SUB_HEIGHT = 62
 
 def _box_size(n, icon_width=0):
     width = tw(n['label'], n.get('size', LABEL)) + 90 + icon_width
-    return max(n.get('w', 0), 250, width), n.get('h', 124)
+    # 幅を指定した番号欄は短くできる。どの箱も文字と余白に必要な幅は保つ。
+    return max(n.get('w', 0), 0 if n.get('compact') else 250, width), n.get('h', 124)
 
 
 def node_box(st, n, t):
@@ -688,13 +689,18 @@ def layout_quote(headline, citation, phrases):
     return dict(type='quote', headline=headline, citation=citation)
 
 
+# 2段に各3項目を並べた分割図にも、下の余白に読み順を添える。
+ORDER_MAX_NODES = 6
+ORDER_WINDOW = 12
+
+
 def _reading_order(nodes, boxes, rects, paths):
     """小さな分割図では読み順を下段に示す。既読・この場面・この先を区別する。"""
     current = {item['ordinal']: item['cue'] for item in nodes.values() if 'ordinal' in item}
-    if not current or len(nodes) > 5:
+    if not current or len(nodes) > ORDER_MAX_NODES:
         return []
     total = next(item['total'] for item in nodes.values() if 'ordinal' in item)
-    count = min(total, 10)
+    count = min(total, ORDER_WINDOW)
     start = max(1, min(min(current) - 2, total - count + 1))
     floor = max(r[3] for r in rects.values())
     for points, label in paths.values():
@@ -704,8 +710,9 @@ def _reading_order(nodes, boxes, rects, paths):
     y = floor + LABEL * 3
     if y + LABEL > VH / MIN_SCALE - PAD:
         return []
-    width = _box_size(dict(label='00'))[0] + LABEL * .75
-    left = min(r[0] for r in rects.values())
+    width = LABEL * 4
+    center = (min(r[0] for r in rects.values()) + max(r[2] for r in rects.values())) / 2
+    left = center - count * width / 2
     states = []
     for i in range(start, start + count):
         key = f'order{i}'
@@ -713,7 +720,7 @@ def _reading_order(nodes, boxes, rects, paths):
             key += '_'
         x = left + (i - start + .5) * width
         box = dict(id=key, kind='box', label=f'{i:02}', pos=[(x - OX) / CW, (y - OY) / CH],
-                   h=LABEL * 1.6, fill='gray' if i < min(current) else 'white', at=0)
+                   compact=True, w=width - LABEL * .8, h=LABEL * 1.6, fill='gray' if i < min(current) else 'white', at=0)
         if i in current:
             box.update(slot_at=0, at=[current[i]], fill='yellow')
             states.append(dict(node=key, to='check', at=[current[i], '$', -.1]))
@@ -727,6 +734,13 @@ def layout_graph(headline, nodes, edges, layers):
     kinds = relations.detours(layers, edges)
     pitch = 1.08 if kinds else 1.24
     base = 1.3 if kinds else .96
+    offset = 0
+    total = next((n['total'] for n in nodes.values() if 'ordinal' in n), 0)
+    if total and len(nodes) <= ORDER_MAX_NODES:
+        # 図が短いときは下段の番号欄の中央にそろえ、分岐する線の間隔を広げる。
+        track = min(total, ORDER_WINDOW) * LABEL * 4 / CW
+        pitch = max(pitch, min(1.75, (track - 1) / (len(layers) - 1)))
+        offset = max(0, (track - (len(layers) - 1) * pitch - .72) / 2)
     for col, group in enumerate(layers):
         fill = SCENE_COLOR[(col - 1) * 2 % len(SCENE_COLOR)]
         if col == 0:
@@ -735,13 +749,13 @@ def layout_graph(headline, nodes, edges, layers):
             fill = 'green'
         for row, key in enumerate(group):
             n = nodes[key]
-            pos = [col * pitch, base + (row - (len(group) - 1) / 2) * 1.12]
+            pos = [offset + col * pitch, base + (row - (len(group) - 1) / 2) * 1.12]
             boxes.append(dict(kind='box', id=key, label=n['label'], sub=n['detail'], pos=pos,
                               size=TOKENS['type']['label'], w=CW * .72, fill=fill,
                               slot_at=[n['cue'], None, -.3], at=[n['cue']]))
             if n.get('context'):
                 boxes[-1].pop('slot_at')
-                boxes[-1]['at'] = 0
+                boxes[-1].update(at=0, fill='purple' if n.get('preview') else 'gray')
             cx, cy = cell(pos)
             w, h = _box_size(boxes[-1])
             faces[key] = (cx - w / 2, cy - h / 2, w, h)

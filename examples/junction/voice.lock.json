@@ -1,0 +1,103 @@
+{
+ "provider": "Irodori-TTS-v5-Small 落ち着いた低めの声の男性 / seed 42 / はっきりと、ほどよい速さで読むナレーション / pace 1.4",
+ "script": "812069fdc739b92f45e5e04fb712d9ebd9155eac1bb42d315fdd9537ea7c9005",
+ "scene_gap": 0.4,
+ "slides": [
+  {
+   "id": "screening",
+   "phrases": [
+    {
+     "text": "上映会の前に、十の項目を確かめます。",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 3.273
+    },
+    {
+     "text": "まず、ピントを合わせます。",
+     "role": "narration",
+     "offset": 4.043,
+     "duration": 1.795
+    },
+    {
+     "text": "画面の四隅まで見えますか。",
+     "role": "narration",
+     "offset": 6.158,
+     "duration": 1.866
+    }
+   ],
+   "slide_duration": 8.923
+  },
+  {
+   "id": "screening_2",
+   "phrases": [
+    {
+     "text": "暗い場面でも、顔が見えるか。",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 2.227
+    },
+    {
+     "text": "肌の色も見ておきます。",
+     "role": "narration",
+     "offset": 2.997,
+     "duration": 1.573
+    }
+   ],
+   "slide_duration": 5.47
+  },
+  {
+   "id": "screening_3",
+   "phrases": [
+    {
+     "text": "次は、後ろの席で音を聞きます。",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 2.622
+    },
+    {
+     "text": "静かな場面で、雑音がしないか。",
+     "role": "narration",
+     "offset": 3.392,
+     "duration": 2.384
+    },
+    {
+     "text": "口の動きと声は合っていますか。",
+     "role": "narration",
+     "offset": 6.096,
+     "duration": 2.17
+    }
+   ],
+   "slide_duration": 9.166
+  },
+  {
+   "id": "screening_4",
+   "phrases": [
+    {
+     "text": "最後は字幕です。遠くからでも読めるか。",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 3.117
+    },
+    {
+     "text": "消える前に読み切れるか。",
+     "role": "narration",
+     "offset": 3.887,
+     "duration": 1.564
+    },
+    {
+     "text": "人名や地名も確かめます。",
+     "role": "narration",
+     "offset": 5.771,
+     "duration": 2.216
+    },
+    {
+     "text": "十項目がそろったら、いよいよ上映です。",
+     "role": "narration",
+     "offset": 8.307,
+     "duration": 3.019
+    }
+   ],
+   "slide_duration": 12.226
+  }
+ ]
+}

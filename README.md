@@ -43,11 +43,12 @@ python3 -m code_as_video doctor    # 道具の版が、固定した版と同じ�
 | [引用と関係図](examples/relations/video.json) | 出典付きの引用、8項目が3つの経路に分かれて合流する図 | `new videos/duo --like relations` |
 | [循環と段を飛び越す矢印](examples/feedback/video.json) | 再録音を省く「再利用」と、確認から台本へ戻る「再修正」 | `new videos/duo --like feedback` |
 | [交差の削減と自動分割](examples/network/video.json) | 一つの台本から二つの動画を作り、両方を確認する図 | `new videos/duo --like network` |
+| [分岐・合流が多い図](examples/junction/video.json) | 上映前に10項目を確かめ、すべてそろったら上映する図 | `new videos/duo --like junction` |
 
-[12項目・矢印17本の見本](examples/network/video.json)を2つのデザインで作る。図は共通の2場面に分かれる。後半では「手描き版」と「札ならべ版」をもう一度表示し、声は新しい項目から続ける。
+[上映前の十のチェック](examples/junction/video.json)を2つのデザインで作る。12項目と20本の矢印が共通の4場面に分かれる。最初の3場面には合流先の「12 上映開始」を「予告・4枚目」と表示する。2場面目からは分岐元の「01 試写」を「再掲・1枚目」として残す。読み上げは各項目1回で、`script.md` の末尾に場面をまたぐ項目の一覧が付く。
 
 ```bash
-python3 -m code_as_video new videos/duo --like network
+python3 -m code_as_video new videos/duo --like junction
 python3 -m code_as_video check videos/duo --strict --style rakugaki --style fuda
 python3 -m code_as_video script videos/duo
 python3 -m code_as_video all videos/duo --style rakugaki --style fuda
@@ -149,7 +150,7 @@ python3 -m code_as_video voice <フォルダ> --tts command --tts-opt cmd="mytts
 - 図が出る時刻は、句の長さを字数で割った見積もり。語と 0.2 秒ほどずれることがある
 - らくがき図解の場面の型は、図を足していく `graph` と、人物の言葉を引用する `quote` の2つ。年表や比較表などは、型を足して作る
 - 札ならべの自動判定は、移動中の札やパネル内部、画像の回転、細かな文字のはみ出しを網羅しない。コマを目で見て確かめる
-- 共通台本の関係図は最大64項目。1画面に9項目、5段、各段3項目までを目安に[自動分割](docs/video-json.md#交差の削減と自動分割)する。必要な項目を再掲できないほど合流が多いときは、読み順や関係を見直す
+- 共通台本の関係図は最大64項目。1画面に9項目、5段、各段3項目までを目安に[自動分割](docs/video-json.md#交差の削減と自動分割)する。予告と再掲を使っても矢印や文字を置けないときは録音前に止まる。関係を複数の図に分ける
 - 縦長（1080 × 1920）は未対応
 - 声は固有名詞などの読みを誤ることがあり、`tts` にかなで書いて直す。見本の `voice.lock.json` と違う声で録ると長さの違いが注意に出る（動画は録った声に合う）
 - BGM、効果音は入らない

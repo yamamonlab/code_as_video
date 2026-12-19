@@ -1,5 +1,33 @@
 """声を録る前に人が読む台本（script.md）を書く。"""
-from . import assets
+from html import escape
+
+from . import assets, connections
+
+
+def _graph_rows(sc, table):
+    labels, rows = {}, []
+    for n in sc['nodes']:
+        key, label, detail = n['id'], escape(n['label']), escape(n['detail'])
+        ref = sc.get('references', {}).get(key)
+        labels[key] = escape(connections.label(n, ref))
+        if not ref:
+            rows.append(f'{label}（{detail}）')
+            continue
+        page, home = sc['page'], ref['home']
+        if page == home:
+            rows.append(f'{labels[key]}（{detail}）')
+            if len(ref['shown']) == 1:
+                continue
+            before = '、'.join(str(p) for p in ref['shown'] if p < page) or '—'
+            after = '、'.join(str(p) for p in ref['shown'] if p > page) or '—'
+            title = labels[key].replace('|', r'\|')
+            table.append(f'| {sc["id"]} | {title} | {before} | {home} | {after} |')
+        else:
+            rows.append(f'{connections.role(ref, page)}・{label}（{ref["number"]:02}、{home}枚目で説明）')
+    for edge in sc['edges']:
+        verb = f' ─ {escape(edge["label"])}' if 'label' in edge else ''
+        rows.append(f'{labels[edge["from"]]}{verb} → {labels[edge["to"]]}')
+    return '<br>'.join(rows).replace('|', r'\|')
 
 
 def write(q, path):
@@ -14,6 +42,7 @@ def write(q, path):
     if q.get('sources'):
         out += ['- 根拠: ' + '、'.join(q['sources']), '']
     out += ['| 場面 | 型 | 見出し | 読み上げ | 画面に出るもの |', '|---|---|---|---|---|']
+    connections_table = []
     for sc in q['scenes']:
         lines = []
         for p in sc['phrases']:
@@ -32,13 +61,7 @@ def write(q, path):
         elif kind == 'quote':
             shown = '人物、引用の札、出典'
         elif kind == 'graph' and 'layers' in sc:
-            labels = {n['id']: n['label'] for n in sc['nodes']}
-            rows = [('再掲・' if i < sc.get('carry', 0) else '') + f'{n["label"]}（{n["detail"]}）'
-                    for i, n in enumerate(sc['nodes'])]
-            for edge in sc['edges']:
-                verb = f' ─ {edge["label"]}' if 'label' in edge else ''
-                rows.append(f'{labels[edge["from"]]}{verb} → {labels[edge["to"]]}')
-            shown = '<br>'.join(rows).replace('|', r'\|')
+            shown = _graph_rows(sc, connections_table)
         else:   # graph の nodes か、ほかのスタイルの items
             shown = '、'.join(str(n.get('label') or n.get('text') or n.get('caption') or n.get('asset') or n.get('kind') or n.get('type'))
                              for n in sc.get('nodes', sc.get('items', [])))
@@ -46,6 +69,10 @@ def write(q, path):
         if kind == 'fuda':
             heading = next((it.get('text', '') for it in sc.get('items', []) if it.get('type') in ('word', 'big')), '')
         out.append(f'| {sc["id"]} | {kind} | {heading} | {said} | {shown} |')
+    if connections_table:
+        out += ['', '## 場面をまたぐ項目', '', '枚数はそれぞれの図の中で数えます。予告と再掲に読み上げはありません。', '',
+                '| 説明する場面ID | 番号と項目 | 予告（枚目） | 説明（枚目） | 再掲（枚目） |',
+                '|---|---|---|---|---|', *connections_table]
     rows = assets.table(q, path.parent)
     if rows:
         out += ['', '## 使う画像', '', *rows]

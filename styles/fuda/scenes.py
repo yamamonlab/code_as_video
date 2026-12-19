@@ -421,17 +421,21 @@ def layout_graph(headline, nodes, edges, layers):
             centers[key] = cx, cy
             node = nodes[key]
             at = 0 if node.get('context') else [node['cue']]
-            if len(group) == 1:
+            # 予告は本編の黒い箱と区別し、場面番号を添えた青い札で示す。
+            solid = len(group) == 1 and not node.get('preview')
+            if solid:
                 items.append(dict(type='box', id=key, x=cx - W * .135, y=cy - height * .45,
                                   w=W * .27, h=height * .9, size=round(size * .56),
                                   label=node['label'], small=node['detail'], at=at))
             else:
                 items.append(dict(type='row', id=key, cx=cx, y=cy - height * .47, size=round(size * .58),
                                   cards=[dict(id='title', text=node['label'], at=at)]))
+                if node.get('preview'):
+                    items[-1]['states'] = [dict(card='title', state='accent', at=0)]
                 items.append(dict(type='lead', text=node['detail'], cx=cx, y=cy + height * .22,
                                   size=round(size * .4), at=at))
-            half = W * .135 if len(group) == 1 else max(tw(node['label'], round(size * .58)) / 2 + K['pad_x'],
-                                                         tw(node['detail'], round(size * .4)) / 2)
+            half = W * .135 if solid else max(tw(node['label'], round(size * .58)) / 2 + K['pad_x'],
+                                              tw(node['detail'], round(size * .4)) / 2)
             rects[key] = (cy - height * .47, cx - half, cy + height * .47, cx + half)
     label_size = round(size * .45)
     straight, captions, reserved = {}, {}, {}

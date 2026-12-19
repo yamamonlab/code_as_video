@@ -2,7 +2,7 @@
 
 命令:
   new     見本を写して、新しい動画のフォルダを作る（--style でスタイル、--like で見本の型を選ぶ）
-  共通台本は new --like で process / relations / feedback / network を選んで作り、all などで --style を繰り返して同時に選べる。
+  共通台本は new --like で process / relations / feedback / network / junction を選んで作り、all などで --style を繰り返して同時に選べる。
   styles  使えるスタイルと、その見本の型をならべる
   check   video.json を確かめる。--strict を付けると、合格の基準（密度・重なり・収まり。基準のあるスタイルだけ）も判定する
   script  人が読む台本 script.md を書く
@@ -25,7 +25,7 @@ from pathlib import Path
 def _new(proj, style, like):
     from . import ROOT, story, styles, voice
     from .check import NAME
-    common = like in ('process', 'relations', 'feedback', 'network') and style is None
+    common = like in ('process', 'relations', 'feedback', 'network', 'junction') and style is None
     if common:
         src = ROOT / 'examples' / like
         files = ()
@@ -154,7 +154,7 @@ def main(argv=None):
         return 1 if any(m == '違う' for m, _ in rows) else 0
     if a.command == 'styles':
         from . import styles
-        print('共通台本   new --like process / relations / feedback / network（all で --style を複数指定可）')
+        print('共通台本   new --like process / relations / feedback / network / junction（all で --style を複数指定可）')
         for name in styles.available():
             st = styles.load(name)
             print(f'{name:<10} 見本: ' + ('、'.join(f'{k}（{v}）' for k, v in st.examples.items()) or 'なし')
@@ -168,13 +168,17 @@ def main(argv=None):
     try:
         if a.command == 'new':
             if len(a.style) > 1:
-                raise ValueError('new は1種類だけ指定する。共通台本は --like で process / relations / feedback / network を選んで作り、all でスタイルを選ぶ')
+                raise ValueError('new は1種類だけ指定する。共通台本は --like で process / relations / feedback / network / junction を選んで作り、all でスタイルを選ぶ')
             return _new(proj, a.style[0] if a.style else None, a.like)
         raw = json.loads((proj / 'video.json').read_text(encoding='utf-8'))
         if isinstance(raw, dict) and 'format' in raw:
             source = story.parse(raw)
             if len(source['scenes']) > len(raw['scenes']):
                 print(f'関係図を自動分割（全体 {len(raw["scenes"])} → {len(source["scenes"])} 場面）')
+                for sc in source['scenes']:
+                    if 'references' in sc:
+                        future = len(sc['nodes']) - sc['carry'] - len(sc['phrases'])
+                        print(f'    {sc["id"]}  読み上げ{len(sc["phrases"])}件、再掲{sc["carry"]}件、予告{future}件')
             names = a.style or [styles.DEFAULT]
             if len(names) != len(set(names)) or '' in names:
                 raise ValueError('--style に空の名前や重複がある')

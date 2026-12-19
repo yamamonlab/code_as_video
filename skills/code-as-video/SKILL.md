@@ -18,10 +18,10 @@ description: しくみの解説、手順の説明、名言の紹介などを、�
 
 ## 同じ台本を複数の見た目で作る場合
 
-下の手順2で `python3 -m code_as_video new videos/<slug> --like relations`（工程は `--like process`、循環と段を飛び越す矢印は `--like feedback`、交差の削減と自動分割は `--like network`）を使う。手順3で `docs/video-json.md` の「共通台本」に従い、次の場面を組み合わせる。座標や図の部品は各デザインが決める。
+下の手順2で `python3 -m code_as_video new videos/<slug> --like relations`（工程は `--like process`、循環と段を飛び越す矢印は `--like feedback`、交差の削減と自動分割は `--like network`、分岐や合流の多い図は `--like junction`）を使う。手順3で `docs/video-json.md` の「共通台本」に従い、次の場面を組み合わせる。座標や図の部品は各デザインが決める。
 
 - `quote` は場面ごとに著者と出典を明記し、原文を1〜3行に分ける。伝承には `"attribution": "traditional"` を付ける。
-- `graph` は項目と矢印を記述する。分岐・合流を含む2〜64項目。循環や段を飛び越す矢印も `from` と `to` で書く。交差を減らし、両スタイルで収まるよう1画面9項目、5段、各段3項目以内で自動分割する。手順5で再掲と読み順を確認する。分割位置が変わったら録音し直す。
+- `graph` は項目と矢印を記述する。分岐・合流を含む2〜64項目。循環や段を飛び越す矢印も `from` と `to` で書く。交差を減らし、両スタイルで収まるよう1画面9項目、5段、各段3項目以内で自動分割する。分割時は元の順で項目に番号が付く。予告と再掲は声を付けずに表示し、各矢印は一度だけ描く。手順5で読み順と「場面をまたぐ項目」の一覧を確認する。分割位置が変わったら録音し直す。
 - `process` は1場面に2〜4組の操作と結果を書く。
 
 手順4の `check --strict` と手順6の `all` に `--style rakugaki --style fuda` を付ける。共有の台本を手順5で確認し、一度の録音から2本を作る。手順7と8では各 `build/<スタイル>/` の `frames/sheet.png` と `<slug>.mp4` を確認する。表示だけ変更したら `build`、`render`、`frames` に対象の `--style` を付けて再生成できる。

@@ -50,7 +50,7 @@ def _people(q, errs):
 
 
 NODE_FIELDS = {
-    'box': 'label sub icon img fill w h size slot_at _aspect _alpha',
+    'box': 'label sub icon img fill w h size compact slot_at _aspect _alpha',
     'stick': 'label pose h',
     'pile': 'items fill every label',
     'counter': 'to unit fill label dur',
@@ -131,6 +131,8 @@ def shape(q):
                         errs.append(f'{w}: points は水平・垂直に結ぶ4〜6点。bend とは併用しない')
                     if ('label_pos' in n or n.get('label')) and not point(n.get('label_pos')):
                         errs.append(f'{w}: 折れ線の字には label_pos が要る')
+                if 'compact' in n and not isinstance(n['compact'], bool):
+                    errs.append(f'{w}: compact は true か false にする')
                 if 'tilt' in n and not (_num(n['tilt']) and abs(n['tilt']) <= 360):
                     errs.append(f'{w}: tilt は -360 から 360 までの数にする')
                 for k in SIZES:

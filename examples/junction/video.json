@@ -1,0 +1,48 @@
+{
+  "format": "story-v1",
+  "slug": "junction",
+  "title": "上映前の十のチェック",
+  "scenes": [
+    {
+      "id": "screening",
+      "type": "graph",
+      "headline": "上映前の十のチェック",
+      "nodes": [
+        {"id": "preview", "label": "試写", "detail": "同じ映像で確認", "text": "上映会の前に、十の項目を確かめます。", "tts": "じょうえいかいのまえに、じゅうのこうもくをたしかめます。"},
+        {"id": "focus", "label": "ピント", "detail": "輪郭がくっきり", "text": "まず、ピントを合わせます。"},
+        {"id": "frame", "label": "画角", "detail": "四隅まで見える", "text": "画面の四隅まで見えますか。"},
+        {"id": "light", "label": "明るさ", "detail": "暗い場面の表情", "text": "暗い場面でも、顔が見えるか。"},
+        {"id": "color", "label": "色合い", "detail": "肌の色が自然", "text": "肌の色も見ておきます。"},
+        {"id": "level", "label": "音量", "detail": "後ろの席で聞く", "text": "次は、後ろの席で音を聞きます。"},
+        {"id": "noise", "label": "雑音", "detail": "静かな場面で確認", "text": "静かな場面で、雑音がしないか。"},
+        {"id": "sync", "label": "音ずれ", "detail": "口の動きと声", "text": "口の動きと声は合っていますか。"},
+        {"id": "size", "label": "字幕の大きさ", "detail": "遠くから読める", "text": "最後は字幕です。遠くからでも読めるか。"},
+        {"id": "speed", "label": "表示時間", "detail": "読み切れる長さ", "text": "消える前に読み切れるか。"},
+        {"id": "proof", "label": "表記", "detail": "名前と地名を照合", "text": "人名や地名も確かめます。"},
+        {"id": "show", "label": "上映開始", "detail": "十項目すべて合格", "text": "十項目がそろったら、いよいよ上映です。", "tts": "じゅっこうもくがそろったら、いよいよじょうえいです。"}
+      ],
+      "edges": [
+        {"from": "preview", "to": "focus", "label": "映像"},
+        {"from": "preview", "to": "frame"},
+        {"from": "preview", "to": "light", "label": "映像"},
+        {"from": "preview", "to": "color"},
+        {"from": "preview", "to": "level", "label": "音声"},
+        {"from": "preview", "to": "noise"},
+        {"from": "preview", "to": "sync"},
+        {"from": "preview", "to": "size", "label": "字幕"},
+        {"from": "preview", "to": "speed"},
+        {"from": "preview", "to": "proof"},
+        {"from": "focus", "to": "show"},
+        {"from": "frame", "to": "show"},
+        {"from": "light", "to": "show"},
+        {"from": "color", "to": "show"},
+        {"from": "level", "to": "show"},
+        {"from": "noise", "to": "show"},
+        {"from": "sync", "to": "show"},
+        {"from": "size", "to": "show"},
+        {"from": "speed", "to": "show"},
+        {"from": "proof", "to": "show", "label": "合格"}
+      ]
+    }
+  ]
+}
