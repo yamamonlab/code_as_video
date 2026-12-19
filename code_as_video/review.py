@@ -26,8 +26,18 @@ def write(q, path):
         if kind == 'process':
             shown = '<br>'.join(' → '.join(f'{part["label"]}（{part["detail"]}）' for part in (step['action'], step['result']))
                                 for step in sc['steps']).replace('|', r'\|')
+        elif kind == 'quote' and 'author' in sc:
+            prefix = '伝・' if sc.get('attribution') == 'traditional' else ''
+            shown = f'{prefix}{sc["author"]}（出典：{sc["source"]}）'.replace('|', r'\|')
         elif kind == 'quote':
             shown = '人物、引用の札、出典'
+        elif kind == 'graph' and 'layers' in sc:
+            labels = {n['id']: n['label'] for n in sc['nodes']}
+            rows = [f'{n["label"]}（{n["detail"]}）' for n in sc['nodes']]
+            for edge in sc['edges']:
+                verb = f' ─ {edge["label"]}' if 'label' in edge else ''
+                rows.append(f'{labels[edge["from"]]}{verb} → {labels[edge["to"]]}')
+            shown = '<br>'.join(rows).replace('|', r'\|')
         else:   # graph の nodes か、ほかのスタイルの items
             shown = '、'.join(str(n.get('label') or n.get('text') or n.get('caption') or n.get('asset') or n.get('kind') or n.get('type'))
                              for n in sc.get('nodes', sc.get('items', [])))

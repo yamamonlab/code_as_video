@@ -455,20 +455,33 @@ def scene_graph(q, sc, st, idx):
     st.boxes = boxes   # 重なりの点検（layout_issues）が使う
 
 
+def quote_data(q, sc):
+    """従来の人物・引用は動画全体、共通台本の出典は場面単位。"""
+    if 'citation' not in sc:
+        return q.get('person') or {}, q.get('quote') or {}
+    citation = sc['citation']
+    lines = [p['text'] for p in sc['phrases'] if p.get('role') == 'quote']
+    return {'name': citation['author']}, dict(citation, lines=lines)
+
+
 def scene_quote(q, sc, st, idx):
     """名言：丸枠の人、名前、名言を声と同じ長さで書く。要の語にマーカーと楕円、手書きで意味を添える。"""
-    person, quote = q['person'], q['quote']
+    person, quote = quote_data(q, sc)
     ph = st.ph
     qph = [p for p in ph if p.get('role') == 'quote']
     t0 = st.at(sc.get('person_at', [0, None]))
     # 人：丸枠（本物の肖像を置く場所）と名前
     ax, ay, r = 330, 470, 120
-    if person.get('portrait'):
+    if 'citation' in sc:
+        st.svg.append(drawn(S.icon('doc', ax, ay, s=r * 1.5, seed=61, stroke=PAL['blue'][1], sw=SW), t0, .5))
+    elif person.get('portrait'):
         st.html.append(f'<img class="rk-in" src="assets/{esc(person["portrait"]["file"])}" alt="" style="position:absolute;left:{ax - r}px;top:{ay - r}px;width:{2 * r}px;height:{2 * r}px;border-radius:50%;object-fit:cover;animation-delay:{T(t0)}">')
         st.svg.append(popped(S.ellipse(ax, ay, r, r, seed=61, stroke=INK, sw=SW), t0))
     else:
         st.svg.append(popped(S.avatar(ax, ay, r=r, seed=61, ring=INK), t0))
-    name_end = st.typed(person['name'], ax - 200, ay + r + 18, 50, t0 + 0.2, width=400, align='center')
+    name_size = min(TOKENS['type']['edge_label'], int(448 / tw(person['name'], 1))) if 'citation' in sc else 50
+    name_width = 460 if 'citation' in sc else 400
+    name_end = st.typed(person['name'], ax - name_width / 2, ay + r + 18, name_size, t0 + 0.2, width=name_width, align='center')
     st.typed(person.get('years', ''), ax - 200, ay + r + 86, 34, name_end, width=400, align='center', cls='mute')
     st.seen(t0, ax - 200, ay - r, 400, 2 * r + 130)
     if quote.get('attribution') == 'traditional':
@@ -478,6 +491,8 @@ def scene_quote(q, sc, st, idx):
     lines = quote['lines']
     size = 64
     w = max(tw(l, size) for l in lines) + 130
+    if 'citation' in sc:
+        w = max(w, tw('出典：' + quote['source'], 30) + 80)
     h = len(lines) * 112 + 90
     x, y = 620, ay - h / 2 - 10
     tq = qph[0]['offset'] - 0.45
@@ -552,7 +567,7 @@ def layout_issues(q, sc, seg, idx=0):
     """組んだ場面の、部品どうしの重なりと、カメラに収まらない広がりを文で返す。"""
     st = Stage(sc['id'], seg['phrases'], seg['slide_duration'])
     if sc.get('type') == 'quote':
-        lines = q['quote']['lines']
+        lines = quote_data(q, sc)[1]['lines']
         if not quote_matches(lines, st.ph):
             return [f'{st.sid}: 引用の文と読み上げる句を行ごとにそろえる']
         scene_quote(q, sc, st, idx)
@@ -615,3 +630,25 @@ def layout_process(headline, steps):
         edges.append({'from': action, 'to': result, 'flow': True, 'at': [first + 1]})
         states.append(dict(node=result, to='check', at=[first + 1, '$', -.2]))
     return dict(type='graph', headline=headline, nodes=nodes, edges=edges, states=states)
+
+
+def layout_quote(headline, citation, phrases):
+    return dict(type='quote', headline=headline, citation=citation)
+
+
+def layout_graph(headline, nodes, edges, layers):
+    """関係の段を横に広げ、分岐の上下に余白を取る。"""
+    boxes = []
+    for col, group in enumerate(layers):
+        fill = SCENE_COLOR[(col - 1) * 2 % len(SCENE_COLOR)]
+        if col == 0:
+            fill = 'blue'
+        elif col == len(layers) - 1:
+            fill = 'green'
+        for row, key in enumerate(group):
+            n = nodes[key]
+            pos = [col * 1.24, .96 + (row - (len(group) - 1) / 2) * 1.12]
+            boxes.append(dict(kind='box', id=key, label=n['label'], sub=n['detail'], pos=pos,
+                              size=TOKENS['type']['label'], w=CW * .72, fill=fill,
+                              slot_at=[n['cue'], None, -.3], at=[n['cue']]))
+    return dict(type='graph', headline=headline, nodes=boxes, edges=[dict(e, flow=True) for e in edges])

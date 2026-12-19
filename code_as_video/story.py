@@ -1,7 +1,7 @@
 """共通台本を読み、読み上げ順を確定してから各スタイルに配置を任せる。"""
 from copy import deepcopy
 
-from . import check, styles
+from . import check, relations, styles
 
 FORMAT = 'story-v1'
 
@@ -22,12 +22,77 @@ def _text(obj, path, key, limit=None):
         raise ValueError(f'{path}.{key}: {limit}字以内にする')
 
 
+def _phrase(part, where, role=None, limit=40):
+    _text(part, where, 'text', limit)
+    phrase = {'text': part['text']}
+    if 'tts' in part:
+        _text(part, where, 'tts')
+        phrase['tts'] = part['tts']
+    if role:
+        phrase['role'] = role
+    return phrase
+
+
+def _quote(sc, path):
+    _fields(sc, path, 'id type headline author source attribution lead lines')
+    _text(sc, path, 'author', 16)
+    _text(sc, path, 'source', 30)
+    if sc.get('attribution', 'sourced') not in ('sourced', 'traditional'):
+        raise ValueError(f'{path}.attribution: sourced か traditional を指定する')
+    lines = sc.get('lines')
+    if not isinstance(lines, list) or not 1 <= len(lines) <= 3:
+        raise ValueError(f'{path}.lines: 引用は1〜3行にする')
+    phrases = []
+    if 'lead' in sc:
+        _fields(sc['lead'], path + '.lead', 'text tts')
+        phrases.append(_phrase(sc['lead'], path + '.lead', 'lead'))
+    for i, line in enumerate(lines):
+        where = f'{path}.lines[{i}]'
+        _fields(line, where, 'text tts')
+        phrases.append(_phrase(line, where, 'quote', 20))
+    return dict(sc, phrases=phrases)
+
+
+def _graph(sc, path):
+    _fields(sc, path, 'id type headline nodes edges')
+    nodes, edges = sc.get('nodes'), sc.get('edges')
+    if not isinstance(nodes, list) or not 2 <= len(nodes) <= 9:
+        raise ValueError(f'{path}.nodes: 項目を2〜9個にする')
+    if not isinstance(edges, list) or not edges:
+        raise ValueError(f'{path}.edges: 矢印を1本以上書く')
+    ids, phrases = [], []
+    for i, node in enumerate(nodes):
+        where = f'{path}.nodes[{i}]'
+        _fields(node, where, 'id label detail text tts')
+        key = node.get('id')
+        if not isinstance(key, str) or not check.NAME.fullmatch(key) or key in ids:
+            raise ValueError(f'{where}.id: 重複のない英数字と - _ の名前にする')
+        ids.append(key)
+        _text(node, where, 'label', 6)
+        _text(node, where, 'detail', 10)
+        phrases.append(_phrase(node, where))
+    for i, edge in enumerate(edges):
+        where = f'{path}.edges[{i}]'
+        _fields(edge, where, 'from to label')
+        for key in ('from', 'to'):
+            _text(edge, where, key, 64)
+        if 'label' in edge:
+            _text(edge, where, 'label', 3)
+    return dict(sc, phrases=phrases, layers=relations.layers(ids, edges, path))
+
+
 def _scene(sc, index):
     path = f'scenes[{index}]'
-    _fields(sc, path, 'id type headline steps')
-    if sc.get('type') != 'process':
-        raise ValueError(f'{path}.type: process を指定する')
+    if not isinstance(sc, dict):
+        raise ValueError(f'{path}: 場面は {{ }} にする')
     _text(sc, path, 'headline', 18)
+    if sc.get('type') == 'quote':
+        return _quote(sc, path)
+    if sc.get('type') == 'graph':
+        return _graph(sc, path)
+    if sc.get('type') != 'process':
+        raise ValueError(f'{path}.type: process / quote / graph を指定する')
+    _fields(sc, path, 'id type headline steps')
     steps = sc.get('steps')
     if not isinstance(steps, list) or not 2 <= len(steps) <= 4:
         raise ValueError(f'{path}.steps: 操作と結果の組を2〜4個にする')
@@ -38,10 +103,9 @@ def _scene(sc, index):
         for key in ('action', 'result'):
             part = step.get(key)
             _fields(part, f'{where}.{key}', 'label detail text tts')
-            for field, limit in [('label', 6), ('detail', 11), ('text', 40), ('tts', None)]:
-                if field != 'tts' or field in part:
-                    _text(part, f'{where}.{key}', field, limit)
-            phrases.append({k: part[k] for k in ('text', 'tts') if k in part})
+            _text(part, f'{where}.{key}', 'label', 6)
+            _text(part, f'{where}.{key}', 'detail', 11)
+            phrases.append(_phrase(part, f'{where}.{key}'))
     return dict(sc, phrases=phrases)
 
 
@@ -62,11 +126,21 @@ def parse(raw):
 def project(story, name):
     """スタイルが決めるのは絵だけ。場面の順序、ID、読み上げは両方で同じ。"""
     st = styles.load(name)
-    layout = getattr(st.scenes, 'layout_process', None)
-    if not callable(layout):
-        raise ValueError(f'{name} は {FORMAT} の process に未対応')
     q = {k: v for k, v in story.items() if k not in ('format', 'scenes')}
-    q['style'] = st.name
-    q['scenes'] = [dict(layout(sc['headline'], deepcopy(sc['steps'])),
-                        id=sc['id'], phrases=deepcopy(sc['phrases'])) for sc in story['scenes']]
+    q.update(style=st.name, scenes=[])
+    for sc in story['scenes']:
+        kind = sc['type']
+        layout = getattr(st.scenes, 'layout_' + kind, None)
+        if not callable(layout):
+            raise ValueError(f'{name} は {FORMAT} の {kind} に未対応')
+        if kind == 'process':
+            result = layout(sc['headline'], deepcopy(sc['steps']))
+        elif kind == 'quote':
+            citation = {k: sc[k] for k in ('author', 'source', 'attribution') if k in sc}
+            result = layout(sc['headline'], citation, deepcopy(sc['phrases']))
+        else:
+            nodes = {n['id']: dict(label=n['label'], detail=n['detail'], cue=i) for i, n in enumerate(sc['nodes'])}
+            edges = [dict(e, at=[max(nodes[e['from']]['cue'], nodes[e['to']]['cue'])]) for e in sc['edges']]
+            result = layout(sc['headline'], nodes, edges, sc['layers'])
+        q['scenes'].append(dict(result, id=sc['id'], phrases=deepcopy(sc['phrases'])))
     return q

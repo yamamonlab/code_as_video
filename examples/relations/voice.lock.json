@@ -1,0 +1,85 @@
+{
+ "provider": "Irodori-TTS-v5-Small 落ち着いた低めの声の男性 / seed 42 / はっきりと、ほどよい速さで読むナレーション / pace 1.4",
+ "script": "5fbf746f8d002a0ab49912216fa35a95d3e784a1d21332fb6d5a072e62a963dd",
+ "scene_gap": 0.4,
+ "slides": [
+  {
+   "id": "promise",
+   "phrases": [
+    {
+     "text": "この動画の制作ガイドには、こう書かれています。",
+     "role": "lead",
+     "offset": 0.45,
+     "duration": 3.09
+    },
+    {
+     "text": "図は、話に出た瞬間に1つずつ現れる。",
+     "role": "quote",
+     "offset": 4.29,
+     "duration": 3.984
+    },
+    {
+     "text": "秒数を手で書く所はない",
+     "role": "quote",
+     "offset": 8.924,
+     "duration": 2.584
+    }
+   ],
+   "slide_duration": 14.508
+  },
+  {
+   "id": "sync",
+   "phrases": [
+    {
+     "text": "一つの台本から、三つの作業が始まります。",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 3.181
+    },
+    {
+     "text": "まず、声を録ります。",
+     "role": "narration",
+     "offset": 3.951,
+     "duration": 1.719
+    },
+    {
+     "text": "声から、一文ずつの長さがわかります。",
+     "role": "narration",
+     "offset": 5.99,
+     "duration": 2.572
+    },
+    {
+     "text": "手描き版では、",
+     "role": "narration",
+     "offset": 8.882,
+     "duration": 1.259
+    },
+    {
+     "text": "箱を矢印でつないでいきます。",
+     "role": "narration",
+     "offset": 10.462,
+     "duration": 2.158
+    },
+    {
+     "text": "札ならべ版では、",
+     "role": "narration",
+     "offset": 12.939,
+     "duration": 1.409
+    },
+    {
+     "text": "同じ関係を、上から下に並べます。",
+     "role": "narration",
+     "offset": 14.668,
+     "duration": 2.728
+    },
+    {
+     "text": "それぞれの図を同じ声に合わせて、二本の動画が完成します。",
+     "role": "narration",
+     "offset": 17.716,
+     "duration": 4.2
+    }
+   ],
+   "slide_duration": 22.816
+  }
+ ]
+}

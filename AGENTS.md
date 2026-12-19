@@ -6,7 +6,7 @@
 
 `skills/code-as-video/SKILL.md` を読み、その手順に従う。同じものが `.agents/skills/` と `.claude/skills/` にもあり、対応するエージェントは自動で見つける。
 
-手順の説明で複数のデザインを比べる場合は `new videos/duo --like process` で共通台本を作る。書式は [docs/video-json.md](docs/video-json.md#共通台本)。`check --strict` と `all` に `--style rakugaki --style fuda` を付ける。音声を共有し、成果物は `build/<スタイル>/` ごとに確認する。
+複数の見た目を比べる場合は共通台本を使う。工程は `new videos/duo --like process`、引用と関係図は `new videos/duo --like relations` で始める。書式は [docs/video-json.md](docs/video-json.md#共通台本)。`check --strict` と `all` に `--style rakugaki --style fuda` を付ける。音声を共有し、成果物は `build/<スタイル>/` ごとに確認する。
 
 ## 命令
 

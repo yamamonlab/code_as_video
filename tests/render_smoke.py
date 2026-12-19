@@ -53,6 +53,34 @@ class RenderSmoke(unittest.TestCase):
             self.assertEqual(cli.main(args), 1)
             self.assertEqual(html.read_text(encoding='utf-8'), updated)
 
+    def test_quote_and_relations(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp) / 'relations'
+            self.assertEqual(cli.main(['new', str(project), '--like', 'relations']), 0)
+            args = ['all', str(project), '--tts', 'silent', '--style', 'rakugaki', '--style', 'fuda']
+            self.assertEqual(cli.main(args), 0)
+            build = project / 'build'
+            timings, audio = [], []
+            for name in ('rakugaki', 'fuda'):
+                variant = build / name
+                self.assert_output(variant, project.name)
+                timings.append(json.loads((variant / 'timing.json').read_text()))
+                self.assertEqual([s['id'] for s in timings[-1]['slides']], ['promise', 'sync'])
+                # 場面間の無音でも引用を残し、次の開始時刻まで白紙にしない。
+                start = timings[-1]['slides'][1]['start']
+                html = (variant / 'video/index.html').read_text(encoding='utf-8')
+                self.assertIn(f'data-start="0.00" data-duration="{start:.2f}" data-scene-type=', html)
+                for sid in ('promise', 'sync'):
+                    self.assertEqual((variant / f'video/audio/{sid}.wav').read_bytes(), (build / f'audio/{sid}.wav').read_bytes())
+                    frame = f'frames/{sid}_end.png'
+                    self.assertGreater((variant / frame).stat().st_size, 0)
+                audio.append(subprocess.check_output(['ffmpeg', '-v', 'error', '-i', str(variant / 'relations.mp4'),
+                                                      '-map', '0:a:0', '-f', 'hash', '-hash', 'sha256', '-']))
+            self.assertEqual(*timings)
+            self.assertEqual(*audio)
+            for sid in ('promise', 'sync'):
+                self.assertNotEqual(*[(build / name / f'frames/{sid}_end.png').read_bytes() for name in ('rakugaki', 'fuda')])
+
     def assert_output(self, build, slug):
         timing = json.loads((build / 'timing.json').read_text(encoding='utf-8'))
         probe = subprocess.check_output([

@@ -5,7 +5,7 @@ from code_as_video.check import NAME, _at, _cue, _num, estimate_segments, names 
 
 from code_as_video.cues import timing_issues
 
-from .scenes import NODES, PAL, SCENES, quote_matches
+from .scenes import NODES, PAL, SCENES, quote_data, quote_matches
 from .sketch import ICONS
 
 CROWD_MAX = 24
@@ -86,13 +86,21 @@ def shape(q):
     _people(q, errs)
     for sc in q['scenes']:
         sid = sc['id']
-        for key in sc.keys() - {'id', 'type', 'headline', 'color', 'phrases', 'person_at', *FIELDS}:
+        for key in sc.keys() - {'id', 'type', 'headline', 'color', 'phrases', 'person_at', 'citation', *FIELDS}:
             errs.append(f'{sid}: 未知の項目 {key}')
         for k in ('type', 'headline', 'color'):
             if k in sc and not isinstance(sc[k], str):
                 errs.append(f'{sid}: {k} は字にする')
         if 'color' in sc and isinstance(sc['color'], str) and sc['color'] not in PAL:
             errs.append(f'{sid}: color は {" / ".join(PAL)} のどれか')
+        if 'citation' in sc:
+            c = sc['citation']
+            if (sc.get('type') != 'quote' or not isinstance(c, dict)
+                    or c.keys() - {'author', 'source', 'attribution'}
+                    or not all(isinstance(c.get(k), str) and c[k].strip() and len(c[k]) <= n
+                               for k, n in (('author', 16), ('source', 30)))
+                    or c.get('attribution', 'sourced') not in ('sourced', 'traditional')):
+                errs.append(f'{sid}: citation は引用場面に著者と出典を指定する')
         if not _cue(sc.get('person_at')):
             errs.append(f'{sid}: person_at は [句の番号, "語", ずらす秒] か、秒の数にする')
         for k in ('phrases', 'nodes', 'edges', 'states'):
@@ -157,16 +165,6 @@ def check(q):
     errs = shape(q)
     if errs:
         return errs
-    if any(sc.get('type') == 'quote' for sc in q['scenes']):   # 引用の場面があるときだけ、人物と引用が要る
-        if not (q.get('person') or {}).get('name'):
-            errs.append('quote の場面があるのに person.name がない')
-        quote = q.get('quote') or {}
-        for k in ('lines', 'source'):
-            if not quote.get(k):
-                errs.append(f'quote.{k} がない（出典のない引用は作らない）')
-        c = quote.get('circle')
-        if c and c['text'] not in quote['lines'][c['line']]:
-            errs.append(f'quote.circle: 「{c["text"]}」が {c["line"]} 行目にない')
     ids = set()
     for sc in q['scenes']:
         sid = sc.get('id', '?')
@@ -183,6 +181,15 @@ def check(q):
         if not sc.get('headline'):
             errs.append(f'{sid}: headline がない')
         if sc['type'] == 'quote':
+            person, quote = quote_data(q, sc)
+            if not person.get('name'):
+                errs.append('quote の場面があるのに person.name がない')
+            for k in ('lines', 'source'):
+                if not quote.get(k):
+                    errs.append(f'quote.{k} がない（出典のない引用は作らない）')
+            c = quote.get('circle')
+            if c and c['text'] not in quote['lines'][c['line']]:
+                errs.append(f'quote.circle: 「{c["text"]}」が {c["line"]} 行目にない')
             if any(k in sc for k in FIELDS):
                 errs.append(f'{sid}: quote では nodes・edges・states は使えない')
             if not any(p.get('role') == 'quote' for p in ph):

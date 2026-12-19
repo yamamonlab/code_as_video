@@ -368,3 +368,53 @@ def layout_process(headline, steps):
                  y=y - h * .07, w=W * .25, h=h * 1.14, size=round(size * .7), at=second),
         ])
     return dict(ground='paper', items=items)
+
+
+def layout_quote(headline, citation, phrases):
+    """導入、引用、署名・出典を紺地に置く。"""
+    size = K['size']
+    byline = ('伝・' if citation.get('attribution') == 'traditional' else '') + citation['author']
+    lines = [(i, p['text']) for i, p in enumerate(phrases) if p['role'] == 'quote']
+    items = [dict(type='big', text=headline, size=round(size * .72), y=H * .12, at=0),
+             dict(type='big', text=byline, size=round(size * .64), y=H * .74, at=0),
+             dict(type='lead', text='出典：' + citation['source'], size=size // 2, y=H * .83, at=0)]
+    for row, (cue, text) in enumerate(lines):
+        y = H * .42 + (row - (len(lines) - 1) / 2) * size * 1.85
+        items.append(dict(type='lead', text=text, size=size, y=y, at=[cue]))
+    return dict(ground='ink', items=items)
+
+
+def layout_graph(headline, nodes, edges, layers):
+    """入力から出力へ、札を上から段ごとに並べる。"""
+    size, height = K['size'], K['height']
+    items = [dict(type='big', text=headline, size=round(size * .82), y=H * .064, at=0)]
+    centers = {}
+    pitch = H * .66 / (len(layers) - 1)
+    for level, group in enumerate(layers):
+        cy = H * .22 + level * pitch
+        for i, key in enumerate(group):
+            cx = W * (i + .5) / len(group)
+            centers[key] = cx, cy
+            node = nodes[key]
+            at = [node['cue']]
+            if len(group) == 1:
+                items.append(dict(type='box', id=key, x=cx - W * .135, y=cy - height * .45,
+                                  w=W * .27, h=height * .9, size=round(size * .56),
+                                  label=node['label'], small=node['detail'], at=at))
+            else:
+                items.append(dict(type='row', id=key, cx=cx, y=cy - height * .47, size=round(size * .58),
+                                  cards=[dict(id='title', text=node['label'], at=at)]))
+                items.append(dict(type='lead', text=node['detail'], cx=cx, y=cy + height * .22,
+                                  size=round(size * .4), at=at))
+    for e in edges:
+        ax, ay = centers[e['from']]
+        bx, by = centers[e['to']]
+        top, bottom = ay + height * .53, by - height * .53
+        # 斜めの線は札の中心から少し外側に発着させ、合流点でも矢印を区別する。
+        dx = (bx - ax) * .14
+        items.append({'type': 'arrow', 'from': [ax + dx, top], 'to': [bx - dx, bottom],
+                      'at': e['at'], 'accent': 'yes'})
+        if 'label' in e:
+            items.append(dict(type='lead', text=e['label'], cx=(ax + bx) / 2 + size * 1.08,
+                              y=(ay + by) / 2 - size * .22, size=round(size * .4), at=e['at']))
+    return dict(ground='paper', items=items)

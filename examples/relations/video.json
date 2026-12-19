@@ -1,0 +1,46 @@
+{
+  "format": "story-v1",
+  "slug": "relations",
+  "title": "声と図がぴたりと合うしくみ",
+  "sources": ["README.md", "code_as_video/voice.py", "code_as_video/assemble.py"],
+  "scenes": [
+    {
+      "id": "promise",
+      "type": "quote",
+      "headline": "図を出すのは、いつ？",
+      "author": "code-as-video",
+      "source": "README.md 冒頭",
+      "lead": {"text": "この動画の制作ガイドには、こう書かれています。"},
+      "lines": [
+        {"text": "図は、話に出た瞬間に1つずつ現れる。", "tts": "ずは、はなしにでたしゅんかんに、ひとつずつあらわれる。"},
+        {"text": "秒数を手で書く所はない", "tts": "びょうすうを、てでかくところはない。"}
+      ]
+    },
+    {
+      "id": "sync",
+      "type": "graph",
+      "headline": "一つの台本から、声と図が合うまで",
+      "nodes": [
+        {"id": "story", "label": "共通台本", "detail": "文とつながり", "text": "一つの台本から、三つの作業が始まります。"},
+        {"id": "read", "label": "読み上げ", "detail": "一文ずつ録音", "text": "まず、声を録ります。"},
+        {"id": "timing", "label": "音声と時刻", "detail": "句の始まりと長さ", "text": "声から、一文ずつの長さがわかります。"},
+        {"id": "sketch", "label": "手描き版", "detail": "左から右へ", "text": "手描き版では、"},
+        {"id": "boxes", "label": "箱と矢印", "detail": "流れを横に描く", "text": "箱を矢印でつないでいきます。"},
+        {"id": "cards", "label": "札ならべ版", "detail": "上から下へ", "text": "札ならべ版では、"},
+        {"id": "board", "label": "札と矢印", "detail": "段ごとに並べる", "text": "同じ関係を、上から下に並べます。"},
+        {"id": "video", "label": "動画の完成", "detail": "二本に同じ声", "text": "それぞれの図を同じ声に合わせて、二本の動画が完成します。"}
+      ],
+      "edges": [
+        {"from": "story", "to": "read"},
+        {"from": "story", "to": "sketch"},
+        {"from": "story", "to": "cards"},
+        {"from": "read", "to": "timing", "label": "計測"},
+        {"from": "sketch", "to": "boxes", "label": "描画"},
+        {"from": "cards", "to": "board", "label": "配置"},
+        {"from": "timing", "to": "video"},
+        {"from": "boxes", "to": "video"},
+        {"from": "board", "to": "video"}
+      ]
+    }
+  ]
+}

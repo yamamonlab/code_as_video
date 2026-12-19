@@ -4,7 +4,13 @@
 
 ## 0. スタイルを足す
 
-スタイルは `styles/<名前>/` のフォルダ1つ。土台（`code_as_video/`）は声、画像、組み立て、書き出しを受け持ち、スタイルは場面の HTML と配置を受け持つ。共通台本に対応するには `scenes.py` に `layout_process(headline, steps)` を定義し、スタイル固有の場面の辞書を返す。`steps[i]` の操作は句番号 `2*i`、結果は `2*i+1` で表示する。`id` と `phrases` は土台が加える。見本を `check examples/process --style <名前> --strict` で検査する。
+スタイルは `styles/<名前>/` のフォルダ1つ。土台（`code_as_video/`）は声、画像、組み立て、書き出しを受け持ち、スタイルは場面の HTML と配置を受け持つ。共通台本に対応するには `scenes.py` で対応する型の関数を定義し、スタイル固有の場面の辞書を返す。`id` と `phrases` は土台が加える。
+
+- `layout_process(headline, steps)` は `steps[i]` の操作を句番号 `2*i`、結果を `2*i+1` で表示する。
+- `layout_quote(headline, citation, phrases)` は `citation` の `author`、`source`、任意の `attribution` と、`role` が `quote` の各句を表示する。導入句の `role` は `lead`。
+- `layout_graph(headline, nodes, edges, layers)` はIDをキーとする `nodes` の `label`、`detail`、句番号 `cue`、各矢印の `from`、`to`、任意の `label`、表示時刻 `at` を使う。`layers` は各段のIDを並べたもの。座標や向きはスタイルが決める。
+
+見本を `check examples/process --style <名前> --strict` と `check examples/relations --style <名前> --strict` で検査する。
 
 スタイル固有の台本に `"style": "<名前>"` と書くと切り替わる（書かなければ `rakugaki`）。
 

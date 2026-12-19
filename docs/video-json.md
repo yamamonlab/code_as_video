@@ -4,7 +4,45 @@
 
 ## 共通台本
 
-[見本の全文](../examples/process/video.json)を `new videos/duo --like process` で写す。一番上に `"format": "story-v1"`、ファイル名の `slug`、題名の `title` と場面の配列 `scenes` を書く。任意の `sources` は出典の文字列の配列。各場面に固有の `id`、`"type": "process"`、見出し `headline`（18字以内）、2〜4工程の `steps` を置く。
+一番上に `"format": "story-v1"`、ファイル名の `slug`、題名の `title` と場面の配列 `scenes` を書く。任意の `sources` は動画全体の出典を文字列で並べる。各場面に固有の `id`、見出し `headline`（18字以内）、場面の型 `type` を書く。工程、引用、関係図を好きな順で組み合わせられる。
+
+[引用と関係図の全文](../examples/relations/video.json)は `python3 -m code_as_video new videos/duo --like relations` で写せる。
+
+### 引用（quote）
+
+```json
+{
+  "id": "promise", "type": "quote", "headline": "図を出すのは、いつ？",
+  "author": "code-as-video", "source": "README.md 冒頭",
+  "lead": {"text": "この動画の制作ガイドには、こう書かれています。"},
+  "lines": [
+    {"text": "図は、話に出た瞬間に1つずつ現れる。", "tts": "ずは、はなしにでたしゅんかんに、ひとつずつあらわれる。"},
+    {"text": "秒数を手で書く所はない"}
+  ]
+}
+```
+
+- `author` は著者・発言者・文書名（16字以内）、`source` は出典（30字以内）。どちらも場面ごとに必要。伝承の場合は `"attribution": "traditional"` と書く。両版で「伝」と表示される。既定は `sourced`。出典の正しさは原典と照合する。
+- `lines` に原文を1〜3行、各20字以内で書く。1行ずつ表示して読み上げる。`lead` は任意の導入文（40字以内）。読みを変えるときだけ各行に `tts` を添える。
+
+### 関係図（graph）
+
+`nodes` に項目を読み上げ順に2〜9個、`edges` に矢印を並べる。例えば見本の「読み上げ」から「音声と時刻」への関係は、次のように書く。
+
+```json
+{
+  "from": "read", "to": "timing", "label": "計測"
+}
+```
+
+- 各項目に固有の `id`、名前 `label`（6字以内）、補足 `detail`（10字以内）、読み上げ文 `text`（40字以内）を置く。`tts` は任意。IDは英数字で始め、英数字と `-` と `_` で64字以内にする。
+- `from` と `to` は場面内の項目ID。矢印の `label` は任意で3字以内。両端が登場した時点で線を描く。読み上げ順を保ったまま、線の交差が少ない配置を選ぶ。
+- 一つにつながる図を最大5段、各段3項目まで自動配置する。分岐、合流、複数の入力に対応する。循環、段を飛び越す矢印、重複、自己参照、孤立した項目は録音前に止める。必要なら場面を分ける。
+- 画面上の線と文字が読みやすいか、両方の `frames/sheet.png` で確認する。
+
+### 工程（process）
+
+[工程の見本](../examples/process/video.json)は `python3 -m code_as_video new videos/duo --like process` で写せる。1場面に2〜4工程の `steps` を置く。
 
 1工程は、操作とその結果を対にする。
 
@@ -17,7 +55,11 @@
 
 - `action` と `result` には画面の名前 `label`（6字以内）、補足 `detail`（11字以内）、読み上げ文 `text`（40字以内）をそれぞれ1行で書く。発音だけ変えるときは `tts` を添える。
 - 操作、結果の順で各1句を生成し、各句の開始に合わせて表示する。`phrases`、`style`、座標や部品は書かない。
-- 手描き版には密度の基準がある。少なくとも1場面を3〜4工程にし、長い説明は短くする。両方の `--style` を付けて `check --strict` で確認する。
+
+
+### 検査と再生成
+
+- `python3 -m code_as_video check videos/duo --strict --style rakugaki --style fuda` で両版を検査する。手描き版で工程や関係図を使うと、図の各場面に10秒あたり15要素以上、少なくとも1場面に40要素以上が必要。小さな図だけでは不足する場合がある。引用だけの動画にはこの密度基準は適用されない。
 - `script.md` と `voice.lock.json` はプロジェクト全体で共有する。表示だけ変えた場合や、録った声で別のデザインを作る場合は次の順で進める。読み上げや場面の順序を変えたら `all` で録り直す。
 
 ```bash
@@ -27,7 +69,7 @@ python3 -m code_as_video render videos/duo --style fuda
 python3 -m code_as_video frames videos/duo --style fuda
 ```
 
-`render` は直前に組んだ場面、`frames` は書き出し済みの動画を使う。引用、画像や配置を細かく指定する動画には、以下のスタイル固有の形式を使う。
+`render` は直前に組んだ場面、`frames` は書き出し済みの動画を使う。肖像や座標を細かく指定する動画には、以下のスタイル固有の形式を使う。
 
 ## スタイル固有の台本
 

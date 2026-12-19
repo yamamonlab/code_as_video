@@ -35,7 +35,7 @@ def subset_fonts(quote, out_dir, font_dir=FONT_DIR, TOKENS=None):
                                f'--output-file={out_dir / (f["file"] + ".woff2")}', '--layout-features=*'])
 
 
-def assemble(quote, build_dir, font_dir=FONT_DIR, draft=False, *, recording_dir=None):
+def assemble(quote, build_dir, font_dir=FONT_DIR, draft=False, *, recording_dir=None, hold_gap=False):
     """draft なら、まだ用意していない画像を点線の枠にして組む（仕上げでは止まる）。"""
     build_dir = Path(build_dir)
     recording = Path(recording_dir) if recording_dir is not None else build_dir
@@ -68,14 +68,14 @@ def assemble(quote, build_dir, font_dir=FONT_DIR, draft=False, *, recording_dir=
     for i, sc in enumerate(quote['scenes']):
         s = segs[sc['id']]
         gap = seg.get('scene_gap', 0.4) if i < len(quote['scenes']) - 1 else 0
-        shown = s['slide_duration'] + (gap if c.get('hold_gap') else 0)   # hold_gap: 場面の間も、前の絵を残す
+        shown = s['slide_duration'] + (gap if hold_gap or c.get('hold_gap') else 0)   # hold_gap: 場面の間も、前の絵を残す
         html = render_scene(quote, sc, s, i).replace('{{START}}', f'{t:.2f}').replace('{{DUR}}', f'{shown:.2f}')
         parts.append(f'<!-- ===== {sc["id"]} ===== -->\n{html}')
         shutil.copy(recording / s['file'], video / 'audio' / f'{sc["id"]}.wav')
         audio.append(f'<audio id="{sc["id"]}_audio" class="clip" data-composition-id="{sc["id"]}_audio" data-no-timeline '
                      f'data-start="{t:.2f}" data-duration="{s["slide_duration"]:.2f}" data-track-index="10" src="./audio/{sc["id"]}.wav"></audio>')
         timing.append({'id': sc['id'], 'start': round(t, 2), 'duration': s['slide_duration']})
-        t += s['slide_duration'] + (seg.get('scene_gap', 0.4) if i < len(quote['scenes']) - 1 else 0)
+        t += s['slide_duration'] + gap
     title = quote['title'].replace('<', '&lt;')
     doc = (f'<!DOCTYPE html>\n<html lang="ja">\n<head>\n<meta charset="UTF-8" />\n<title>{title}</title>\n'
            f'<link rel="stylesheet" href="./fonts.css" />\n<link rel="stylesheet" href="./{css.name}" />\n</head>\n<body>\n'

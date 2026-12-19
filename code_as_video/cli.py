@@ -2,7 +2,7 @@
 
 命令:
   new     見本を写して、新しい動画のフォルダを作る（--style でスタイル、--like で見本の型を選ぶ）
-  共通台本は new --like process で作り、all などで --style を繰り返して同時に選べる。
+  共通台本は new --like process または --like relations で作り、all などで --style を繰り返して同時に選べる。
   styles  使えるスタイルと、その見本の型をならべる
   check   video.json を確かめる。--strict を付けると、合格の基準（密度・重なり・収まり。基準のあるスタイルだけ）も判定する
   script  人が読む台本 script.md を書く
@@ -25,9 +25,9 @@ from pathlib import Path
 def _new(proj, style, like):
     from . import ROOT, story, styles, voice
     from .check import NAME
-    common = like == 'process' and style is None
+    common = like in ('process', 'relations') and style is None
     if common:
-        src = ROOT / 'examples' / 'process'
+        src = ROOT / 'examples' / like
         files = ()
     else:
         st = styles.load(style)
@@ -154,7 +154,7 @@ def main(argv=None):
         return 1 if any(m == '違う' for m, _ in rows) else 0
     if a.command == 'styles':
         from . import styles
-        print('共通台本   new --like process（all で --style を複数指定可）')
+        print('共通台本   new --like process / relations（all で --style を複数指定可）')
         for name in styles.available():
             st = styles.load(name)
             print(f'{name:<10} 見本: ' + ('、'.join(f'{k}（{v}）' for k, v in st.examples.items()) or 'なし')
@@ -168,7 +168,7 @@ def main(argv=None):
     try:
         if a.command == 'new':
             if len(a.style) > 1:
-                raise ValueError('new は1種類だけ指定する。共通台本は --like process で作り、all でスタイルを選ぶ')
+                raise ValueError('new は1種類だけ指定する。共通台本は --like process または --like relations で作り、all でスタイルを選ぶ')
             return _new(proj, a.style[0] if a.style else None, a.like)
         raw = json.loads((proj / 'video.json').read_text(encoding='utf-8'))
         if isinstance(raw, dict) and 'format' in raw:
@@ -180,7 +180,7 @@ def main(argv=None):
         else:
             source = raw
             if a.style and (not isinstance(raw, dict) or a.style != [raw.get('style', styles.DEFAULT)]):
-                raise ValueError('この台本のスタイルは固定。複数のスタイルには new --like process を使う')
+                raise ValueError('この台本のスタイルは固定。複数のスタイルには共通台本を使う')
             variants = [(source, shared)]
     except ValueError as e:
         print(f'NG  {e}', file=sys.stderr)
@@ -237,7 +237,8 @@ def main(argv=None):
         if a.command in ('build', 'all'):
             kw = {'font_dir': a.font_dir} if a.font_dir else {}
             try:
-                total = assemble.assemble(q, build, draft=a.draft, recording_dir=shared, **kw)
+                total = assemble.assemble(q, build, draft=a.draft, recording_dir=shared,
+                                          hold_gap='format' in source, **kw)
             except (ValueError, FileNotFoundError) as e:
                 print(f'NG  {e}', file=sys.stderr)
                 return 1
