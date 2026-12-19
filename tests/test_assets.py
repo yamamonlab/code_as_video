@@ -97,6 +97,20 @@ class Assets(unittest.TestCase):
         self.assertIn('href="assets/paper.png"', html)
         self.assertEqual(check.marks(self.q()['scenes'][0]), 1 + 3 + 2)   # 見出し、箱（箱・字・img）、画像（画像・字）
 
+    def test_image_node_tilt_and_id_are_checked(self):
+        for k, v in (('tilt', '5" onload="x'), ('tilt', float('inf')), ('id', 'a" onload="x'), ('id', '')):
+            q = assets.resolve(self.q(), self.dir)
+            q['scenes'][0]['nodes'][1][k] = v
+            self.assertTrue(check.check(q), (k, v))
+
+    def test_image_node_tilt_renders_as_a_number(self):
+        q = assets.resolve(self.q(), self.dir)
+        q['scenes'][0]['nodes'][1].update(shape='circle', tilt=-4)
+        self.assertEqual(check.check(q), [])
+        seg = {'id': 's01', 'phrases': [{'text': 'アルファの論文を読む', 'offset': 0.3, 'duration': 2.0}], 'slide_duration': 3.0}
+        html = scenes.render_scene(q, q['scenes'][0], seg, 0)
+        self.assertIn('rotate(-4 ', html)
+
     def test_script_lists_the_images(self):
         review.write(self.q(), self.dir / 'script.md')
         text = (self.dir / 'script.md').read_text(encoding='utf-8')
