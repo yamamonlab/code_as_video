@@ -1,7 +1,7 @@
 """らくがき図解（rakugaki）の台本を、声を録る前に確かめる。直す所を全部ならべて返す。"""
 import re
 
-from code_as_video.check import NAME, _at, _cue, _num, estimate_segments, names  # noqa: F401  土台の共通の点検
+from code_as_video.check import NAME, _at, _cue, _num, estimate_segments, names, orthogonal, point  # noqa: F401  土台の共通の点検
 
 from code_as_video.cues import timing_issues
 
@@ -64,7 +64,7 @@ NODE_FIELDS = {
 }
 FIELDS = {
     'nodes': {'id', 'kind', 'pos', 'at'},
-    'edges': set('from to at label color bend flow dash'.split()),
+    'edges': set('from to at label color bend flow dash points label_pos'.split()),
     'states': set('node to at cross'.split()),
 }
 
@@ -126,6 +126,11 @@ def shape(q):
                     errs.append(f'{w}: 未知の項目 {key}')
                 if kind == 'nodes' and not (isinstance(n.get('id'), str) and NAME.fullmatch(n['id'])):
                     errs.append(f'{w}: id は英数字と - _ の名前にする（HTML の id に入るため）')
+                if kind == 'edges' and ('points' in n or 'label_pos' in n):
+                    if not orthogonal(n.get('points')) or 'bend' in n:
+                        errs.append(f'{w}: points は水平・垂直に結ぶ4〜6点。bend とは併用しない')
+                    if ('label_pos' in n or n.get('label')) and not point(n.get('label_pos')):
+                        errs.append(f'{w}: 折れ線の字には label_pos が要る')
                 if 'tilt' in n and not (_num(n['tilt']) and abs(n['tilt']) <= 360):
                     errs.append(f'{w}: tilt は -360 から 360 までの数にする')
                 for k in SIZES:

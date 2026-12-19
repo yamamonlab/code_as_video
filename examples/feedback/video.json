@@ -1,0 +1,31 @@
+{
+  "format": "story-v1",
+  "slug": "feedback",
+  "title": "動画の修正、声も録り直す？",
+  "sources": ["docs/video-json.md", "code_as_video/voice.py", "code_as_video/assemble.py"],
+  "scenes": [
+    {
+      "id": "revision",
+      "type": "graph",
+      "headline": "動画の修正、声も録り直す？",
+      "nodes": [
+        {"id": "edit", "label": "台本の修正", "detail": "変更点を確認", "text": "動画を直すたびに、声も録り直すのでしょうか。"},
+        {"id": "voice", "label": "再録音", "detail": "文や発音を変更", "text": "読む文や発音を変えたら、録り直します。"},
+        {"id": "build", "label": "組み立て", "detail": "声と図を合わせる", "text": "図だけの修正なら、前の声で動画を組み立てます。"},
+        {"id": "picture", "label": "映像の確認", "detail": "文字と矢印", "text": "文字や矢印が、重なっていないか。"},
+        {"id": "sound", "label": "音声の確認", "detail": "読みと間の長さ", "text": "読み間違いがあれば、台本に戻って直します。"},
+        {"id": "finish", "label": "完成", "detail": "映像も音声も合格", "text": "映像と音声、両方を確かめたら完成です。"}
+      ],
+      "edges": [
+        {"from": "edit", "to": "voice"},
+        {"from": "voice", "to": "build"},
+        {"from": "edit", "to": "build", "label": "再利用"},
+        {"from": "build", "to": "picture"},
+        {"from": "build", "to": "sound"},
+        {"from": "sound", "to": "edit", "label": "再修正"},
+        {"from": "picture", "to": "finish"},
+        {"from": "sound", "to": "finish"}
+      ]
+    }
+  ]
+}

@@ -23,5 +23,6 @@ def render(build_dir, out, lint=True):
     env = dict(os.environ)
     if lint:
         subprocess.check_call([*_cli(), 'lint'], cwd=video, env=env)
-    subprocess.check_call([*_cli(), 'render', '-o', str(out)], cwd=video, env=env)
+    # 並列キャプチャの区切りで、別の時刻の字幕や札が数フレーム混じるのを防ぐ。
+    subprocess.check_call([*_cli(), 'render', '--workers', '1', '-o', str(out)], cwd=video, env=env)
     return out

@@ -100,13 +100,35 @@ class Relations(unittest.TestCase):
             (g, 'nodes', {}), (g, 'nodes', [None, None]), (g, 'nodes', self.nodes * 2),
             (g, 'edges', []), (g, 'edges', [None]), (g, 'layers', []), (self.nodes[0], 'id', '../x'),
             (self.nodes[1], 'id', self.nodes[0]['id']), (self.nodes[1], 'pos', [2, 1]),
-            (self.edges[0], 'from', []), (self.edges[0], 'to', 'unknown'), (self.edges[0], 'to', 'story'),
+            (self.edges[0], 'from', []), (self.edges[0], 'to', 'unknown'),
             (self.edges[0], 'label', '長すぎる'), (self.edges[0], 'at', [1]),
-            (g, 'edges', self.edges + [self.edges[0]]), (g, 'edges', self.edges + [{'from': 'video', 'to': 'read'}]),
-            (g, 'edges', self.edges + [{'from': 'story', 'to': 'timing'}]), (g, 'edges', self.edges[:3]),
+            (g, 'edges', self.edges + [self.edges[0]]), (g, 'edges', self.edges[:3]),
+            (self.edges[0], 'via', []), (self.edges[0], 'points', []),
         ):
             with self.subTest(key=key), patch.dict(obj, {key: value}), self.assertRaises(ValueError):
                 story.parse(self.raw)
+
+    def test_detours_on_existing_branches(self):
+        for edges, index in (
+            ([dict(self.edges[0], to='story'), *self.edges[1:]], 0),
+            (self.edges + [{'from': 'video', 'to': 'read'}], -1),
+            (self.edges + [{'from': 'story', 'to': 'timing'}], -1),
+            # 3分岐の中央への出入りは、他の矢印のラベルも避ける。
+            (self.edges + [{'from': 'story', 'to': 'boxes', 'label': '直接'}], -1),
+            (self.edges + [{'from': 'boxes', 'to': 'story', 'label': '戻る'}], -1),
+            (self.edges + [{'from': 'sketch', 'to': 'sketch', 'label': '確認'}], -1),
+        ):
+            with self.subTest(edge=edges[index]), patch.dict(self.graph, edges=edges):
+                source = story.parse(self.raw)
+                for name in ('rakugaki', 'fuda'):
+                    q = story.project(source, name)
+                    self.assertEqual(check.check(q), [])
+                    self.assertEqual(check.quality(q), [])
+                    sc = q['scenes'][1]
+                    if name == 'rakugaki':
+                        self.assertIn('points', sc['edges'][index])
+                    else:
+                        self.assertIn('via', [it for it in sc['items'] if it['type'] == 'arrow'][index])
 
     def test_crossings_and_reverse_narration(self):
         self.graph['nodes'] = [self.nodes[i] for i in (7, 0, 1, 3, 5, 6, 4, 2)]

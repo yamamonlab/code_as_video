@@ -3,8 +3,9 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
-from code_as_video import ROOT, assemble, check, cli, review, voice
+from code_as_video import ROOT, assemble, check, cli, render, review, voice
 from .test_engine import load, quiet
 
 DNS = ROOT / 'styles/rakugaki/examples/dns-no-shikumi'
@@ -12,6 +13,15 @@ KANA = ROOT / 'styles/fuda/examples/kana-kanji-henkan'
 
 
 class Production(unittest.TestCase):
+    def test_render_uses_one_continuous_capture(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(render, '_cli', return_value=['hf']), \
+                patch.object(render.shutil, 'which', return_value='ffmpeg'), \
+                patch.object(render.subprocess, 'check_call') as run:
+            out = Path(tmp) / 'video.mp4'
+            render.render(tmp, out)
+            commands = [call.args[0] for call in run.call_args_list]
+            self.assertEqual(commands, [['hf', 'lint'], ['hf', 'render', '--workers', '1', '-o', str(out.resolve())]])
+
     def test_new_then_strict(self):
         for style, like in [('rakugaki', 'explainer'), ('rakugaki', 'quote'), ('fuda', 'explainer'), ('fuda', 'assets')]:
             with self.subTest(style=style, like=like), tempfile.TemporaryDirectory() as tmp:

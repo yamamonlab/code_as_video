@@ -6,7 +6,8 @@ HTML に入る値は、字なら組むときに置き換え、数・名前はこ
 """
 import re
 
-from code_as_video.check import _at, _cue, _num, estimate_segments, trial
+from code_as_video import routes
+from code_as_video.check import _at, _cue, _num, estimate_segments, orthogonal, trial
 from code_as_video.cues import timing_issues
 
 from .scenes import H, ITEMS, W, Board, layout, render_scene
@@ -28,7 +29,7 @@ FIELDS = {
     'box': 'x y w h label small size',
     'fly': 'from to text size',
     'arcs': 'from to max_h',
-    'arrow': 'from to bend accent',
+    'arrow': 'from to bend accent via',
     'word': 'x y size text anchor',
     'pill': 'x y size text to',
     'big': 'cx y size text accent_first',
@@ -70,6 +71,9 @@ def _walk(errs, where, v, ph, group="scene"):
         w = f'{where}.{k}'
         if k not in allowed:
             errs.append(f'{w}: 未知の項目')
+        elif k == 'via':
+            if not isinstance(x, list) or not orthogonal([v.get('from'), *x, v.get('to')]) or 'bend' in v:
+                errs.append(f'{w}: 矢印の途中に水平・垂直に結ぶ2〜4点を指定する。bend とは併用しない')
         elif k in NUMS and not (_num(x) and abs(x) <= LIMIT):
             errs.append(f'{w}: 数にする')
         elif k in ('size', 'w', 'h', 'caption_size', 'img_w', 'img_h', 'row_h', 'dur') and x <= 0:
@@ -166,14 +170,18 @@ class _Layout(Board):
 def _layout_issues(sc, slide):
     b = _Layout(sc['id'], slide['phrases'], slide['slide_duration'])
     layout(b, sc['items'])
-    regions, errors = [], []
+    regions, errors, paths = [], [], []
     for i, item in enumerate(sc['items']):
         name = f"{sc['id']}.items[{i}]"
         for key in ('size', 'caption_size'):
             if key in item and item[key] < 28:
                 errors.append(f'{name}.{key}: 文字は28px以上にする')
         if item['type'] == 'arrow':
-            if any(not (0 <= x <= W and 0 <= y <= H) for x, y in (item['from'], item['to'])):
+            points = [item['from'], *item.get('via', []), item['to']]
+            if 'via' in item:
+                end = b.at(item.get('out'))
+                paths.append((name, points, b.at(item['at']) or 0, b.dur if end is None else end))
+            if any(not (0 <= x <= W and 0 <= y <= H) for x, y in points):
                 errors.append(f'{name}: 矢印が画面外にある')
         for x, y, w, h, start, end in b.regions(item):
             if x < 0 or y < 0 or x + w > W or y + h > H:
@@ -186,6 +194,10 @@ def _layout_issues(sc, slide):
             for key, (start, end) in b.row_layouts[2].items():
                 if end is not None and end <= max(0, start):
                     errors.append(f'{name}.{key}: 札を表示する時間がない')
+    for name, points, start, end in paths:
+        for other, left, top, right, bottom, a, z in regions:
+            if start < z and a < end and routes.hits(points, (left, top, right, bottom)):
+                errors.append(f'{name}: 折れ線が {other} を横切っている')
     return list(dict.fromkeys(errors))
 
 

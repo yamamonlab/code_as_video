@@ -8,6 +8,7 @@
 import json
 from pathlib import Path
 
+from code_as_video import relations, routes
 from code_as_video.cues import seconds
 
 HERE = Path(__file__).resolve().parent
@@ -218,6 +219,19 @@ def arcs(b, it):
                      f'stroke-linecap="round" pathLength="1" class="fd-draw" style="{o}"/>')
 
 
+def _rounded_path(points):
+    """短い区間では半径を抑え、最後の直線を矢じりの向きに残す。"""
+    parts = [f'M {points[0][0]:.0f} {points[0][1]:.0f}']
+    for prev, (x, y), nxt in zip(points, points[1:], points[2:]):
+        def cut(p):
+            dx, dy = p[0] - x, p[1] - y
+            scale = min(.35, K['radius'] / (abs(dx) + abs(dy)))
+            return f'{x + dx * scale:.0f} {y + dy * scale:.0f}'
+        parts.append(f'L {cut(prev)} Q {x:.0f} {y:.0f} {cut(nxt)}')
+    parts.append(f'L {points[-1][0]:.0f} {points[-1][1]:.0f}')
+    return ' '.join(parts)
+
+
 def arrow(b, it):
     (x1, y1), (x2, y2) = it['from'], it['to']
     bend = it.get('bend', 0)
@@ -225,6 +239,11 @@ def arrow(b, it):
     L = max(((x2 - x1) ** 2 + (y2 - y1) ** 2) ** .5, 1)
     nx, ny = -(y2 - y1) / L, (x2 - x1) / L
     cx, cy = mx + nx * bend, my + ny * bend
+    if it.get('via'):
+        path = _rounded_path([it['from'], *it['via'], it['to']])
+        cx, cy = it['via'][-1]
+    else:
+        path = f'M {x1:.0f} {y1:.0f} Q {cx:.0f} {cy:.0f} {x2:.0f} {y2:.0f}'
     ux, uy = x2 - cx, y2 - cy
     u = max((ux ** 2 + uy ** 2) ** .5, 1)
     ux, uy = ux / u, uy / u
@@ -232,12 +251,12 @@ def arrow(b, it):
     h1 = (x2 - ux * hl - uy * hl * .6, y2 - uy * hl + ux * hl * .6)
     h2 = (x2 - ux * hl + uy * hl * .6, y2 - uy * hl - ux * hl * .6)
     col = C['accent'] if it.get('accent') else C['ink']
-    t, out = b.at(it['at']), b.at(it.get('out'))
+    t, out = b.at(it['at']) or 0, b.at(it.get('out'))
 
     def st(d, dur):
         return (f'--pdur:{dur}s;animation-name:fd-draw,fd-out;animation-duration:{dur}s,.25s;animation-delay:{T(d)},{T(out)};animation-fill-mode:both,forwards'
                 if out is not None else f'--pdur:{dur}s;animation-delay:{T(d)}')
-    b.svg.append(f'<path d="M {x1:.0f} {y1:.0f} Q {cx:.0f} {cy:.0f} {x2:.0f} {y2:.0f}" fill="none" stroke="{col}" stroke-width="5" stroke-linecap="round" pathLength="1" class="fd-draw" style="{st(t, .45)}"/>'
+    b.svg.append(f'<path d="{path}" fill="none" stroke="{col}" stroke-width="5" stroke-linecap="round" pathLength="1" class="fd-draw" style="{st(t, .45)}"/>'
                  f'<path d="M {h1[0]:.0f} {h1[1]:.0f} L {x2:.0f} {y2:.0f} L {h2[0]:.0f} {h2[1]:.0f}" fill="none" stroke="{col}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" pathLength="1" class="fd-draw" style="{st(t + .4, .15)}"/>')
 
 
@@ -388,12 +407,15 @@ def layout_graph(headline, nodes, edges, layers):
     """入力から出力へ、札を上から段ごとに並べる。"""
     size, height = K['size'], K['height']
     items = [dict(type='big', text=headline, size=round(size * .82), y=H * .064, at=0)]
-    centers = {}
+    centers, rects = {}, {}
+    kinds = relations.detours(layers, edges)
     pitch = H * .66 / (len(layers) - 1)
     for level, group in enumerate(layers):
         cy = H * .22 + level * pitch
         for i, key in enumerate(group):
             cx = W * (i + .5) / len(group)
+            if kinds:
+                cx = W / 2 + (cx - W / 2) * .84
             centers[key] = cx, cy
             node = nodes[key]
             at = [node['cue']]
@@ -406,7 +428,33 @@ def layout_graph(headline, nodes, edges, layers):
                                   cards=[dict(id='title', text=node['label'], at=at)]))
                 items.append(dict(type='lead', text=node['detail'], cx=cx, y=cy + height * .22,
                                   size=round(size * .4), at=at))
-    for e in edges:
+            if kinds:
+                half = W * .135 if len(group) == 1 else max(tw(node['label'], round(size * .58)) / 2 + K['pad_x'],
+                                                             tw(node['detail'], round(size * .4)) / 2)
+                rects[key] = (cy - height * .47, cx - half, cy + height * .47, cx + half)
+    label_size = round(size * .45)
+    captions, reserved = {}, []
+    for i, e in enumerate(edges):
+        if i in kinds or 'label' not in e:
+            continue
+        ax, ay = centers[e['from']]
+        bx, by = centers[e['to']]
+        cx, y = (ax + bx) / 2 + size * 1.08, (ay + by) / 2 - size * .22
+        font = round(size * .4)
+        captions[i] = dict(type='lead', text=e['label'], cx=cx, y=y, size=font, at=e['at'])
+        half = tw(e['label'], font) / 2
+        reserved.append((y, cx - half, y + font, cx + half))
+    paths = routes.route(edges, kinds, rects, pitch, (W * .04, W * .96), label_size,
+                         vertical=True, reserved=reserved)
+    for i, e in enumerate(edges):
+        if i in paths:
+            points, label = paths[i]
+            items.append({'type': 'arrow', 'from': points[0], 'via': points[1:-1], 'to': points[-1],
+                          'at': e['at'], 'accent': 'yes' if kinds[i] == 'skip' else ''})
+            if label:
+                items.append(dict(type='big', text=e['label'], cx=label[0], y=label[1] - label_size / 2,
+                                  size=label_size, at=e['at']))
+            continue
         ax, ay = centers[e['from']]
         bx, by = centers[e['to']]
         top, bottom = ay + height * .53, by - height * .53
@@ -414,7 +462,6 @@ def layout_graph(headline, nodes, edges, layers):
         dx = (bx - ax) * .14
         items.append({'type': 'arrow', 'from': [ax + dx, top], 'to': [bx - dx, bottom],
                       'at': e['at'], 'accent': 'yes'})
-        if 'label' in e:
-            items.append(dict(type='lead', text=e['label'], cx=(ax + bx) / 2 + size * 1.08,
-                              y=(ay + by) / 2 - size * .22, size=round(size * .4), at=e['at']))
+        if i in captions:
+            items.append(captions[i])
     return dict(ground='paper', items=items)

@@ -8,9 +8,10 @@
 
 - `layout_process(headline, steps)` は `steps[i]` の操作を句番号 `2*i`、結果を `2*i+1` で表示する。
 - `layout_quote(headline, citation, phrases)` は `citation` の `author`、`source`、任意の `attribution` と、`role` が `quote` の各句を表示する。導入句の `role` は `lead`。
-- `layout_graph(headline, nodes, edges, layers)` はIDをキーとする `nodes` の `label`、`detail`、句番号 `cue`、各矢印の `from`、`to`、任意の `label`、表示時刻 `at` を使う。`layers` は各段のIDを並べたもの。座標や向きはスタイルが決める。
+- `layout_graph(headline, nodes, edges, layers)` はIDをキーとする `nodes` の `label`、`detail`、句番号 `cue`、各矢印の `from`、`to`、任意の `label`、表示時刻 `at` を使う。`layers` は各段のIDを並べたもの。スタイルは段を並べる方向と座標を決め、原稿の矢印の向きと表示時刻は保つ。
+- `relations.detours(layers, edges)` は戻り・自己参照（`back`）と段を飛び越す線（`skip`）を矢印の添字で返す。`routes.route` に補足文を含む各項目の矩形、段の間隔、外周で使える範囲、文字サイズを渡すと、折れ線の点列とラベルの位置が得られる。縦に進む図では `vertical=True` を指定し、矩形を段の進む方向、同じ段に並ぶ方向の順で渡す。戻り値はどちらも画面上の `[x, y]`。
 
-見本を `check examples/process --style <名前> --strict` と `check examples/relations --style <名前> --strict` で検査する。
+`check examples/process --style <名前> --strict` で工程を検査する。`examples/relations`（引用、分岐と合流）、`examples/feedback`（循環と段を飛び越す矢印）も同じように検査する。
 
 スタイル固有の台本に `"style": "<名前>"` と書くと切り替わる（書かなければ `rakugaki`）。
 

@@ -13,7 +13,20 @@ NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]{0,63}')   # ファイル名と HTML
 
 
 def _num(v):
-    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+    try:
+        return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+    except OverflowError:  # JSON の整数が float の範囲を超えた
+        return False
+
+
+def point(p):
+    return isinstance(p, list) and len(p) == 2 and all(_num(v) and abs(v) <= 10000 for v in p)
+
+
+def orthogonal(points):
+    """折れ線は各区間で横か縦のどちらかだけが変わる。"""
+    return (isinstance(points, list) and 4 <= len(points) <= 6 and all(map(point, points))
+            and all((x == u) != (y == v) for (x, y), (u, v) in zip(points, points[1:])))
 
 
 def names(q):

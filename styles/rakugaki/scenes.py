@@ -12,6 +12,7 @@ import json
 import re
 from pathlib import Path
 
+from code_as_video import relations, routes
 from code_as_video.cues import seconds
 
 from . import sketch as S
@@ -152,11 +153,20 @@ def cell(pos):
     return OX + pos[0] * CW, OY + pos[1] * CH
 
 
+# 箱の下の補足文を避ける高さ。描画と関係図の経路計算は同じ寸法を使う。
+BOX_SUB_HEIGHT = 62
+
+
+def _box_size(n, icon_width=0):
+    width = tw(n['label'], n.get('size', LABEL)) + 90 + icon_width
+    return max(n.get('w', 0), 250, width), n.get('h', 124)
+
+
 def node_box(st, n, t):
     fill, deep = PAL[n.get('fill', 'white')]
     size = n.get('size', LABEL)
     ic = 92 if n.get('icon') or n.get('img') else 0   # 箱の左に小さな絵（か本物のロゴ）を入れるときの幅
-    w, h = max(n.get('w', 0), 250, tw(n['label'], size) + 90 + ic), n.get('h', 124)
+    w, h = _box_size(n, ic)
     cx, cy = cell(n['pos'])
     x, y = cx - w / 2, cy - h / 2
     if n.get('slot_at') is not None:   # 空き枠を先に置く
@@ -173,7 +183,7 @@ def node_box(st, n, t):
     if n.get('sub'):
         st.typed(n['sub'], x - 60, y + h + 14, 34, t + 0.5, width=w + 120, align='center', cls='mute')
         sw_ = tw(n['sub'], 34)
-        st.under[n['id']] = 62
+        st.under[n['id']] = BOX_SUB_HEIGHT
         st.labels.append((f"{n['id']} の下の字", (cx - sw_ / 2, y + h + 14, sw_, 46)))
     st.seen(t, x, y, w, h + (60 if n.get('sub') else 0))
     return (x, y, w, h)
@@ -377,41 +387,83 @@ def clip(a, b, gap=16):
     return edge(a, dx, dy), edge(b, -dx, -dy)
 
 
-def edge(st, e, boxes, k):
-    t = st.at(e.get('at'))
-    a, b = boxes[e['from']], boxes[e['to']]
+def _endpoints(a, b, under_a, under_b):
     (x1, y1), (x2, y2) = clip(a, b)
     # 箱の下に小さい字があり、線が箱の下から出入りするときは、その字の下で線を止める
-    if e['from'] in st.under and y1 > a[1] + a[3]:
-        a = (a[0], a[1], a[2], a[3] + st.under[e['from']])
-    if e['to'] in st.under and y2 > b[1] + b[3]:
-        b = (b[0], b[1], b[2], b[3] + st.under[e['to']])
-    (x1, y1), (x2, y2) = clip(a, b)
+    if under_a and y1 > a[1] + a[3]:
+        a = (a[0], a[1], a[2], a[3] + under_a)
+    if under_b and y2 > b[1] + b[3]:
+        b = (b[0], b[1], b[2], b[3] + under_b)
+    return clip(a, b)
+
+
+def _edge_label(e, start, end):
+    (x1, y1), (x2, y2) = start, end
+    size = TOKENS['type']['edge_label']
+    w = tw(e['label'], size)
+    # ラベルは線の脇に置く（線と重ならないよう、線に直角の向きへずらす。曲げた線はふくらんだ側）
+    ln = max(((x2 - x1) ** 2 + (y2 - y1) ** 2) ** 0.5, 1)
+    nx, ny = -(y2 - y1) / ln, (x2 - x1) / ln
+    bend = e.get('bend', 0)
+    if bend < 0 or (not bend and (ny > 0 or (ny == 0 and nx < 0))):
+        nx, ny = -nx, -ny
+    off = ln * abs(bend) * 0.5 + size + w / 2 * abs(nx)
+    lx, ly = (x1 + x2) / 2 + nx * off, (y1 + y2) / 2 + ny * off
+    height = size * 1.35
+    return lx - w / 2, ly - height / 2, w, height
+
+
+def _arrow(points, k, color, dash=False):
+    return S.arrow(points, seed=400 + k, stroke=color, sw=SW, head=22, dash='12 10' if dash else None)
+
+
+def _routed_edge(st, e, boxes, k, t):
+    points = e['points']
+    color = PAL[e['color']][1] if e.get('color') else INK
+    st.svg.append(drawn(_arrow(points, k, color, e.get('dash')), t, .55))
+    for (ax, ay), (bx, by) in routes.segments(points):
+        st.lines.append((e['from'], e['to'], ax, ay, bx, by, 0))
+        st.seen(t, min(ax, bx), min(ay, by), abs(bx - ax), abs(by - ay))
+    if e.get('label'):
+        cx, cy = e['label_pos']
+        size = TOKENS['type']['edge_label']
+        w, h = tw(e['label'], size), size * 1.35
+        rect = (cx - w / 2, cy - h / 2, w, h)
+        st.typed(e['label'], rect[0], rect[1], size, t + .4, color=color)
+        st.labels.append((f"{e['from']}→{e['to']} の字", rect))
+        st.seen(t + .4, *rect)
+    if e.get('flow'):
+        _flow(st, boxes[e['to']], points, t)
+
+
+def edge(st, e, boxes, k):
+    t = st.at(e.get('at'))
+    if 'points' in e:
+        return _routed_edge(st, e, boxes, k, t)
+    a, b = boxes[e['from']], boxes[e['to']]
+    (x1, y1), (x2, y2) = _endpoints(a, b, st.under.get(e['from']), st.under.get(e['to']))
     color = PAL[e['color']][1] if e.get('color') else INK
     if e.get('bend'):   # 曲げた矢印（行きと戻りを分けるとき）
         st.svg.append(drawn(S.curve_arrow(x1, y1, x2, y2, bend=e['bend'], seed=400 + k, stroke=color, sw=SW, head=22), t, 0.4))
     else:
-        st.svg.append(drawn(S.arrow([(x1, y1), (x2, y2)], seed=400 + k, stroke=color, sw=SW, head=22, dash='12 10' if e.get('dash') else None), t, 0.4))
+        st.svg.append(drawn(_arrow([(x1, y1), (x2, y2)], k, color, e.get('dash')), t, 0.4))
     st.seen(t, min(x1, x2), min(y1, y2), abs(x2 - x1), abs(y2 - y1))
     st.lines.append((e['from'], e['to'], x1, y1, x2, y2, e.get('bend') or 0))
     if e.get('label'):   # 伸びきるとラベルが付く
-        w = tw(e['label'], 40)
-        # ラベルは線の脇に置く（線と重ならないよう、線に直角の向きへずらす。曲げた線はふくらんだ側）
-        ln = max(((x2 - x1) ** 2 + (y2 - y1) ** 2) ** 0.5, 1)
-        nx, ny = -(y2 - y1) / ln, (x2 - x1) / ln
-        bend = e.get('bend', 0)
-        if bend < 0 or (not bend and (ny > 0 or (ny == 0 and nx < 0))):
-            nx, ny = -nx, -ny
-        off = ln * abs(bend) * 0.5 + 40 + w / 2 * abs(nx)
-        lx, ly = (x1 + x2) / 2 + nx * off, (y1 + y2) / 2 + ny * off
-        st.typed(e['label'], lx - w / 2, ly - 27, 40, t + 0.4, cls='mute')
-        st.labels.append((f"{e['from']}→{e['to']} の字", (lx - w / 2, ly - 27, w, 54)))
-        st.seen(t + 0.4, lx - w / 2, ly - 27, w, 54)
-    if e.get('flow'):    # 線の上を青い点が流れ続ける
-        for j in range(2):
-            st.html.append(f'<div class="rk-flow" style="offset-path:path(\'M{x1:.0f} {y1:.0f} L{x2:.0f} {y2:.0f}\');animation-delay:{T(t + 0.45 + j * 0.55)}"></div>')
-        tx, ty, twd, th = boxes[e['to']]
-        st.svg.append(f'<rect class="rk-glow" x="{tx:.0f}" y="{ty:.0f}" width="{twd:.0f}" height="{th:.0f}" rx="22" fill="#339af0" style="animation-delay:{T(t + 0.45 + 1.0)}"/>')
+        rect = _edge_label(e, (x1, y1), (x2, y2))
+        st.typed(e['label'], rect[0], rect[1], TOKENS['type']['edge_label'], t + .4, cls='mute')
+        st.labels.append((f"{e['from']}→{e['to']} の字", rect))
+        st.seen(t + .4, *rect)
+    if e.get('flow'):
+        _flow(st, boxes[e['to']], [(x1, y1), (x2, y2)], t)
+
+
+def _flow(st, target, points, t):
+    path = 'M' + ' L'.join(f'{x:.0f} {y:.0f}' for x, y in points)
+    for j in range(2):
+        st.html.append(f'<div class="rk-flow" style="offset-path:path(\'{path}\');animation-delay:{T(t + 0.45 + j * 0.55)}"></div>')
+    tx, ty, twd, th = target
+    st.svg.append(f'<rect class="rk-glow" x="{tx:.0f}" y="{ty:.0f}" width="{twd:.0f}" height="{th:.0f}" rx="22" fill="#339af0" style="animation-delay:{T(t + 0.45 + 1.0)}"/>')
 
 
 def state(st, s, boxes, nodes, k):
@@ -638,7 +690,10 @@ def layout_quote(headline, citation, phrases):
 
 def layout_graph(headline, nodes, edges, layers):
     """関係の段を横に広げ、分岐の上下に余白を取る。"""
-    boxes = []
+    boxes, rects, faces = [], {}, {}
+    kinds = relations.detours(layers, edges)
+    pitch = 1.08 if kinds else 1.24
+    base = 1.3 if kinds else .96
     for col, group in enumerate(layers):
         fill = SCENE_COLOR[(col - 1) * 2 % len(SCENE_COLOR)]
         if col == 0:
@@ -647,8 +702,26 @@ def layout_graph(headline, nodes, edges, layers):
             fill = 'green'
         for row, key in enumerate(group):
             n = nodes[key]
-            pos = [col * 1.24, .96 + (row - (len(group) - 1) / 2) * 1.12]
+            pos = [col * pitch, base + (row - (len(group) - 1) / 2) * 1.12]
             boxes.append(dict(kind='box', id=key, label=n['label'], sub=n['detail'], pos=pos,
                               size=TOKENS['type']['label'], w=CW * .72, fill=fill,
                               slot_at=[n['cue'], None, -.3], at=[n['cue']]))
-    return dict(type='graph', headline=headline, nodes=boxes, edges=[dict(e, flow=True) for e in edges])
+            if kinds:
+                cx, cy = cell(pos)
+                w, h = _box_size(boxes[-1])
+                faces[key] = (cx - w / 2, cy - h / 2, w, h)
+                rects[key] = (cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2 + BOX_SUB_HEIGHT)
+    links = [dict(e, flow=True) for e in edges]
+    reserved = []
+    for i, e in enumerate(edges):
+        if kinds and i not in kinds and 'label' in e:
+            line = _endpoints(faces[e['from']], faces[e['to']], BOX_SUB_HEIGHT, BOX_SUB_HEIGHT)
+            x, y, w, h = _edge_label(e, *line)
+            reserved.append((x, y, x + w, y + h))
+    paths = routes.route(edges, kinds, rects, pitch * CW, (OY - CH * .62, VH / MIN_SCALE - PAD),
+                         TOKENS['type']['edge_label'], reserved=reserved)
+    for i, (points, label) in paths.items():
+        links[i].update(points=points, color='orange' if kinds[i] == 'back' else 'blue')
+        if label:
+            links[i]['label_pos'] = label
+    return dict(type='graph', headline=headline, nodes=boxes, edges=links)

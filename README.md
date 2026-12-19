@@ -41,11 +41,12 @@ python3 -m code_as_video doctor    # 道具の版が、固定した版と同じ�
 |---|---|---|
 | [工程の説明](examples/process/video.json) | 操作と結果の組 | `new videos/duo --like process` |
 | [引用と関係図](examples/relations/video.json) | 出典付きの引用、8項目が3つの経路に分かれて合流する図 | `new videos/duo --like relations` |
+| [循環と段を飛び越す矢印](examples/feedback/video.json) | 再録音を省く「再利用」と、確認から台本へ戻る「再修正」 | `new videos/duo --like feedback` |
 
-引用と関係図の見本を2つのデザインで作る。
+循環と段を飛び越す矢印の見本を2つのデザインで作る。
 
 ```bash
-python3 -m code_as_video new videos/duo --like relations
+python3 -m code_as_video new videos/duo --like feedback
 python3 -m code_as_video check videos/duo --strict --style rakugaki --style fuda
 python3 -m code_as_video script videos/duo
 python3 -m code_as_video all videos/duo --style rakugaki --style fuda
@@ -56,8 +57,8 @@ python3 -m code_as_video all videos/duo --style rakugaki --style fuda
 | 出力 | 内容 |
 |---|---|
 | `audio/`、`segments.json` | 共通の音声と読み上げ時刻 |
-| `rakugaki/duo.mp4` | 手描きの枠に引用を表示し、関係図を左から右へ描く |
-| `fuda/duo.mp4` | 紺地に引用を表示し、関係図の札を上から下へ並べる |
+| `rakugaki/duo.mp4` | 左から右に描き、再利用の矢印は上、再修正の矢印は下を通す |
+| `fuda/duo.mp4` | 上から下に札を並べ、再利用の矢印は左、再修正の矢印は右を通す |
 | 各スタイルの `frames/sheet.png`、`timing.json` | 画面と場面の時刻を確認する資料 |
 
 `--style` を省くと `rakugaki` だけを作る。`all` は毎回録音する。表示だけを直して録音を再利用するときは、[共通台本の書き方](docs/video-json.md#共通台本)の手順で `build` から進める。
@@ -147,7 +148,7 @@ python3 -m code_as_video voice <フォルダ> --tts command --tts-opt cmd="mytts
 - 図が出る時刻は、句の長さを字数で割った見積もり。語と 0.2 秒ほどずれることがある
 - らくがき図解の場面の型は、図を足していく `graph` と、人物の言葉を引用する `quote` の2つ。年表や比較表などは、型を足して作る
 - 札ならべの自動判定は、移動中の札やパネル内部、画像の回転、細かな文字のはみ出しを網羅しない。コマを目で見て確かめる
-- 共通台本の関係図は隣り合う段をつなぐ形。循環や段を飛び越す矢印には手描き版の座標指定を使う
+- 共通台本の関係図は最大9項目、5段、各段3項目まで。戻る矢印や段を飛び越す矢印が多く、線と字を置く余白が足りない場合は場面を分ける
 - 縦長（1080 × 1920）は未対応
 - 声は固有名詞などの読みを誤ることがあり、`tts` にかなで書いて直す。見本の `voice.lock.json` と違う声で録ると長さの違いが注意に出る（動画は録った声に合う）
 - BGM、効果音は入らない
