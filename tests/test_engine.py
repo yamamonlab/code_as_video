@@ -102,6 +102,29 @@ class Fuda(unittest.TestCase):
             q['scenes'][1]['items'][0][k] = v
             self.assertTrue(check.check(q), k)
 
+    def test_card_state_must_be_a_known_color(self):
+        q = load(FUDA / 'kana-kanji-henkan' / 'video.json')
+        found = []
+
+        def walk(v):
+            if isinstance(v, dict):
+                if 'state' in v:
+                    found.append(v)
+                for x in v.values():
+                    walk(x)
+            elif isinstance(v, list):
+                for x in v:
+                    walk(x)
+        walk(q)
+        self.assertTrue(found)
+        found[0]['state'] = 'accent" onmouseover="alert(1)'
+        self.assertTrue(any('state' in e for e in check.check(q)))
+
+    def test_card_state_is_escaped(self):
+        from styles.fuda import scenes as fuda
+        html = fuda.card_html('札', 40, [('x" onload="y', 0, None)])
+        self.assertNotIn('" onload="', html)
+
     def test_unknown_item_and_ground(self):
         q = self.q()
         q['scenes'][0]['items'][0]['type'] = 'video'
@@ -132,6 +155,13 @@ class Assets(unittest.TestCase):
             self.assertTrue(errs, f)
         errs, _ = assets.problems(q, ROOT, {'bad name': {'file': 'assets/a.png', 'kind': 'icon'}})
         self.assertTrue(any('名前' in e for e in errs))
+
+    def test_values_that_are_neither_a_name_nor_a_path_are_rejected(self):
+        for v in ('https:evil.example', 'ロゴ', 'a b'):
+            q = {'slug': 'x', 'title': 'x', 'scenes': [{'id': 's01', 'phrases': [{'text': 'あ'}], 'nodes': [
+                {'id': 'a', 'kind': 'image', 'img': v, 'pos': [0, 0]}]}]}
+            errs, _ = assets.problems(q, ROOT, {})
+            self.assertTrue(errs, v)
 
 
 class Commands(unittest.TestCase):

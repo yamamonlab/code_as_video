@@ -1,4 +1,4 @@
-# 版は versions.lock.json と同じにそろえる（python3 -m rakugaki doctor が比べる）
+# 版は versions.lock.json と同じにそろえる（python3 -m code_as_video doctor が比べる）
 # 必須（場面を組む・書体を絞る）
 fonttools==4.69.1
 brotli==1.2.1

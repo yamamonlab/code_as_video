@@ -201,20 +201,20 @@ def node_image(st, n, t):
     h = n.get('h') or (w if shape == 'circle' else round(w / (n.get('_aspect') or 1)))
     x, y = cx - w / 2, cy - h / 2
     pad = 18 if shape == 'card' else 0
-    tilt = n.get('tilt', 0)
+    tilt = float(n.get('tilt', 0))   # 点検で数と確かめてある。字にするのはここだけ
     if shape == 'card':
-        st.svg.append(popped(f'<g transform="rotate({tilt} {cx:.0f} {cy:.0f})">' + S.box(x - pad, y - pad, w + 2 * pad, h + 2 * pad, seed=n['seed'], fill='#ffffff', stroke=INK, sw=SW, r=14) + '</g>', t))
+        st.svg.append(popped(f'<g transform="rotate({tilt:g} {cx:.0f} {cy:.0f})">' + S.box(x - pad, y - pad, w + 2 * pad, h + 2 * pad, seed=n['seed'], fill='#ffffff', stroke=INK, sw=SW, r=14) + '</g>', t))
     elif shape == 'circle':
         st.svg.append(popped(S.ellipse(cx, cy, w / 2 + 4, h / 2 + 4, seed=n['seed'], stroke=INK, sw=SW), t))
     # 画像も図と同じ SVG の中に置く（HTML の img を重ねると、カメラが動く間に線の残像が出ることがある）
     par = 'xMidYMid slice' if shape == 'circle' else 'xMidYMid meet'
     clip_ = ''
     if shape == 'circle':
-        cid = f'clip-{st.sid}-{n["id"]}'
+        cid = esc(f'clip-{st.sid}-{n["id"]}')
         st.svg.append(f'<clipPath id="{cid}"><circle cx="{cx:.0f}" cy="{cy:.0f}" r="{w / 2:.0f}"/></clipPath>')
         clip_ = f' clip-path="url(#{cid})"'
     shadow = 'filter:drop-shadow(0 6px 10px rgba(0,0,0,.18));' if shape == 'cutout' else ''
-    rot = f' transform="rotate({tilt} {cx:.0f} {cy:.0f})"' if tilt else ''
+    rot = f' transform="rotate({tilt:g} {cx:.0f} {cy:.0f})"' if tilt else ''
     st.svg.append(f'<g{rot}><image class="rk-in" href="{esc(n.get("src", ""))}" x="{x:.0f}" y="{y:.0f}" width="{w:.0f}" height="{h:.0f}" '
                   f'preserveAspectRatio="{par}"{clip_} style="{shadow}animation-delay:{T(t + 0.08)}"/></g>')
     full = (x - pad, y - pad, w + 2 * pad, h + 2 * pad)

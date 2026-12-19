@@ -149,8 +149,8 @@ def problems(quote, proj, manifest=None):
     used = set()
     for sid, v in refs(quote):
         if v not in manifest and not is_path(v):
-            if v.isascii() and v.replace('-', '').replace('_', '').isalnum():
-                errs.append(f'{sid}: 画像の名前「{v}」が assets.json に無い')
+            # 名前に見えない値（日本語や https: など）も黙って通さない。書き出しの時に外から読みにいくため
+            errs.append(f'{sid}: 画像の名前「{v}」が assets.json に無い')
             continue
         if v not in manifest and (not SAFE.fullmatch(v) or '..' in v.split('/')):
             errs.append(f'{sid}: 画像の道筋「{v}」は assets/ の下の、英数字と . - _ だけの名前にする')

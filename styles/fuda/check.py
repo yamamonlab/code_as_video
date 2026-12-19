@@ -11,11 +11,12 @@ from code_as_video.check import _at, _cue, _num, trial
 from .scenes import ITEMS, render_scene
 
 GROUNDS = ('paper', 'ink', 'accent')
-ENUMS = {'shape': ('sticker', 'circle', 'plain', 'frame'), 'enter': ('pop', 'rise', 'in'), 'anchor': ('left', 'right', 'center')}
+ENUMS = {'shape': ('sticker', 'circle', 'plain', 'frame'), 'enter': ('pop', 'rise', 'in'), 'anchor': ('left', 'right', 'center'),
+         'state': ('accent', 'gray', 'pale')}   # state は札の class に入るので、fuda.css にある色だけ
 NUMS = ('x', 'y', 'w', 'h', 'cx', 'size', 'tilt', 'dur', 'inset', 'img_h', 'img_w', 'caption_size', 'pct', 'bend', 'bar_x',
         'accent_first', 'max_h', 'row_h', 'stagger', 'small', 'dx', 'dy')
 CUES = ('at', 'out', 'bar_at', 'step_at')
-TEXTS = ('text', 'label', 'caption', 'sub', 'note', 'step', 'state', 'accent')
+TEXTS = ('text', 'label', 'caption', 'sub', 'note', 'step', 'accent')
 REFS = ('id', 'card', 'cand', 'row', 'asset')
 LIMIT = 10000
 NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,127}')   # 部品の名前（列の札は「列.札」）

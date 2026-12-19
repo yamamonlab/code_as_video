@@ -30,7 +30,7 @@ def subset_fonts(quote, out_dir, font_dir=FONT_DIR, TOKENS=None):
     for f in TOKENS['font'].values():
         src = Path(font_dir) / f'{f["file"]}.ttf'
         if not src.exists():
-            raise FileNotFoundError(f'{src} がない。先に scripts/fetch_fonts.sh を実行する')
+            raise FileNotFoundError(f'{src} がない。先に python3 scripts/fetch_fonts.py を実行する')
         subprocess.check_call([sys.executable, '-m', 'fontTools.subset', str(src), f'--text={text}', '--flavor=woff2',
                                f'--output-file={out_dir / (f["file"] + ".woff2")}', '--layout-features=*'])
 

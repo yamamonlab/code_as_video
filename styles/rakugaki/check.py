@@ -84,8 +84,10 @@ def shape(q):
         for kind in ('nodes', 'edges', 'states'):
             for i, n in enumerate(sc.get(kind, [])):
                 w = f'{sid}.{kind}[{i}]'
-                if kind == 'nodes' and not (isinstance(n.get('id'), str) and n['id']):
-                    errs.append(f'{w}: id（字）が要る')
+                if kind == 'nodes' and not (isinstance(n.get('id'), str) and NAME.fullmatch(n['id'])):
+                    errs.append(f'{w}: id は英数字と - _ の名前にする（HTML の id に入るため）')
+                if 'tilt' in n and not (_num(n['tilt']) and abs(n['tilt']) <= 360):
+                    errs.append(f'{w}: tilt は -360 から 360 までの数にする')
                 for k in SIZES:
                     if k in n and not (_num(n[k]) and 0 < n[k] <= BIG_SIZE):
                         errs.append(f'{w}: {k} は 0 より大きく {BIG_SIZE} までの数にする')

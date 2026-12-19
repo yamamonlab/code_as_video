@@ -72,7 +72,7 @@ def icon(src, size):
 def card_html(text, size, states=(), cls='', sub=None, img=None):
     def d0(d):   # 0 秒の状態は、場面の頭からその色（切り替えの瞬きを出さない）
         return 'calc(var(--scene-start) - 1s)' if not d else T(d)
-    st = ''.join(f'<span class="st {s}" style="--d:{d0(d)}{f";--e:{T(e)}" if e is not None else ""}">{esc(text)}</span>' for s, d, e in states)
+    st = ''.join(f'<span class="st {esc(s)}" style="--d:{d0(d)}{f";--e:{T(e)}" if e is not None else ""}">{esc(text)}</span>' for s, d, e in states)
     sb = f'<span class="fd-sub">{esc(sub)}</span>' if sub is not None else ''
     if img:   # 画像つきの札：色の切り替えでも画像は残す
         st = st.replace(f'>{esc(text)}</span>', f'>{icon(img, size)}{esc(text)}</span>')
