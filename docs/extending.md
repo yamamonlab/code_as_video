@@ -67,6 +67,30 @@ python3 -m code_as_video voice <フォルダ> --tts command \
 
 `{text}` は読み、`{role}` は `narration` か `quote`、`{speed}` は速さ、`{out}` は書き出す WAV の場所。シェルは通さない。
 
+### Irodori（標準の声）
+
+[Irodori-TTS v5](https://github.com/Aratako/Irodori-TTS) を手元で動かす。Python 3.12 以上と uv が要る。GPU か Apple Silicon を勧める。
+
+```bash
+git clone https://github.com/Aratako/Irodori-TTS.git .cache/irodori
+git -C .cache/irodori checkout <versions.lock.json の irodori.commit>
+(cd .cache/irodori && uv sync --frozen --extra cpu)     # Mac と CPU。NVIDIA は --extra cu128
+```
+
+別の所に入れてあるなら、環境変数 `CODE_AS_VIDEO_IRODORI` にその場所を書く。モデル（約 5GB）は初回に取ってくる。
+
+| `--tts-opt` | 中身 | 既定 |
+|---|---|---|
+| `voice=` | 声の説明文 | 落ち着いた低めの声の男性 |
+| `style=` | 話し方の説明文 | はっきりと、ほどよい速さで読むナレーション |
+| `pace=` | 速さ（大きいほど速い。0.5〜2） | 1.4 |
+| `ref=` | 自分で用意した声の WAV（`voice` は使わない） | なし |
+| `seed=` | 乱数の種 | 42 |
+| `device=` | `cuda` / `mps` / `cpu` | 自動 |
+| `steps=` | 生成の段数（減らすと速く、粗くなる） | 40 |
+
+声は、最初に説明文から参照の声を1本作り、全部の句をそれで読む。句ごとに声が変わらないようにするため。本人の同意がない人の声を `ref` に使わない。
+
 ### プロバイダを書く
 
 `code_as_video/tts/` にファイルを置き、`code_as_video/tts/__init__.py` の `get()` と `PROVIDERS` に登録する。

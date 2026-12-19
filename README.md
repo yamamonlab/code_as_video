@@ -22,11 +22,12 @@ Explainer videos as code. Write one JSON script, and the tool records narration,
 
 ```bash
 npm ci                             # HyperFrames（書き出し）。版は package-lock.json のとおり
-pip install -r requirements.txt    # 書体の処理と、下書きの声
+pip install -r requirements.txt    # 書体の処理と、軽い下書きの声（kokoro）
 python3 scripts/fetch_fonts.py     # 書体を .cache/fonts/ に取ってくる（約 35MB）
-bash scripts/fetch_kokoro.sh       # 下書きの声のモデルを .cache/kokoro/ に（約 340MB）
 python3 -m code_as_video doctor    # 道具の版が、固定した版と同じかを確かめる
 ```
+
+標準の声は [Irodori-TTS v5](https://github.com/Aratako/Irodori-TTS)（手元で動く。モデルは約 5GB）。入れ方は [docs/extending.md](docs/extending.md) の「Irodori」。軽い下書きの声でよければ、`bash scripts/fetch_kokoro.sh`（約 340MB）のあと `--tts kokoro` を付ける。
 
 声の道具を入れずに絵だけ確かめるなら、`requirements.txt` の上2行（fonttools、brotli）だけでよい。その場合は `--tts silent` を付ける。
 
@@ -51,7 +52,7 @@ python3 -m code_as_video styles                         # 使えるスタイル�
 python3 -m code_as_video new    videos/<名前>            # 合格した見本を写して始める（--style fuda で札ならべ）
 python3 -m code_as_video check  <フォルダ> --strict      # 台本の誤りと、合格の基準
 python3 -m code_as_video script <フォルダ>               # 人が読む台本 script.md
-python3 -m code_as_video voice  <フォルダ> --tts kokoro  # 声を録る（silent なら無音）
+python3 -m code_as_video voice  <フォルダ>               # 声を録る（--tts kokoro で下書きの声、silent で無音）
 python3 -m code_as_video build  <フォルダ>               # 場面を組む
 python3 -m code_as_video render <フォルダ>               # MP4 に書き出す
 python3 -m code_as_video frames <フォルダ>               # 場面ごとのコマを取り出す
@@ -118,7 +119,7 @@ python3 -m code_as_video voice <フォルダ> --tts command --tts-opt cmd="mytts
 - らくがき図解の場面の型は、図を足していく `graph` と、人物の言葉を引用する `quote` の2つ。年表や比較表などは、型を足して作る
 - 札ならべ図解には、まだ合格の基準（密度・重なり）とゴールデン比較がない。コマを目で見て確かめる
 - 縦長（1080 × 1920）は未対応
-- 同梱の声（kokoro）は下書き向け。固有名詞の読みを誤ることがあり、`tts` にかなで書いて直す
+- 声は固有名詞などの読みを誤ることがあり、`tts` にかなで書いて直す。見本の `voice.lock.json` は kokoro で録った時刻なので、Irodori で録ると長さの違いが注意に出る（動画は録った声に合う）
 - BGM、効果音は入らない
 - 肖像やロゴは同梱しない。使うときは動画ごとに `assets/` に置き、`assets.json` に出所と条件を書く。置かなければ、引用の場面では丸い枠に人の印が出る
 

@@ -1,5 +1,5 @@
 {
-  "note": "同じ動画を作るために固定している版。scripts/fetch_fonts.py と fetch_kokoro.sh が取得時に照合し、python3 -m code_as_video doctor が手元の版と比べる。",
+  "note": "同じ動画を作るために固定している版。声の Irodori は commit と revision で固定。scripts/fetch_fonts.py と fetch_kokoro.sh が取得時に照合し、python3 -m code_as_video doctor が手元の版と比べる。",
   "fonts": {
     "@excalidraw/excalidraw@0.18.1": { "tarball_sha256": "b280d4b364b65cba264c5aa4e7435cc2ce6421eabbbef9765a56997a0fadf534", "makes": "Excalifont-Regular.ttf" },
     "@fontsource/xiaolai@5.2.1": { "tarball_sha256": "04c4b769f37b818bedb800d1b3b225afc49972cc142f7913b1ca4356b65650e6", "makes": "Xiaolai-Regular.ttf" },
@@ -10,6 +10,12 @@
     "provider": "kokoro-onnx v1.0 jm_kumo",
     "kokoro-v1.0.onnx": { "sha256": "7d5df8ecf7d4b1878015a32686053fd0eebe2bc377234608764cc0ef3636a6c5" },
     "voices-v1.0.bin": { "sha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d" }
+  },
+  "irodori": {
+    "repository": "https://github.com/Aratako/Irodori-TTS",
+    "commit": "aeff5930839bd729b293b651b2371aa4e4c669bf",
+    "model": "Aratako/Irodori-TTS-v5-Small",
+    "revision": "041d283300abd513046421c706165700e0b2c1dd"
   },
   "python": { "fonttools": "4.69.1", "brotli": "1.2.1", "kokoro-onnx": "0.6.1", "misaki": "0.7.4", "soundfile": "0.14.0" },
   "node": { "hyperframes": "0.7.84" }

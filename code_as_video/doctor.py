@@ -45,6 +45,16 @@ def report():
             out.append(('OK', f'書体 {name}'))
         else:   # まとめ直した TTF は作るたびに中身が変わるので、元の包みを取得時に照合している
             out.append(('OK', f'書体 {name}（ある。中身は fetch_fonts.py が取得時に照合）'))
+    from .tts import irodori
+    try:
+        d, _ = irodori.find()
+        got = subprocess.check_output(['git', '-C', str(d), 'rev-parse', 'HEAD'], stderr=subprocess.DEVNULL).decode().strip()
+        ok = got == lock['irodori']['commit']
+        out.append(('OK' if ok else '違う', f'Irodori-TTS {got[:8]}' + ('' if ok else f"（固定は {lock['irodori']['commit'][:8]}）")))
+    except ValueError:
+        out.append(('ない', 'Irodori-TTS（--tts irodori を使うときだけ要る）。入れ方は docs/extending.md'))
+    except (OSError, subprocess.CalledProcessError):
+        out.append(('ない', 'Irodori-TTS の版が分からない（Git で取ったものではない）'))
     for name in ('kokoro-v1.0.onnx', 'voices-v1.0.bin'):
         p = ROOT / '.cache' / 'kokoro' / name
         if not p.exists():

@@ -35,10 +35,13 @@ python3 -m code_as_video check <フォルダ> --strict
 `versions.lock.json` に、書体、声のモデル、Python のパッケージ、HyperFrames の版と sha256 を書いてある。
 
 - `scripts/fetch_fonts.py` と `scripts/fetch_kokoro.sh` は、取ってきたものを sha256 で照合し、違えば止まる
+- Irodori-TTS は、コードの commit とモデルの revision を固定している。声は、説明文と種から最初に作った参照の声（`.cache/irodori-voice/`）で全部の句を読む。機種が違うと、同じ種でも声が少し変わる。そろえたいときは参照の WAV を渡して `--tts-opt ref=声.wav`
 - `requirements.txt` と `package-lock.json` は同じ版に固定してある（`npm ci`、`pip install -r requirements.txt`）
 - `python3 -m code_as_video doctor` が、手元の版と固定した版を比べて一覧にする
 
-固定していないもの：FFmpeg とブラウザの版。音量の整えと絵の描画に使うので、版が違うと音と画素がわずかに変わる。図の内容と時刻は変わらない。
+固定していないもの：Irodori が初回に自分で取る2つのモデル（音の符号化の `Semantic-DACVAE-Japanese-32dim` と、電子透かしの SilentCipher）の版。変わると声がわずかに変わることがある。
+
+FFmpeg とブラウザの版も固定していない。音量の整えと絵の描画に使うので、版が違うと音と画素がわずかに変わる。図の内容と時刻は変わらない。
 
 ## 4. ゴールデン比較
 

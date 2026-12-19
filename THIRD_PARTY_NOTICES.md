@@ -9,6 +9,8 @@
 | Shippori Mincho | rakugaki の引用した原文（活字）、fuda の札の字 | SIL Open Font License 1.1 | `scripts/fetch_fonts.py`（google/fonts から） |
 | Zen Kaku Gothic New | fuda の見出しと太い字 | SIL Open Font License 1.1 | `scripts/fetch_fonts.py`（google/fonts から） |
 | HyperFrames | HTML を MP4 に書き出す | Apache License 2.0 | `npm install` |
+| Irodori-TTS v5 とそのモデル | 標準の声 | MIT（コード、モデルとも）。モデルの配布ページに、同意のない人の声をまねない、などの利用上の決まりがある | 各自で入れる（`docs/extending.md`）。モデルは初回に Hugging Face から |
+| Semantic-DACVAE-Japanese-32dim、SilentCipher | Irodori が使う音の符号化と電子透かし。透かしのモデルがあると、録った声に聞こえない目印が入る | SilentCipher のコードは MIT。モデルのライセンスは各配布ページで確かめる | Irodori が初回に Hugging Face から |
 | kokoro-onnx と Kokoro のモデル | 下書きの声（使うときだけ） | MIT（kokoro-onnx）、Apache License 2.0（モデル） | `pip install`、`scripts/fetch_kokoro.sh` |
 | misaki | 日本語の読みを音に直す（kokoro を使うときだけ） | Apache License 2.0 | `pip install` |
 | fontTools | 使う字だけの書体を作る | MIT | `pip install` |
