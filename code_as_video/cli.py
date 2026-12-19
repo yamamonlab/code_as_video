@@ -1,4 +1,4 @@
-"""使い方:  python3 -m code_as_video <命令> <動画のフォルダ> [--tts kokoro|silent|command] [--tts-opt 名前=値 ...]
+"""使い方:  python3 -m code_as_video <命令> <動画のフォルダ> [--tts irodori|kokoro|silent|command] [--tts-opt 名前=値 ...]
 
 命令:
   new     見本を写して、新しい動画のフォルダを作る（--style でスタイル、--like で見本の型を選ぶ）
@@ -78,7 +78,7 @@ def main(argv=None):
     ap.add_argument('--strict', action='store_true', help='check で、合格の基準に届かなければ失敗にする')
     ap.add_argument('--draft', action='store_true', help='all で、基準に届かなくても先へ進む。build で、まだ無い画像を点線の枠にする')
     ap.add_argument('--update-lock', action='store_true', help='voice で、時刻の記録 voice.lock.json を録り直した値に書き換える')
-    ap.add_argument('--tts', default='kokoro', help='声の道具: kokoro / silent / command（既定 kokoro）')
+    ap.add_argument('--tts', default='irodori', help='声の道具: irodori / kokoro / silent / command（既定 irodori）')
     ap.add_argument('--tts-opt', action='append', default=[], metavar='名前=値', help='声の道具に渡す設定（何度でも）')
     ap.add_argument('--font-dir', default=None, help='書体の TTF がある所（既定 .cache/fonts）')
     ap.add_argument('--no-lint', action='store_true', help='render の前の HyperFrames lint を省く')
@@ -160,7 +160,15 @@ def main(argv=None):
             print(f'OK  {proj / "script.md"}')
         if step == 'voice':
             opts = dict(o.split('=', 1) for o in a.tts_opt)
-            seg = voice.record(q, build, tts.get(a.tts, **opts))
+            try:
+                prov = tts.get(a.tts, **opts)
+            except ValueError as e:
+                print(f'NG  {e}', file=sys.stderr)
+                return 1
+            try:
+                seg = voice.record(q, build, prov)
+            finally:
+                getattr(prov, 'close', lambda: None)()
             print(f'OK  声 {seg["provider"]}: ' + ' '.join(f'{s["id"]}={s["slide_duration"]}s' for s in seg['slides']))
             lock = proj / voice.LOCK
             if a.tts != 'silent':

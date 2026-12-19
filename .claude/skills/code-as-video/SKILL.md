@@ -58,7 +58,7 @@ ffmpeg -v error -ss <秒> -i videos/<slug>/build/<slug>.mp4 -frames:v 1 frame.pn
 
 ## 声
 
-`--tts` で選ぶ。`kokoro` は手元で動く下書き用。`silent` は無音で、絵と時刻だけを確かめる。`command` は好きな読み上げコマンドをつなぐ（`docs/extending.md`）。公開する動画の声は、その声の利用条件を確かめてから使う。
+`--tts` で選ぶ。何も書かなければ `irodori`（Irodori-TTS v5。手元で動く。入れ方と声の変え方は `docs/extending.md`）。`kokoro` は軽い下書き用。`silent` は無音で、絵と時刻だけを確かめる。`command` は好きな読み上げコマンドをつなぐ（`docs/extending.md`）。公開する動画の声は、その声の利用条件を確かめてから使う。録ったら聴いて、読み違いがあれば `tts` にかなで書いて録り直す。本人の同意がない人の声を参照にしない。
 
 ## してはいけないこと
 
