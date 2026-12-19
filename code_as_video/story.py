@@ -2,6 +2,7 @@
 from copy import deepcopy
 
 from . import check, pages, relations, styles
+from .cues import Continuation
 
 FORMAT = 'story-v1'
 
@@ -148,5 +149,6 @@ def project(story, name):
             result = layout(sc['headline'], citation, deepcopy(sc['phrases']))
         else:
             result = pages.layout(sc, layout)
-        q['scenes'].append(dict(result, id=sc['id'], phrases=deepcopy(sc['phrases'])))
+        scene = Continuation if isinstance(sc, Continuation) else dict
+        q['scenes'].append(scene(result, id=sc['id'], phrases=deepcopy(sc['phrases'])))
     return q

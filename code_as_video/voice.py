@@ -8,6 +8,7 @@ import wave
 from pathlib import Path
 
 from . import ROOT
+from .cues import Continuation
 
 V = json.loads((ROOT / 'code_as_video' / 'voice.json').read_text(encoding='utf-8'))   # 句の間・速さ（どのスタイルでも同じ）
 
@@ -39,6 +40,14 @@ def record(quote, build_dir, provider):
     slides = []
     silent = provider.__class__.__name__ == 'Silent'
     for sc in quote['scenes']:
+        if isinstance(sc, Continuation):
+            # 合成や音量補正を通さず、通常の場面と同じ形式で正確な長さの無音を置く。
+            out = audio / f"{sc['id']}.wav"
+            with wave.open(str(out), 'wb') as wav:
+                wav.setparams((1, 2, 48000, 0, 'NONE', 'not compressed'))
+                wav.writeframes(bytes(2 * round(48000 * sc.duration)))
+            slides.append(dict(id=sc['id'], file=f'audio/{out.name}', phrases=[], slide_duration=sc.duration))
+            continue
         buf, meta, sr, t, prev = [], [], None, V['head_pad'], None
         for i, ph in enumerate(sc['phrases']):
             role = ph.get('role', 'narration')
@@ -112,6 +121,8 @@ def matches(seg, quote):
                 return False
             end = p['offset'] + p['duration']
         if not num(s.get('slide_duration')) or s['slide_duration'] + 0.05 < end:
+            return False
+        if isinstance(sc, Continuation) and s['slide_duration'] != sc.duration:
             return False
     return True
 

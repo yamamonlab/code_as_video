@@ -2,7 +2,7 @@
 
 命令:
   new     見本を写して、新しい動画のフォルダを作る（--style でスタイル、--like で見本の型を選ぶ）
-  共通台本は new --like で process / relations / feedback / network / junction を選んで作り、all などで --style を繰り返して同時に選べる。
+  共通台本は new --like で process / relations / feedback / network / junction / dense を選んで作り、all などで --style を繰り返して同時に選べる。
   styles  使えるスタイルと、その見本の型をならべる
   check   video.json を確かめる。--strict を付けると、合格の基準（密度・重なり・収まり。基準のあるスタイルだけ）も判定する
   script  人が読む台本 script.md を書く
@@ -25,7 +25,7 @@ from pathlib import Path
 def _new(proj, style, like):
     from . import ROOT, story, styles, voice
     from .check import NAME
-    common = like in ('process', 'relations', 'feedback', 'network', 'junction') and style is None
+    common = like in ('process', 'relations', 'feedback', 'network', 'junction', 'dense') and style is None
     if common:
         src = ROOT / 'examples' / like
         files = ()
@@ -66,7 +66,7 @@ def _new(proj, style, like):
 
 
 def _frames(build, slug):
-    """場面ごとに、途中（6割の所）と終わりのコマを取り出し、1枚に並べる。"""
+    """場面ごとに、途中（6割の所）と終わりのコマを取り出し、12場面ずつ並べる。"""
     mp4 = build / f'{slug}.mp4'
     timing = json.loads((build / 'timing.json').read_text(encoding='utf-8'))
     out = build / 'frames'
@@ -77,14 +77,19 @@ def _frames(build, slug):
             f = out / f'{s["id"]}_{name}.png'
             subprocess.check_call(['ffmpeg', '-v', 'error', '-y', '-ss', f'{t:.2f}', '-i', str(mp4), '-frames:v', '1', str(f)])
             shots.append(f)
-    ins = [a for f in shots for a in ('-i', str(f))]
-    rows = -(-len(shots) // 2)
-    subprocess.check_call(['ffmpeg', '-v', 'error', '-y', *ins, '-filter_complex',
-                           ''.join(f'[{i}]scale=960:-1[v{i}];' for i in range(len(shots)))
-                           + ''.join(f'[v{i}]' for i in range(len(shots))) + f'xstack=inputs={len(shots)}:layout='
-                           + '|'.join(f'{(i % 2) * 960}_{(i // 2) * 540}' for i in range(len(shots))) if len(shots) > 1 else '[0]scale=960:-1',
-                           str(out / 'sheet.png')])
-    return out / 'sheet.png', rows
+    # 数百場面になっても同時に開く画像数と出力の高さを一定以下に保つ。
+    sheets = []
+    for start in range(0, len(shots), 24):
+        group = shots[start:start + 24]
+        dest = out / ('sheet.png' if not sheets else f'sheet_{len(sheets) + 1}.png')
+        ins = [a for f in group for a in ('-i', str(f))]
+        scale = ''.join(f'[{i}]scale=960:-1[v{i}];' for i in range(len(group)))
+        inputs = ''.join(f'[v{i}]' for i in range(len(group)))
+        layout = '|'.join(f'{i % 2 * 960}_{i // 2 * 540}' for i in range(len(group)))
+        stack = f'{scale}{inputs}xstack=inputs={len(group)}:layout={layout}'
+        subprocess.check_call(['ffmpeg', '-v', 'error', '-y', *ins, '-filter_complex', stack, str(dest)])
+        sheets.append(dest)
+    return sheets
 
 
 def _gate(q, proj, seg, stop):
@@ -154,7 +159,7 @@ def main(argv=None):
         return 1 if any(m == '違う' for m, _ in rows) else 0
     if a.command == 'styles':
         from . import styles
-        print('共通台本   new --like process / relations / feedback / network / junction（all で --style を複数指定可）')
+        print('共通台本   new --like process / relations / feedback / network / junction / dense（all で --style を複数指定可）')
         for name in styles.available():
             st = styles.load(name)
             print(f'{name:<10} 見本: ' + ('、'.join(f'{k}（{v}）' for k, v in st.examples.items()) or 'なし')
@@ -168,7 +173,7 @@ def main(argv=None):
     try:
         if a.command == 'new':
             if len(a.style) > 1:
-                raise ValueError('new は1種類だけ指定する。共通台本は --like で process / relations / feedback / network / junction を選んで作り、all でスタイルを選ぶ')
+                raise ValueError('new は1種類だけ指定する。共通台本は --like で process / relations / feedback / network / junction / dense を選んで作り、all でスタイルを選ぶ')
             return _new(proj, a.style[0] if a.style else None, a.like)
         raw = json.loads((proj / 'video.json').read_text(encoding='utf-8'))
         if isinstance(raw, dict) and 'format' in raw:
@@ -178,7 +183,8 @@ def main(argv=None):
                 for sc in source['scenes']:
                     if 'references' in sc:
                         future = len(sc['nodes']) - sc['carry'] - len(sc['phrases'])
-                        print(f'    {sc["id"]}  読み上げ{len(sc["phrases"])}件、再掲{sc["carry"]}件、予告{future}件')
+                        speech = f'読み上げ{len(sc["phrases"])}件' if sc['phrases'] else '図の続き（無音）'
+                        print(f'    {sc["id"]}  {speech}、再掲{sc["carry"]}件、予告{future}件')
             names = a.style or [styles.DEFAULT]
             if len(names) != len(set(names)) or '' in names:
                 raise ValueError('--style に空の名前や重複がある')
@@ -262,6 +268,6 @@ def main(argv=None):
             if not shutil.which('ffmpeg'):
                 print('NG  ffmpeg がない', file=sys.stderr)
                 return 1
-            sheet, _ = _frames(build, q['slug'])
-            print(f'OK  {sheet}（場面ごとの途中と終わり。目で見て、重なり・はみ出し・誤字を確かめる）')
+            for sheet in _frames(build, q['slug']):
+                print(f'OK  {sheet}（場面ごとの途中と終わり。目で見て、重なり・はみ出し・誤字を確かめる）')
     return 0

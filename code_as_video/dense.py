@@ -1,0 +1,91 @@
+"""読み上げる項目を中心に、入る矢印と出る矢印を別の段にまとめる。"""
+from collections import Counter
+
+from . import connections, relations
+from .cues import Continuation
+
+
+def _owners(edges, indices):
+    """双方向の2本を別の場面へ分け、片方向の線は空きのある側で描く。"""
+    pairs = [(indices[e['from']], indices[e['to']]) for e in edges]
+    present = set(pairs)
+    load, total = Counter(), Counter()
+    owners = {}
+
+    def cost(slot):
+        # まず3本までを埋める。超えるときは、既に続きのある側に寄せる。
+        count = load[slot]
+        return (count >= 3, count % 3 == 0 and count > 0, count, total[slot[0]], -slot[0])
+
+    # 近い項目から処理し、同じ向きの線が一部の項目に集中するのを防ぐ。
+    for a, b in sorted(pairs, key=lambda pair: (abs(pair[0] - pair[1]), pair)):
+        if (b, a) in present:
+            # 往復の両方を始点側で描く組と、両方を終点側で描く組に分ける。
+            slot = (a, 'out') if (a + b) % 2 else (b, 'in')
+        else:
+            slot = min((a, 'out'), (b, 'in'), key=cost)
+        owners[a, b] = slot[0]
+        load[slot] += 1
+        total[slot[0]] += 1
+    assigned = [(e, owners[pair]) for e, pair in zip(edges, pairs)]
+    return connections.spread(assigned, indices)
+
+
+def _groups(sc, indices):
+    """1つの中心に対して上下流それぞれ3本まで。元の矢印順で各束を返す。"""
+    buckets = [[] for _ in indices]
+    for e, owner in _owners(sc['edges'], indices):
+        buckets[owner].append(e)
+    for i, bucket in enumerate(buckets):
+        key = sc['nodes'][i]['id']
+        # 最後に1本だけ残さず、続きの場面にも入出力を均等に配る。
+        directions = ['loop' if e['from'] == e['to'] else 'out' if e['from'] == key else 'in'
+                      for e in bucket]
+        sizes = Counter(directions)
+        parts = max(1, (max(sizes.values(), default=0) + 2) // 3)
+        groups = [[] for _ in range(parts)]
+        counts = Counter()
+        for edge, direction in zip(bucket, directions):
+            part = counts[direction] * parts // sizes[direction]
+            counts[direction] += 1
+            groups[part].append(edge)
+        for j, group in enumerate(groups):
+            yield i, group, j == 0
+
+
+def _page(sc, indices, focus, edges, speak):
+    ids = {indices[e[k]] for e in edges for k in ('from', 'to')} | {focus}
+    first = focus if speak else focus + 1
+    scene = dict if speak else Continuation
+    return scene(sc, nodes=[sc['nodes'][i] for i in sorted(ids)], edges=edges,
+                 phrases=sc['phrases'][focus:focus + 1] if speak else [],
+                 carry=sum(i < first for i in ids), first=first, total=len(indices),
+                 focus=sc['nodes'][focus]['id'])
+
+
+def split(sc, indices, check_fit):
+    """全ての図を実寸で検査し、収まらない束だけを小さくして再試行する。"""
+    groups = list(_groups(sc, indices))
+    while True:
+        pages = [_page(sc, indices, *group) for group in groups]
+        refs = connections.references(pages, indices)
+        smaller = []
+        for number, (page, group) in enumerate(zip(pages, groups), 1):
+            ids = [node['id'] for node in page['nodes']]
+            suffix = '' if page['phrases'] else '続き '
+            page.update(page=number, references={k: refs[k] for k in ids},
+                        headline=f'{sc["headline"]}　{suffix}{number}/{len(pages)}')
+            try:
+                # 自分自身に戻る線だけの束では、中心の箱を1つ置く。
+                page['layers'] = ((ids[0],),) if len(ids) == 1 else relations.layers(ids, page['edges'], sc['id'])
+                check_fit(page)
+                smaller.append(group)
+            except relations.NoRoom:
+                focus, edges, speak = group
+                if len(edges) < 2:
+                    return None
+                mid = len(edges) // 2
+                smaller.extend([(focus, edges[:mid], speak), (focus, edges[mid:], False)])
+        if len(smaller) == len(groups):
+            return pages
+        groups = smaller

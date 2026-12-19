@@ -178,7 +178,7 @@ class Pages(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, '孤立'):
             story.parse(raw)
 
-    def test_cli_explains_split_and_rejects_excessive_density_before_voice(self):
+    def test_cli_explains_split_and_rejects_unplaceable_edges_before_voice(self):
         with tempfile.TemporaryDirectory() as tmp:
             project = Path(tmp) / 'demo'
             self.assertEqual(quiet(cli.main, ['new', str(project), '--like', 'network'])[0], 0)
@@ -197,8 +197,11 @@ class Pages(unittest.TestCase):
             self.assertEqual(quiet(cli.main, ['check', str(project), '--strict', *BOTH])[0], 0)
             raw['scenes'][0]['edges'] = [{'from': f'n{i}', 'to': f'n{j}'} for i in range(10) for j in range(i)]
             (project / 'video.json').write_text(json.dumps(raw))
-            with patch.object(voice, 'record') as record:
-                rc, message = quiet(cli.main, ['all', str(project), *BOTH])
+            self.assertEqual(quiet(cli.main, ['check', str(project), '--strict', *BOTH])[0], 0)
+            # 両スタイルで単独の線すら置けない場合には、録音前に止まる。
+            with patch.object(voice, 'record') as record, \
+                    patch.object(pages, '_check_fit', side_effect=relations.NoRoom('余白')):
+                rc, message = quiet(cli.main, ['all', str(project), '--tts', 'silent', *BOTH])
                 self.assertEqual(rc, 1)
                 self.assertIn('自動分割でも収まらない', message)
                 record.assert_not_called()

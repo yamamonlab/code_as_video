@@ -1,5 +1,6 @@
 """共通台本の図を読み上げ順の連続した場面に区切る。"""
-from . import check, connections, relations, styles
+from . import check, connections, dense, relations, styles
+from .cues import Continuation
 
 MAX_NODES = 64
 
@@ -16,13 +17,28 @@ def layout(sc, draw):
             node.update(context=True, preview=i >= carry, cue=0, detail=caption)
         elif 'first' in sc:
             node.update(ordinal=sc['first'] + i - carry + 1, total=sc['total'])
+        if 'focus' in sc:
+            node['number'] = ref['number']
+            if n['id'] == sc['focus']:
+                node.update(focus=True, ordinal=ref['number'], total=sc['total'])
         nodes[n['id']] = node
-    edges = [dict(e, at=[max(nodes[e['from']]['cue'], nodes[e['to']]['cue'])]) for e in sc['edges']]
+    if isinstance(sc, Continuation):
+        edges = [dict(e, at=round(.4 + .13 * i, 2)) for i, e in enumerate(sc['edges'])]
+    else:
+        edges = [dict(e, at=[max(nodes[e['from']]['cue'], nodes[e['to']]['cue'])]) for e in sc['edges']]
     return draw(sc['headline'], nodes, edges, sc['layers'])
 
 
 def _check_fit(page):
     """組み込み両スタイルで実際の箱・補足・経路を検査。密度と実測時刻は従来の品質判定に任せる。"""
+    # 隣り合う2段が完全二部グラフ K3,3 になると、迂回しても必ず交差する。
+    # 配置を決める前に、この区間を分割候補から外す。
+    layers = page['layers']
+    if len(page['edges']) >= 9:
+        pairs = {(e['from'], e['to']) for e in page['edges']}
+        for left, right in zip(layers, layers[1:]):
+            if len(left) == len(right) == 3 and all((a, b) in pairs or (b, a) in pairs for a in left for b in right):
+                raise relations.NoRoom(f'{page["id"]}: 隣の段との総当たりで交差が残る')
     slide = check.estimate_segments({'scenes': [page]})['slides'][0]
     for name in ('rakugaki', 'fuda'):
         style = styles.load(name)
@@ -124,6 +140,8 @@ def split(sc, used):
             spread = connections.spread(balanced, indices)
             if spread != balanced and spread != starts:
                 pages = _partition(sc, indices, spread)
+    if not pages:
+        pages = dense.split(sc, indices, _check_fit)
     if not pages:
         raise ValueError(f'{reason}。予告・再掲を使った自動分割でも収まらない。'
                          '矢印の余白を確保できるよう、関係をいくつかの図に分ける')

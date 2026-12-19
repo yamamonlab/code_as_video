@@ -411,9 +411,9 @@ def layout_graph(headline, nodes, edges, layers):
     kinds = relations.detours(layers, edges)
     # 外周を通る線にも見出し・画面端からの余白を確保する。
     inset = len(layers) < 5 and any('ordinal' in n for n in nodes.values())
-    pitch = H * (.61 if inset else .66) / (len(layers) - 1)
+    pitch = H * (.61 if inset else .66) / max(1, len(layers) - 1)
     for level, group in enumerate(layers):
-        cy = H * (.24 if inset else .22) + level * pitch
+        cy = H / 2 if len(layers) == 1 else H * (.24 if inset else .22) + level * pitch
         for i, key in enumerate(group):
             cx = W * (i + .5) / len(group)
             if kinds:

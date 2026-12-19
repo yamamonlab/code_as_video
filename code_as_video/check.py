@@ -8,6 +8,7 @@ import math
 import re
 
 from . import styles
+from .cues import Continuation
 
 NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]{0,63}')   # ファイル名と HTML の id に使う名前
 
@@ -68,6 +69,9 @@ def estimate_segments(q):
     """声を録る前の、句の時刻の見積もり（1秒に約5.5字、句の間 0.32 秒）。"""
     slides = []
     for sc in q['scenes']:
+        if isinstance(sc, Continuation):
+            slides.append({'id': sc['id'], 'phrases': [], 'slide_duration': sc.duration})
+            continue
         t, ph = 0.45, []
         for p in sc['phrases']:
             d = max(len(p['text']) / 5.5, 0.6)
@@ -104,6 +108,8 @@ def base(q):
             errs.append(f'{sid}: 場面の id が重なっている')
         seen.add(sid)
         ph = sc.get('phrases')
+        if isinstance(sc, Continuation) and ph == []:
+            continue
         if not (isinstance(ph, list) and ph and all(isinstance(p, dict) and isinstance(p.get('text'), str) and p['text'] for p in ph)):
             errs.append(f'{sid}: phrases は {{ "text": "…" }} の並びにする（1つ以上）')
             continue

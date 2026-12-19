@@ -1,0 +1,106 @@
+{
+ "provider": "Irodori-TTS-v5-Small 落ち着いた低めの声の男性 / seed 42 / はっきりと、ほどよい速さで読むナレーション / pace 1.4",
+ "script": "b5c4fb4917e0b55d19cc2e96885dff5f57e6f748d0a3d10d7d4ae09b8be00e75",
+ "scene_gap": 0.4,
+ "slides": [
+  {
+   "id": "post",
+   "phrases": [
+    {
+     "text": "七つの島が、絵はがきを交換します。浜の島が描くのは、朝日です。",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 5.427
+    }
+   ],
+   "slide_duration": 6.777
+  },
+  {
+   "id": "post_2",
+   "phrases": [
+    {
+     "text": "森の島は、緑の木立を描いて、ほかの六つの島に送ります。",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 4.561
+    }
+   ],
+   "slide_duration": 5.911
+  },
+  {
+   "id": "post_3",
+   "phrases": [],
+   "slide_duration": 2.8
+  },
+  {
+   "id": "post_4",
+   "phrases": [
+    {
+     "text": "岬の島から届くのは、海を見下ろす白い灯台です。",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 3.97
+    }
+   ],
+   "slide_duration": 5.32
+  },
+  {
+   "id": "post_5",
+   "phrases": [
+    {
+     "text": "花の島は、咲きそろった花畑を、一枚ずつ描きました。",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 4.105
+    }
+   ],
+   "slide_duration": 5.455
+  },
+  {
+   "id": "post_6",
+   "phrases": [],
+   "slide_duration": 2.8
+  },
+  {
+   "id": "post_7",
+   "phrases": [
+    {
+     "text": "港の島からは、風を受けて進む帆船が届きます。",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 3.831
+    }
+   ],
+   "slide_duration": 5.181
+  },
+  {
+   "id": "post_8",
+   "phrases": [
+    {
+     "text": "丘の島の絵はがきは、空いっぱいの夕焼けです。",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 3.33
+    }
+   ],
+   "slide_duration": 4.68
+  },
+  {
+   "id": "post_9",
+   "phrases": [],
+   "slide_duration": 2.8
+  },
+  {
+   "id": "post_10",
+   "phrases": [
+    {
+     "text": "星の島が星座を送ると、七つの島を行き交う絵はがきは、全部で四十二枚です。",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 5.803
+    }
+   ],
+   "slide_duration": 7.153
+  }
+ ]
+}

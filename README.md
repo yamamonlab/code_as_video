@@ -44,11 +44,12 @@ python3 -m code_as_video doctor    # 道具の版が、固定した版と同じ�
 | [循環と段を飛び越す矢印](examples/feedback/video.json) | 再録音を省く「再利用」と、確認から台本へ戻る「再修正」 | `new videos/duo --like feedback` |
 | [交差の削減と自動分割](examples/network/video.json) | 一つの台本から二つの動画を作り、両方を確認する図 | `new videos/duo --like network` |
 | [分岐・合流が多い図](examples/junction/video.json) | 上映前に10項目を確かめ、すべてそろったら上映する図 | `new videos/duo --like junction` |
+| [密集した関係図](examples/dense/video.json) | 7つの島が互いに絵はがきを送る図。双方向で計42本 | `new videos/duo --like dense` |
 
-[上映前の十のチェック](examples/junction/video.json)を2つのデザインで作る。12項目と20本の矢印が共通の4場面に分かれる。最初の3場面には合流先の「12 上映開始」を「予告・4枚目」と表示する。2場面目からは分岐元の「01 試写」を「再掲・1枚目」として残す。読み上げは各項目1回で、`script.md` の末尾に場面をまたぐ項目の一覧が付く。
+[七つの島の絵はがき](examples/dense/video.json)を2つのデザインで作る。7つの島がそれぞれほかの6島に1枚ずつ送る。1枚目は「01 浜の島」を中心に、届く絵はがきと送る絵はがきを見せる。全10場面のうち3場面は「続き」として図だけを見せる。読み上げは各項目1回で、`script.md` に予告と再掲の一覧が付く。
 
 ```bash
-python3 -m code_as_video new videos/duo --like junction
+python3 -m code_as_video new videos/duo --like dense
 python3 -m code_as_video check videos/duo --strict --style rakugaki --style fuda
 python3 -m code_as_video script videos/duo
 python3 -m code_as_video all videos/duo --style rakugaki --style fuda
@@ -61,7 +62,7 @@ python3 -m code_as_video all videos/duo --style rakugaki --style fuda
 | `audio/`、`segments.json` | 共通の音声と読み上げ時刻 |
 | `rakugaki/duo.mp4` | 左から右に描き、交差する矢印を上下の余白へ回す |
 | `fuda/duo.mp4` | 上から下に札を並べ、交差する矢印を左右の余白へ回す |
-| 各スタイルの `frames/sheet.png`、`timing.json` | 画面と場面の時刻を確認する資料 |
+| 各スタイルの `frames/sheet.png`、`timing.json` | 画面と場面の時刻を確認する資料。13場面目からは `sheet_2.png`、`sheet_3.png` と続く |
 
 `--style` を省くと `rakugaki` だけを作る。`all` は毎回録音する。表示だけを直して録音を再利用するときは、[共通台本の書き方](docs/video-json.md#共通台本)の手順で `build` から進める。
 
@@ -150,7 +151,7 @@ python3 -m code_as_video voice <フォルダ> --tts command --tts-opt cmd="mytts
 - 図が出る時刻は、句の長さを字数で割った見積もり。語と 0.2 秒ほどずれることがある
 - らくがき図解の場面の型は、図を足していく `graph` と、人物の言葉を引用する `quote` の2つ。年表や比較表などは、型を足して作る
 - 札ならべの自動判定は、移動中の札やパネル内部、画像の回転、細かな文字のはみ出しを網羅しない。コマを目で見て確かめる
-- 共通台本の関係図は最大64項目。1画面に9項目、5段、各段3項目までを目安に[自動分割](docs/video-json.md#交差の削減と自動分割)する。予告と再掲を使っても矢印や文字を置けないときは録音前に止まる。関係を複数の図に分ける
+- 共通台本の関係図は最大64項目。1画面に9項目、5段、各段3項目までを目安に[自動分割](docs/video-json.md#交差の削減と自動分割)する。矢印が多いときは[図の続き](docs/video-json.md#密集した関係図)を自動で挟む。場面数と動画の長さを録音前に確認する
 - 縦長（1080 × 1920）は未対応
 - 声は固有名詞などの読みを誤ることがあり、`tts` にかなで書いて直す。見本の `voice.lock.json` と違う声で録ると長さの違いが注意に出る（動画は録った声に合う）
 - BGM、効果音は入らない

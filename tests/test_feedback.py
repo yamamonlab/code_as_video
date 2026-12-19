@@ -124,8 +124,12 @@ class Feedback(unittest.TestCase):
     def test_six_mutually_connected_nodes_need_more_than_five_levels(self):
         ids = [n['id'] for n in self.g['nodes']]
         self.g['edges'] = [{'from': a, 'to': b} for a in ids for b in ids if a != b]
-        with self.assertRaisesRegex(ValueError, '5段'):
-            story.parse(self.raw)
+        # 6段のままでは置けない。各項目に出入りする線を分けて表示する。
+        with self.assertRaisesRegex(relations.NoRoom, '5段'):
+            relations.layers(ids, self.g['edges'], 'graph')
+        pages = story.parse(self.raw)['scenes']
+        self.assertGreater(len(pages), 1)
+        self.assertCountEqual([e for p in pages for e in p['edges']], self.g['edges'])
 
     def test_skip_only_and_ring(self):
         self.g['nodes'] = self.g['nodes'][:3]
@@ -171,7 +175,7 @@ class Feedback(unittest.TestCase):
                 self.assertEqual(check.check(q), [])
                 self.assertIn(error, str(check.quality(q)))
 
-    def test_new_script_and_no_space_before_recording(self):
+    def test_new_script_and_dense_labels_before_recording(self):
         with tempfile.TemporaryDirectory() as tmp:
             project = Path(tmp) / 'review'
             self.assertEqual(quiet(cli.main, ['new', str(project), '--like', 'feedback'])[0], 0)
@@ -185,8 +189,14 @@ class Feedback(unittest.TestCase):
             used = {(e['from'], e['to']) for e in self.edges}
             self.edges.extend({'from': a, 'to': b, 'label': '確認'} for a in ids for b in ids if (a, b) not in used)
             (project / 'video.json').write_text(json.dumps(self.raw))
+            rc, log = quiet(cli.main, ['check', str(project), '--strict', *BOTH])
+            self.assertEqual(rc, 0, log)
+            self.assertIn('自動分割', log)
+            # 分割によって矢印のラベルの長さ制限が回避されることはない。
+            self.edges[-1]['label'] = '確認する'
+            (project / 'video.json').write_text(json.dumps(self.raw))
             with patch.object(voice, 'record') as record:
-                rc, log = quiet(cli.main, ['all', str(project), *BOTH])
+                rc, log = quiet(cli.main, ['all', str(project), '--tts', 'silent', *BOTH])
                 self.assertEqual(rc, 1)
-                self.assertIn('余白', log)
+                self.assertIn('3字以内', log)
                 record.assert_not_called()

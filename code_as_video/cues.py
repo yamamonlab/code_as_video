@@ -1,6 +1,11 @@
 """句から場面内の秒を求める。描画と品質検査で同じ計算を使う。"""
 
 
+class Continuation(dict):
+    """自動分割した図の続き。入力JSONの空の句と区別し、音声合成をせずに見せる。"""
+    duration = 2.8
+
+
 def seconds(spec, phrases, default=None):
     if spec is None:
         return default

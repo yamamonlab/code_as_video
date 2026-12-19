@@ -694,10 +694,11 @@ ORDER_MAX_NODES = 6
 ORDER_WINDOW = 12
 
 
-def _reading_order(nodes, boxes, rects, paths):
+def _reading_order(nodes, boxes, rects, paths, edges):
     """小さな分割図では読み順を下段に示す。既読・この場面・この先を区別する。"""
     current = {item['ordinal']: item['cue'] for item in nodes.values() if 'ordinal' in item}
-    if not current or len(nodes) > ORDER_MAX_NODES:
+    focus = next((n for n in nodes.values() if n.get('focus')), None)
+    if not current or (not focus and len(nodes) > ORDER_MAX_NODES):
         return []
     total = next(item['total'] for item in nodes.values() if 'ordinal' in item)
     count = min(total, ORDER_WINDOW)
@@ -713,6 +714,14 @@ def _reading_order(nodes, boxes, rects, paths):
     width = LABEL * 4
     center = (min(r[0] for r in rects.values()) + max(r[2] for r in rects.values())) / 2
     left = center - count * width / 2
+    # 密集図では、下の番号からも今見ている線の始点と終点を追えるようにする。
+    roles = {}
+    if focus:
+        for edge in edges:
+            for end, role, color in [('from', '始点', 'blue'), ('to', '終点', 'green')]:
+                item = nodes[edge[end]]
+                if not item.get('focus'):
+                    roles[item['number']] = role, color, edge['at']
     states = []
     for i in range(start, start + count):
         key = f'order{i}'
@@ -721,9 +730,18 @@ def _reading_order(nodes, boxes, rects, paths):
         x = left + (i - start + .5) * width
         box = dict(id=key, kind='box', label=f'{i:02}', pos=[(x - OX) / CW, (y - OY) / CH],
                    compact=True, w=width - LABEL * .8, h=LABEL * 1.6, fill='gray' if i < min(current) else 'white', at=0)
+        if i in roles:
+            role, color, at = roles[i]
+            box.update(sub=role)
+            states.append(dict(node=key, to=color, at=at))
         if i in current:
-            box.update(slot_at=0, at=[current[i]], fill='yellow')
-            states.append(dict(node=key, to='check', at=[current[i], '$', -.1]))
+            if focus:
+                box.update(sub='中心')
+            if focus and focus.get('context'):
+                box.update(fill='yellow')
+            else:
+                box.update(slot_at=0, at=[current[i]], fill='yellow')
+                states.append(dict(node=key, to='check', at=[current[i], '$', -.1]))
         boxes.append(box)
     return states
 
@@ -733,13 +751,16 @@ def layout_graph(headline, nodes, edges, layers):
     boxes, rects, faces = [], {}, {}
     kinds = relations.detours(layers, edges)
     pitch = 1.08 if kinds else 1.24
-    base = 1.3 if kinds else .96
-    offset = 0
+    dense = any(n.get('focus') for n in nodes.values())
     total = next((n['total'] for n in nodes.values() if 'ordinal' in n), 0)
-    if total and len(nodes) <= ORDER_MAX_NODES:
+    # 左右の列にまたがる線を上下に逃がせるよう、上にも折れ線1本分の場所を残す。
+    full = total and len(layers) == 2 and min(map(len, layers)) >= 2
+    base = 1.3 if kinds or full else .96
+    offset = 0
+    if total and (dense or len(nodes) <= ORDER_MAX_NODES):
         # 図が短いときは下段の番号欄の中央にそろえ、分岐する線の間隔を広げる。
         track = min(total, ORDER_WINDOW) * LABEL * 4 / CW
-        pitch = max(pitch, min(1.75, (track - 1) / (len(layers) - 1)))
+        pitch = 1.75 if dense else max(pitch, min(1.75, (track - 1) / (len(layers) - 1)))
         offset = max(0, (track - (len(layers) - 1) * pitch - .72) / 2)
     for col, group in enumerate(layers):
         fill = SCENE_COLOR[(col - 1) * 2 % len(SCENE_COLOR)]
@@ -756,6 +777,8 @@ def layout_graph(headline, nodes, edges, layers):
             if n.get('context'):
                 boxes[-1].pop('slot_at')
                 boxes[-1].update(at=0, fill='purple' if n.get('preview') else 'gray')
+            if n.get('focus'):
+                boxes[-1]['fill'] = 'yellow'
             cx, cy = cell(pos)
             w, h = _box_size(boxes[-1])
             faces[key] = (cx - w / 2, cy - h / 2, w, h)
@@ -776,7 +799,7 @@ def layout_graph(headline, nodes, edges, layers):
         if label:
             links[i]['label_pos'] = label
     result = dict(type='graph', headline=headline, nodes=boxes, edges=links)
-    states = _reading_order(nodes, boxes, rects, paths)
+    states = _reading_order(nodes, boxes, rects, paths, edges)
     if states:
         result['states'] = states
     return result

@@ -50,7 +50,7 @@ def write(q, path):
             if 'tts' in p and p['tts'] != p['text']:
                 line += f'<br>（読み：{p["tts"]}）'
             lines.append(line.replace('|', r'\|').replace('\n', '<br>'))
-        said = '<br>'.join(lines)
+        said = '<br>'.join(lines) or '図の続き（読み上げなし）'
         kind = sc.get('type') or q.get('style', 'graph')
         if kind == 'process':
             shown = '<br>'.join(' → '.join(f'{part["label"]}（{part["detail"]}）' for part in (step['action'], step['result']))

@@ -3,7 +3,7 @@ import re
 
 from code_as_video.check import NAME, _at, _cue, _num, estimate_segments, names, orthogonal, point  # noqa: F401  土台の共通の点検
 
-from code_as_video.cues import timing_issues
+from code_as_video.cues import Continuation, timing_issues
 
 from .scenes import NODES, PAL, SCENES, quote_data, quote_matches
 from .sketch import ICONS
@@ -179,7 +179,7 @@ def check(q):
             errs.append(f'{sid}: 場面の id が重なっている')
         ids.add(sid)
         ph = sc.get('phrases') or []
-        if not ph:
+        if not ph and not isinstance(sc, Continuation):
             errs.append(f'{sid}: phrases がない')
             continue
         if sc.get('type') not in SCENES:
@@ -288,7 +288,8 @@ def density(q, seg=None):
         m = marks(sc)
         if m is None:
             continue
-        d = dur.get(sc['id']) or sum(len(p['text']) for p in sc['phrases']) / 5.5
+        d = dur.get(sc['id']) or (sc.duration if isinstance(sc, Continuation)
+                                 else sum(len(p['text']) for p in sc['phrases']) / 5.5)
         out.append((sc['id'], m, round(d, 1), round(m / d * 10, 1)))
     return out
 

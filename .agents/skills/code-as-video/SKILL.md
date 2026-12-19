@@ -18,10 +18,10 @@ description: しくみの解説、手順の説明、名言の紹介などを、�
 
 ## 同じ台本を複数の見た目で作る場合
 
-下の手順2で `python3 -m code_as_video new videos/<slug> --like relations`（工程は `--like process`、循環と段を飛び越す矢印は `--like feedback`、交差の削減と自動分割は `--like network`、分岐や合流の多い図は `--like junction`）を使う。手順3で `docs/video-json.md` の「共通台本」に従い、次の場面を組み合わせる。座標や図の部品は各デザインが決める。
+下の手順2で `python3 -m code_as_video new videos/<slug> --like relations`（工程は `--like process`、循環と段を飛び越す矢印は `--like feedback`、交差の削減と自動分割は `--like network`、分岐や合流の多い図は `--like junction`、密集した図は `--like dense`）を使う。手順3で `docs/video-json.md` の「共通台本」に従い、次の場面を組み合わせる。座標や図の部品は各デザインが決める。
 
 - `quote` は場面ごとに著者と出典を明記し、原文を1〜3行に分ける。伝承には `"attribution": "traditional"` を付ける。
-- `graph` は項目と矢印を記述する。分岐・合流を含む2〜64項目。循環や段を飛び越す矢印も `from` と `to` で書く。交差を減らし、両スタイルで収まるよう1画面9項目、5段、各段3項目以内で自動分割する。分割時は元の順で項目に番号が付く。予告と再掲は声を付けずに表示し、各矢印は一度だけ描く。手順5で読み順と「場面をまたぐ項目」の一覧を確認する。分割位置が変わったら録音し直す。
+- `graph` は項目と矢印を記述する。分岐・合流を含む2〜64項目。循環や段を飛び越す矢印も `from` と `to` で書く。交差を減らし、両スタイルで収まるよう1画面9項目、5段、各段3項目以内で自動分割する。分割時は元の順で項目に番号が付く。予告と再掲は声を付けずに表示し、各矢印は一度だけ描く。密集した図では、入りきらない線を無音の「続き」に自動で移す。手順5で読み順、「続き」の数と「場面をまたぐ項目」の一覧を確認する。分割位置が変わったら録音し直す。
 - `process` は1場面に2〜4組の操作と結果を書く。
 
 手順4の `check --strict` と手順6の `all` に `--style rakugaki --style fuda` を付ける。共有の台本を手順5で確認し、一度の録音から2本を作る。手順7と8では各 `build/<スタイル>/` の `frames/sheet.png` と `<slug>.mp4` を確認する。表示だけ変更したら `build`、`render`、`frames` に対象の `--style` を付けて再生成できる。
@@ -37,7 +37,7 @@ description: しくみの解説、手順の説明、名言の紹介などを、�
 4. **判定する。** `python3 -m code_as_video check videos/<slug> --strict` が「合格の基準」と出すまで直す。直し方は `docs/recipes.md` の「うまくいかないとき」。札ならべの移動途中やパネルの中は、手順7で目視確認する。
 5. **台本を見せる。** `python3 -m code_as_video script videos/<slug>` で `script.md` を作り、頼んだ人に見せる。使う画像の表（出所、条件、用意できているか）も一緒に見せる。声を録るのは、了承をもらってから。画像がそろうまでは `build --draft` で、無い画像を点線の枠にして確かめてよい。
 6. **作る。** `python3 -m code_as_video all videos/<slug>`。声を録った実測でもう一度判定し、届かなければ止まる。止まったら 3 に戻る。`--draft` は、頼んだ人が下書きでよいと言ったときだけ使う。
-7. **見る。** `videos/<slug>/build/frames/sheet.png`（場面ごとの途中と終わり）を自分の目で見る。下の「見て確かめる」。直す所があれば 3 に戻る。
+7. **見る。** `videos/<slug>/build/frames/sheet.png`（場面ごとの途中と終わり）を自分の目で見る。13場面以上なら、今回出力された `sheet_2.png` 以降も見る。下の「見て確かめる」。直す所があれば 3 に戻る。
 8. **渡す。** 動画（`build/<slug>.mp4`）と一緒に、判定の結果、見て直した所、確かめられなかった所、画像の出典（`build/credits.md`）を伝える。`video.json`、`script.md`、`voice.lock.json`、`assets.json` を Git に入れる（画像そのものは入れない）。
 
 初回だけ、README の「準備」を済ませ、`python3 -m code_as_video doctor` で道具の版を確かめる。「違う」「ない」が出たら、推測で先に進まず、何が違うかを伝える。

@@ -11,9 +11,11 @@
 - `layout_graph(headline, nodes, edges, layers)` はIDをキーとする `nodes` の `label`、`detail`、句番号 `cue`、各矢印の `from`、`to`、任意の `label`、表示時刻 `at` を使う。`layers` は各段のIDを並べたもの。スタイルは段を並べる方向と座標を決め、原稿の矢印の向きと表示時刻は保つ。
 - `pages.split` は録音前に組み込み両スタイルの `check.graph_issues(sc, slide)` で配置を調べ、どのスタイルにも同じ区切りを渡す。分割場面の `label` には元の図での通し番号が付く。
 - `context=True` の項目は時刻0から無音で表示する。`preview=True` なら後の場面で説明する予告、`False` なら説明済みの再掲で、`detail` に説明する場面の番号が入る。新しく読む項目には元の図での番号 `ordinal`（1始まり）と総数 `total` がある。`cue` は各場面で0から振り直す。
+- `dense.split` で作る密集図では、各箱に通し番号 `number` が付き、中心の箱には `focus=True` が付く。中心には読み上げ時の `ordinal` と `total` を続きの場面にも渡す。全ての箱が `context=True` のときは、中心を含む全ての箱を時刻0に置き、矢印の `at` には秒数を使う。自分に戻る線だけを表示する場合は1段になる。
+- 図だけを見せる場面は `cues.Continuation` として扱う。入力JSONからは作れない内部形式で、`phrases` は空の配列になる。見積もり、音声の記録、録音ロックの検査は同じ表示時間を使う。通常の台本の句や音声は追加しない。
 - `relations.detours(layers, edges)` は戻り・自己参照（`back`）と段を飛び越す線（`skip`）を矢印の添字で返す。`routes.route` に補足文を含む各項目の矩形、段の間隔、外周で使える範囲、文字サイズを渡すと、折れ線の点列とラベルの位置が得られる。縦に進む図では `vertical=True` を指定し、矩形を段の進む方向、同じ段に並ぶ方向の順で渡す。`straight` に直線の両端（画面上の座標）、`reserved` に直線のラベルの矩形（各項目と同じ軸順）を矢印番号別に渡すと、直線も交差の削減対象になる。返り値には迂回に変わった直線も含まれる。点とラベルの位置は画面上の `[x, y]`。
 
-`check examples/process --style <名前> --strict` で工程を検査する。`examples/relations`（引用、分岐と合流）、`examples/feedback`（循環と段を飛び越す矢印）、`examples/network`（交差の削減と自動分割）、`examples/junction`（場面をまたぐ分岐・合流）も同じように検査する。
+`check examples/process --style <名前> --strict` で工程を検査する。`examples/relations`（引用、分岐と合流）、`examples/feedback`（循環と段を飛び越す矢印）、`examples/network`（交差の削減と自動分割）、`examples/junction`（場面をまたぐ分岐・合流）、`examples/dense`（密集した関係図）も同じように検査する。
 
 スタイル固有の台本に `"style": "<名前>"` と書くと切り替わる（書かなければ `rakugaki`）。
 
