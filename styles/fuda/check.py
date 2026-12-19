@@ -167,7 +167,7 @@ class _Layout(Board):
             yield self.parts[0]
 
 
-def _layout_issues(sc, slide):
+def graph_issues(sc, slide):
     b = _Layout(sc['id'], slide['phrases'], slide['slide_duration'])
     layout(b, sc['items'])
     regions, errors, paths = [], [], []
@@ -205,5 +205,5 @@ def quality(q, seg=None):
     errors = []
     for sc, slide in zip(q['scenes'], (seg or estimate_segments(q))['slides']):
         errors += timing_issues(sc, slide, CUES)
-        errors += _layout_issues(sc, slide)
+        errors += graph_issues(sc, slide)
     return errors

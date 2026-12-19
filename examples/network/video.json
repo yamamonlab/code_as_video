@@ -1,0 +1,46 @@
+{
+  "format": "story-v1",
+  "slug": "network",
+  "title": "一つの台本から二つの動画へ",
+  "sources": ["docs/video-json.md", "code_as_video/voice.py", "code_as_video/assemble.py"],
+  "scenes": [
+    {
+      "id": "production",
+      "type": "graph",
+      "headline": "一つの台本から二つの動画へ",
+      "nodes": [
+        {"id": "script", "label": "共通台本", "detail": "二つの動画のもと", "text": "一つの台本で、動画を二本作ります。"},
+        {"id": "words", "label": "読む文", "detail": "話す順に並べる", "text": "話す順に文を並べ、"},
+        {"id": "links", "label": "つながり", "detail": "始点と終点", "text": "矢印の向きを決めます。"},
+        {"id": "voice", "label": "ナレーション", "detail": "声と時刻を記録", "text": "声を録るのは一度です。"},
+        {"id": "map", "label": "関係図", "detail": "箱と矢印を配置", "text": "矢印の交差を減らして、図を描きます。"},
+        {"id": "drawing", "label": "手描き版", "detail": "左から右へ", "text": "手描き版は、左から右へ。"},
+        {"id": "cards", "label": "札ならべ版", "detail": "上から下へ", "text": "札ならべ版は、上から下へ進みます。", "tts": "ふだならべばんは、うえからしたへすすみます。"},
+        {"id": "listen", "label": "耳で確認", "detail": "同じ声と間", "text": "二本とも、声の間は同じでしょうか。", "tts": "にほんとも、こえのまは、おなじでしょうか。"},
+        {"id": "watch", "label": "目で確認", "detail": "矢印の向き", "text": "次は、矢印を目で追います。"},
+        {"id": "sync", "label": "声と図", "detail": "出る瞬間を照合", "text": "言葉に合わせて図が出ていますか。"},
+        {"id": "adjust", "label": "調整", "detail": "図の位置を直す", "text": "見づらければ、配置を変えてもう一度。"},
+        {"id": "done", "label": "完成", "detail": "二つの動画", "text": "どちらも伝われば、完成です。"}
+      ],
+      "edges": [
+        {"from": "script", "to": "words"},
+        {"from": "script", "to": "links"},
+        {"from": "words", "to": "voice"},
+        {"from": "links", "to": "map"},
+        {"from": "voice", "to": "drawing"},
+        {"from": "voice", "to": "cards"},
+        {"from": "map", "to": "drawing"},
+        {"from": "map", "to": "cards"},
+        {"from": "drawing", "to": "listen"},
+        {"from": "drawing", "to": "watch"},
+        {"from": "cards", "to": "listen"},
+        {"from": "cards", "to": "watch"},
+        {"from": "listen", "to": "sync"},
+        {"from": "watch", "to": "sync"},
+        {"from": "sync", "to": "adjust"},
+        {"from": "adjust", "to": "watch", "label": "再確認"},
+        {"from": "sync", "to": "done", "label": "合格"}
+      ]
+    }
+  ]
+}

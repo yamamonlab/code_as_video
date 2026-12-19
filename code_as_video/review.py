@@ -33,7 +33,8 @@ def write(q, path):
             shown = '人物、引用の札、出典'
         elif kind == 'graph' and 'layers' in sc:
             labels = {n['id']: n['label'] for n in sc['nodes']}
-            rows = [f'{n["label"]}（{n["detail"]}）' for n in sc['nodes']]
+            rows = [('再掲・' if i < sc.get('carry', 0) else '') + f'{n["label"]}（{n["detail"]}）'
+                    for i, n in enumerate(sc['nodes'])]
             for edge in sc['edges']:
                 verb = f' ─ {edge["label"]}' if 'label' in edge else ''
                 rows.append(f'{labels[edge["from"]]}{verb} → {labels[edge["to"]]}')

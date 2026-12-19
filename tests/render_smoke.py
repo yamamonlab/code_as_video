@@ -59,6 +59,9 @@ class RenderSmoke(unittest.TestCase):
     def test_feedback(self):
         self._render_shared('feedback', ['revision'])
 
+    def test_network(self):
+        self._render_shared('network', ['production', 'production_2'])
+
     def _render_shared(self, like, scene_ids):
         with tempfile.TemporaryDirectory() as tmp:
             project = Path(tmp) / like

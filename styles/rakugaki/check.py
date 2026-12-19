@@ -294,6 +294,11 @@ def density(q, seg=None):
 BIG = 40     # いちばん濃い場面の終わりに画面にある要素の目安（手本の動画で 40〜50）
 
 
+def graph_issues(sc, slide):
+    from .scenes import layout_issues
+    return layout_issues({}, sc, slide)
+
+
 def quality(q, seg=None):
     """合格の基準に届かない点を文で返す（空なら合格）。seg は声の実測。なければ見積もりで判定する。"""
     from .scenes import layout_issues

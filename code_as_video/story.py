@@ -1,7 +1,7 @@
 """共通台本を読み、読み上げ順を確定してから各スタイルに配置を任せる。"""
 from copy import deepcopy
 
-from . import check, relations, styles
+from . import check, pages, relations, styles
 
 FORMAT = 'story-v1'
 
@@ -56,8 +56,8 @@ def _quote(sc, path):
 def _graph(sc, path):
     _fields(sc, path, 'id type headline nodes edges')
     nodes, edges = sc.get('nodes'), sc.get('edges')
-    if not isinstance(nodes, list) or not 2 <= len(nodes) <= 9:
-        raise ValueError(f'{path}.nodes: 項目を2〜9個にする')
+    if not isinstance(nodes, list) or not 2 <= len(nodes) <= pages.MAX_NODES:
+        raise ValueError(f'{path}.nodes: 項目を2〜{pages.MAX_NODES}個にする')
     if not isinstance(edges, list) or not edges:
         raise ValueError(f'{path}.edges: 矢印を1本以上書く')
     ids, phrases = [], []
@@ -78,7 +78,8 @@ def _graph(sc, path):
             _text(edge, where, key, 64)
         if 'label' in edge:
             _text(edge, where, 'label', 3)
-    return dict(sc, phrases=phrases, layers=relations.layers(ids, edges, path))
+    relations.validate(ids, edges, path)
+    return dict(sc, phrases=phrases)
 
 
 def _scene(sc, index):
@@ -120,6 +121,9 @@ def parse(raw):
     errors = check.base(q)
     if errors:
         raise ValueError('\n'.join(errors))
+    used = {sc['id'] for sc in q['scenes']}
+    q['scenes'] = [page for sc in q['scenes']
+                   for page in (pages.split(sc, used) if sc['type'] == 'graph' else [sc])]
     return q
 
 
@@ -139,8 +143,6 @@ def project(story, name):
             citation = {k: sc[k] for k in ('author', 'source', 'attribution') if k in sc}
             result = layout(sc['headline'], citation, deepcopy(sc['phrases']))
         else:
-            nodes = {n['id']: dict(label=n['label'], detail=n['detail'], cue=i) for i, n in enumerate(sc['nodes'])}
-            edges = [dict(e, at=[max(nodes[e['from']]['cue'], nodes[e['to']]['cue'])]) for e in sc['edges']]
-            result = layout(sc['headline'], nodes, edges, sc['layers'])
+            result = pages.layout(sc, layout)
         q['scenes'].append(dict(result, id=sc['id'], phrases=deepcopy(sc['phrases'])))
     return q

@@ -688,6 +688,39 @@ def layout_quote(headline, citation, phrases):
     return dict(type='quote', headline=headline, citation=citation)
 
 
+def _reading_order(nodes, boxes, rects, paths):
+    """小さな分割図では読み順を下段に示す。既読・この場面・この先を区別する。"""
+    current = {item['ordinal']: item['cue'] for item in nodes.values() if 'ordinal' in item}
+    if not current or len(nodes) > 5:
+        return []
+    total = next(item['total'] for item in nodes.values() if 'ordinal' in item)
+    count = min(total, 10)
+    start = max(1, min(min(current) - 2, total - count + 1))
+    floor = max(r[3] for r in rects.values())
+    for points, label in paths.values():
+        floor = max(floor, *(y for x, y in points))
+        if label:
+            floor = max(floor, label[1] + TOKENS['type']['edge_label'])
+    y = floor + LABEL * 3
+    if y + LABEL > VH / MIN_SCALE - PAD:
+        return []
+    width = _box_size(dict(label='00'))[0] + LABEL * .75
+    left = min(r[0] for r in rects.values())
+    states = []
+    for i in range(start, start + count):
+        key = f'order{i}'
+        while key in nodes:
+            key += '_'
+        x = left + (i - start + .5) * width
+        box = dict(id=key, kind='box', label=f'{i:02}', pos=[(x - OX) / CW, (y - OY) / CH],
+                   h=LABEL * 1.6, fill='gray' if i < min(current) else 'white', at=0)
+        if i in current:
+            box.update(slot_at=0, at=[current[i]], fill='yellow')
+            states.append(dict(node=key, to='check', at=[current[i], '$', -.1]))
+        boxes.append(box)
+    return states
+
+
 def layout_graph(headline, nodes, edges, layers):
     """関係の段を横に広げ、分岐の上下に余白を取る。"""
     boxes, rects, faces = [], {}, {}
@@ -706,22 +739,30 @@ def layout_graph(headline, nodes, edges, layers):
             boxes.append(dict(kind='box', id=key, label=n['label'], sub=n['detail'], pos=pos,
                               size=TOKENS['type']['label'], w=CW * .72, fill=fill,
                               slot_at=[n['cue'], None, -.3], at=[n['cue']]))
-            if kinds:
-                cx, cy = cell(pos)
-                w, h = _box_size(boxes[-1])
-                faces[key] = (cx - w / 2, cy - h / 2, w, h)
-                rects[key] = (cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2 + BOX_SUB_HEIGHT)
+            if n.get('context'):
+                boxes[-1].pop('slot_at')
+                boxes[-1]['at'] = 0
+            cx, cy = cell(pos)
+            w, h = _box_size(boxes[-1])
+            faces[key] = (cx - w / 2, cy - h / 2, w, h)
+            rects[key] = (cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2 + BOX_SUB_HEIGHT)
     links = [dict(e, flow=True) for e in edges]
-    reserved = []
+    straight, reserved = {}, {}
     for i, e in enumerate(edges):
-        if kinds and i not in kinds and 'label' in e:
-            line = _endpoints(faces[e['from']], faces[e['to']], BOX_SUB_HEIGHT, BOX_SUB_HEIGHT)
-            x, y, w, h = _edge_label(e, *line)
-            reserved.append((x, y, x + w, y + h))
+        if i in kinds:
+            continue
+        straight[i] = _endpoints(faces[e['from']], faces[e['to']], BOX_SUB_HEIGHT, BOX_SUB_HEIGHT)
+        if 'label' in e:
+            x, y, w, h = _edge_label(e, *straight[i])
+            reserved[i] = (x, y, x + w, y + h)
     paths = routes.route(edges, kinds, rects, pitch * CW, (OY - CH * .62, VH / MIN_SCALE - PAD),
-                         TOKENS['type']['edge_label'], reserved=reserved)
+                         TOKENS['type']['edge_label'], straight=straight, reserved=reserved)
     for i, (points, label) in paths.items():
-        links[i].update(points=points, color='orange' if kinds[i] == 'back' else 'blue')
+        links[i].update(points=points, color='orange' if kinds.get(i) == 'back' else 'blue')
         if label:
             links[i]['label_pos'] = label
-    return dict(type='graph', headline=headline, nodes=boxes, edges=links)
+    result = dict(type='graph', headline=headline, nodes=boxes, edges=links)
+    states = _reading_order(nodes, boxes, rects, paths)
+    if states:
+        result['states'] = states
+    return result

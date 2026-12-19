@@ -3,11 +3,30 @@
 u は段の進む方向、v は同じ段の並び。縦に進むスタイルでは最後に座標を入れ替える。
 矩形は (u の最小値, v の最小値, u の最大値, v の最大値) の順。線と検査で同じ点列を使う。
 """
-from itertools import product
+from itertools import combinations, product
+
+from .relations import NoRoom
 
 
 def segments(points):
     return zip(points, points[1:])
+
+
+def crosses(a, b, c, d):
+    """両線分の内点での交差。箱の出入り口の共有や平行な線は含めない。"""
+    def side(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+
+    return side(a, b, c) * side(a, b, d) < 0 and side(c, d, a) * side(c, d, b) < 0
+
+
+def intersections(paths):
+    """矢印番号の組ごとに、直線・折れ線を通して交わる箇所を数える。"""
+    for i, j in combinations(paths, 2):
+        for a, b in segments(paths[i]):
+            for c, d in segments(paths[j]):
+                if crosses(a, b, c, d):
+                    yield i, j
 
 
 def hits(points, rect, margin=0):
@@ -30,7 +49,10 @@ def _ports(box, side, gap, pitch, vertical):
         port = (u + sign * gap, v)
         yield [port, (mid + sign * pitch / 2, v)]
         # 段の中央に別の線のラベルがあるときは、箱寄りに曲がる。
-        if pitch / 2 - abs(u - mid) > 3 * gap:
+        space = pitch / 2 - abs(u - mid)
+        if space > gap * 4:
+            yield [port, (u + sign * gap * 4, v)]
+        if space > gap * 3:
             yield [port, (u + sign * gap * 2.4, v)]
 
 
@@ -66,14 +88,18 @@ def _label_rect(mid, v, side, label, size, vertical, bounds, path, obstacles, pr
     return None
 
 
-def route(edges, kinds, boxes, pitch, bounds, size, *, vertical=False, reserved=()):
+def _route(edges, kinds, boxes, pitch, bounds, size, vertical, reserved, straight):
     """各線に外周の空き場所を割り当てる。着地点は必ず原稿の to 側。"""
     if not kinds:
         return {}
     obstacles = list(boxes.values())
     first, last = min(b[0] for b in obstacles), max(b[2] for b in obstacles)
-    obstacles.extend(reserved)
-    previous = []
+    if isinstance(reserved, dict):
+        obstacles.extend(rect for i, rect in reserved.items() if i not in kinds)
+    else:  # 従来のスタイルは経路と無関係な矩形だけを渡す。
+        obstacles.extend(reserved)
+    previous = [(a[::-1], b[::-1]) if vertical else (a, b)
+                for i, (a, b) in straight.items() if i not in kinds]
     out = {}
     gap = size * .36
 
@@ -84,38 +110,42 @@ def route(edges, kinds, boxes, pitch, bounds, size, *, vertical=False, reserved=
         lo, hi = sorted(((start[0] + start[2]) / 2, (end[0] + end[2]) / 2))
         span = [b for b in boxes.values() if lo <= (b[0] + b[2]) / 2 <= hi]
         preferred = -1 if kind == 'skip' else 1
+        # 先に折れ曲がりが少なく、箱に近い経路を調べる。交差がゼロならそこで確定できる。
+        ports = {}
         for side in (preferred, -preferred):
+            for a, b in product(_ports(start, side, gap, pitch, vertical), _ports(end, side, gap, pitch, vertical)):
+                ports.setdefault((len(a) + len(b), side), []).append((a, b))
+        for length, lane, side in product((2, 3, 4), range(4), (preferred, -preferred)):
             outer = min(b[1] for b in span) if side < 0 else max(b[3] for b in span)
-            for lane in range(4):
-                v = outer + side * (2.4 + lane * 1.65) * size
-                if not bounds[0] < v < bounds[1]:
+            v = outer + side * (2.4 + lane * 1.65) * size
+            if not bounds[0] < v < bounds[1]:
+                continue
+            for a, b in ports.get((length, side), ()):
+                u, w = a[-1][0], b[-1][0]
+                # 先頭や最終段の外も箱のすぐ脇なら、直進する線を避けて裏から入れる。
+                if min(u, w) < first - gap * 4.1 or max(u, w) > last + gap * 4.1 or abs(u - w) < size * 1.6:
                     continue
-                ports = product(_ports(start, side, gap, pitch, vertical), _ports(end, side, gap, pitch, vertical))
-                for a, b in ports:
-                    u, w = a[-1][0], b[-1][0]
-                    # 段の間に出る経路が、先頭の見出しや最終段の外へ抜けないようにする。
-                    if min(u, w) < first or max(u, w) > last or abs(u - w) < size * 1.6:
+                path = a + [(u, v), (w, v)] + b[::-1]
+                if any(hits(path, r, gap / 2) for r in obstacles) or _overlap(path, previous, gap * 1.6):
+                    continue
+                label_box = None
+                if label:
+                    label_box = _label_rect((u + w) / 2, v, side, label, size, vertical,
+                                            bounds, path, obstacles, previous)
+                    if label_box is None:
                         continue
-                    path = a + [(u, v), (w, v)] + b[::-1]
-                    if any(hits(path, r, gap / 2) for r in obstacles) or _overlap(path, previous, gap * 1.6):
-                        continue
-                    label_box = None
-                    if label:
-                        label_box = _label_rect((u + w) / 2, v, side, label, size, vertical,
-                                                bounds, path, obstacles, previous)
-                        if label_box is None:
-                            continue
-                    score = (len(path), lane, side != preferred)
-                    yield score, path, label_box
-                    if score == (4, 0, False):
-                        return
+                count = sum(crosses(p, q, r, s) for p, q in segments(path) for r, s in previous)
+                score = (count, len(path), lane, side != preferred)
+                yield score, path, label_box
+                if not count:
+                    return
 
     for i, kind in kinds.items():
         e = edges[i]
         start, end = boxes[e['from']], boxes[e['to']]
         best = min(candidates(start, end, kind, e.get('label')), key=lambda c: c[0], default=None)
         if best is None:
-            raise ValueError(f'矢印「{e["from"]} → {e["to"]}」を置く余白がない。場面を分ける')
+            raise NoRoom(f'矢印「{e["from"]} → {e["to"]}」を置く余白がない。場面を分ける')
         _, path, rect = best
         previous.extend(segments(path))
         label_pos = None
@@ -124,3 +154,43 @@ def route(edges, kinds, boxes, pitch, bounds, size, *, vertical=False, reserved=
             label_pos = xy((rect[0] + rect[2]) / 2, (rect[1] + rect[3]) / 2)
         out[i] = ([xy(*p) for p in path], label_pos)
     return out
+
+
+def route(edges, kinds, boxes, pitch, bounds, size, *, straight=None, reserved=(), vertical=False):
+    """直線どうしが交わるときも外を回る候補を試し、交差が減る変更だけを残す。"""
+    straight = straight or {}
+
+    def attempt(order):
+        paths = _route(edges, order, boxes, pitch, bounds, size, vertical, reserved, straight)
+        lines = {**straight, **{i: points for i, (points, _) in paths.items()}}
+        return paths, list(intersections(lines))
+
+    reverse = dict(reversed(list(kinds.items())))
+    try:
+        paths, conflicts = attempt(kinds)
+    except NoRoom:
+        if len(kinds) < 2:
+            raise
+        kinds = reverse
+        paths, conflicts = attempt(reverse)
+    else:
+        if conflicts and len(kinds) > 1:
+            try:
+                trial, remaining = attempt(reverse)
+                if len(remaining) < len(conflicts):
+                    paths, conflicts, kinds = trial, remaining, reverse
+            except NoRoom:
+                pass
+
+    # 直進する線のうち、実際に交差したものだけを1本ずつ試す。
+    for i in sorted({n for pair in conflicts for n in pair if n in straight}):
+        if not any(i in pair for pair in conflicts):
+            continue
+        candidate = {**kinds, i: 'skip'}
+        try:
+            trial, remaining = attempt(candidate)
+        except NoRoom:
+            continue
+        if len(remaining) < len(conflicts):
+            paths, conflicts, kinds = trial, remaining, candidate
+    return paths

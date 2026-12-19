@@ -45,7 +45,11 @@ def _flow_rank(ids, parents, neighbors):
     return {k: i for i, row in enumerate(result[1]) for k in row}
 
 
-def layers(ids, edges, path):
+class NoRoom(ValueError):
+    """入力自体は有効だが、一つの場面に置けない。"""
+
+
+def _connections(ids, edges, path):
     parents = {key: set() for key in ids}
     neighbors = {key: set() for key in ids}
     for i, edge in enumerate(edges):
@@ -72,12 +76,24 @@ def layers(ids, edges, path):
             elif rank[b] != target:
                 adjacent = False
     if len(rank) != len(ids):
-        raise ValueError(f'{path}: 孤立した項目や別の図がある。ひとつにつなぐ')
-    if not adjacent:
+        raise NoRoom(f'{path}: 孤立した項目や別の図がある。ひとつにつなぐ')
+    return parents, neighbors, rank if adjacent else None
+
+
+def validate(ids, edges, path):
+    """全体の連結と参照を、ページの探索（最大9項目ずつ）より先に調べる。"""
+    _connections(ids, edges, path)
+
+
+def layers(ids, edges, path):
+    if not 2 <= len(ids) <= 9:
+        raise NoRoom(f'{path}: 画面あたり2〜9項目にする')
+    parents, neighbors, rank = _connections(ids, edges, path)
+    if rank is None:
         rank = _flow_rank(ids, parents, neighbors)
     rows = [[key for key in ids if rank[key] == level] for level in sorted(set(rank.values()))] if rank else []
     if not rows or len(rows) > 5 or any(len(row) > 3 for row in rows):
-        raise ValueError(f'{path}: 関係図は5段、各段3項目まで。場面を分ける')
+        raise NoRoom(f'{path}: 関係図は5段、各段3項目まで。場面を分ける')
 
     # 同じ段の順を入れ替えて交差を最小化。同点なら短い線、次に原稿順を優先。
     pairs = [(e['from'], e['to']) for e in edges if rank[e['to']] == rank[e['from']] + 1]

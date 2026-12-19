@@ -8,7 +8,7 @@ from html import unescape
 from pathlib import Path
 from unittest.mock import patch
 
-from code_as_video import ROOT, check, cli, story, styles, voice
+from code_as_video import ROOT, check, cli, relations, story, styles, voice
 from .test_engine import load, quiet
 from .test_story import BOTH, EXAMPLE as PROCESS
 
@@ -144,8 +144,12 @@ class Relations(unittest.TestCase):
         for pairs in [[(0, i) for i in range(1, 5)], [(i, i + 1) for i in range(5)]]:
             self.graph['nodes'] = self.nodes[:len(pairs) + 1]
             self.graph['edges'] = [{'from': self.nodes[a]['id'], 'to': self.nodes[b]['id']} for a, b in pairs]
-            with self.assertRaisesRegex(ValueError, '5段'):
-                story.parse(self.raw)
+            ids = [n['id'] for n in self.graph['nodes']]
+            with self.assertRaisesRegex(relations.NoRoom, '5段'):
+                relations.layers(ids, self.graph['edges'], 'graph')
+            pages = story.parse(self.raw)['scenes'][1:]
+            self.assertEqual(len(pages), 2)
+            self.assertEqual([e for page in pages for e in page['edges']], self.graph['edges'])
 
     def test_text_is_escaped(self):
         self.quote['source'] = self.quote['lines'][0]['text'] = self.edges[3]['label'] = '<i>'

@@ -409,16 +409,18 @@ def layout_graph(headline, nodes, edges, layers):
     items = [dict(type='big', text=headline, size=round(size * .82), y=H * .064, at=0)]
     centers, rects = {}, {}
     kinds = relations.detours(layers, edges)
-    pitch = H * .66 / (len(layers) - 1)
+    # 外周を通る線にも見出し・画面端からの余白を確保する。
+    inset = len(layers) < 5 and any('ordinal' in n for n in nodes.values())
+    pitch = H * (.61 if inset else .66) / (len(layers) - 1)
     for level, group in enumerate(layers):
-        cy = H * .22 + level * pitch
+        cy = H * (.24 if inset else .22) + level * pitch
         for i, key in enumerate(group):
             cx = W * (i + .5) / len(group)
             if kinds:
                 cx = W / 2 + (cx - W / 2) * .84
             centers[key] = cx, cy
             node = nodes[key]
-            at = [node['cue']]
+            at = 0 if node.get('context') else [node['cue']]
             if len(group) == 1:
                 items.append(dict(type='box', id=key, x=cx - W * .135, y=cy - height * .45,
                                   w=W * .27, h=height * .9, size=round(size * .56),
@@ -428,39 +430,39 @@ def layout_graph(headline, nodes, edges, layers):
                                   cards=[dict(id='title', text=node['label'], at=at)]))
                 items.append(dict(type='lead', text=node['detail'], cx=cx, y=cy + height * .22,
                                   size=round(size * .4), at=at))
-            if kinds:
-                half = W * .135 if len(group) == 1 else max(tw(node['label'], round(size * .58)) / 2 + K['pad_x'],
-                                                             tw(node['detail'], round(size * .4)) / 2)
-                rects[key] = (cy - height * .47, cx - half, cy + height * .47, cx + half)
+            half = W * .135 if len(group) == 1 else max(tw(node['label'], round(size * .58)) / 2 + K['pad_x'],
+                                                         tw(node['detail'], round(size * .4)) / 2)
+            rects[key] = (cy - height * .47, cx - half, cy + height * .47, cx + half)
     label_size = round(size * .45)
-    captions, reserved = {}, []
+    straight, captions, reserved = {}, {}, {}
     for i, e in enumerate(edges):
-        if i in kinds or 'label' not in e:
+        if i in kinds:
             continue
         ax, ay = centers[e['from']]
         bx, by = centers[e['to']]
+        # 斜めの線は札の中心から少し外側に発着させ、合流点でも矢印を区別する。
+        dx = (bx - ax) * .14
+        straight[i] = [[ax + dx, ay + height * .53], [bx - dx, by - height * .53]]
+        if 'label' not in e:
+            continue
         cx, y = (ax + bx) / 2 + size * 1.08, (ay + by) / 2 - size * .22
         font = round(size * .4)
         captions[i] = dict(type='lead', text=e['label'], cx=cx, y=y, size=font, at=e['at'])
         half = tw(e['label'], font) / 2
-        reserved.append((y, cx - half, y + font, cx + half))
+        reserved[i] = (y, cx - half, y + font, cx + half)
     paths = routes.route(edges, kinds, rects, pitch, (W * .04, W * .96), label_size,
-                         vertical=True, reserved=reserved)
+                         vertical=True, straight=straight, reserved=reserved)
     for i, e in enumerate(edges):
         if i in paths:
             points, label = paths[i]
             items.append({'type': 'arrow', 'from': points[0], 'via': points[1:-1], 'to': points[-1],
-                          'at': e['at'], 'accent': 'yes' if kinds[i] == 'skip' else ''})
+                          'at': e['at'], 'accent': '' if kinds.get(i) == 'back' else 'yes'})
             if label:
                 items.append(dict(type='big', text=e['label'], cx=label[0], y=label[1] - label_size / 2,
                                   size=label_size, at=e['at']))
             continue
-        ax, ay = centers[e['from']]
-        bx, by = centers[e['to']]
-        top, bottom = ay + height * .53, by - height * .53
-        # 斜めの線は札の中心から少し外側に発着させ、合流点でも矢印を区別する。
-        dx = (bx - ax) * .14
-        items.append({'type': 'arrow', 'from': [ax + dx, top], 'to': [bx - dx, bottom],
+        start, end = straight[i]
+        items.append({'type': 'arrow', 'from': start, 'to': end,
                       'at': e['at'], 'accent': 'yes'})
         if i in captions:
             items.append(captions[i])

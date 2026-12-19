@@ -1,0 +1,91 @@
+{
+ "provider": "Irodori-TTS-v5-Small 落ち着いた低めの声の男性 / seed 42 / はっきりと、ほどよい速さで読むナレーション / pace 1.4",
+ "script": "b16fbc0720ae549cbf3d17c5cba21d2226855977de9202f06d457043f30495cb",
+ "scene_gap": 0.4,
+ "slides": [
+  {
+   "id": "production",
+   "phrases": [
+    {
+     "text": "一つの台本で、動画を二本作ります。",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 2.982
+    },
+    {
+     "text": "話す順に文を並べ、",
+     "role": "narration",
+     "offset": 3.752,
+     "duration": 1.858
+    },
+    {
+     "text": "矢印の向きを決めます。",
+     "role": "narration",
+     "offset": 5.93,
+     "duration": 1.731
+    },
+    {
+     "text": "声を録るのは一度です。",
+     "role": "narration",
+     "offset": 7.981,
+     "duration": 1.623
+    },
+    {
+     "text": "矢印の交差を減らして、図を描きます。",
+     "role": "narration",
+     "offset": 9.924,
+     "duration": 2.964
+    },
+    {
+     "text": "手描き版は、左から右へ。",
+     "role": "narration",
+     "offset": 13.209,
+     "duration": 2.088
+    },
+    {
+     "text": "札ならべ版は、上から下へ進みます。",
+     "role": "narration",
+     "offset": 15.617,
+     "duration": 2.903
+    }
+   ],
+   "slide_duration": 19.42
+  },
+  {
+   "id": "production_2",
+   "phrases": [
+    {
+     "text": "二本とも、声の間は同じでしょうか。",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 2.78
+    },
+    {
+     "text": "次は、矢印を目で追います。",
+     "role": "narration",
+     "offset": 3.55,
+     "duration": 2.297
+    },
+    {
+     "text": "言葉に合わせて図が出ていますか。",
+     "role": "narration",
+     "offset": 6.167,
+     "duration": 2.126
+    },
+    {
+     "text": "見づらければ、配置を変えてもう一度。",
+     "role": "narration",
+     "offset": 8.612,
+     "duration": 2.357
+    },
+    {
+     "text": "どちらも伝われば、完成です。",
+     "role": "narration",
+     "offset": 11.289,
+     "duration": 2.248
+    }
+   ],
+   "slide_duration": 14.437
+  }
+ ]
+}
