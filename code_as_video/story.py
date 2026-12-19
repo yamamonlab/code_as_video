@@ -60,6 +60,9 @@ def _graph(sc, path):
         raise ValueError(f'{path}.nodes: 項目を2〜{pages.MAX_NODES}個にする')
     if not isinstance(edges, list) or not edges:
         raise ValueError(f'{path}.edges: 矢印を1本以上書く')
+    # 自己参照を含め、向きのある異なる組は高々 n² 本。
+    if len(edges) > len(nodes) ** 2:
+        raise ValueError(f'{path}.edges: 矢印が多すぎる。重複や参照先を確かめる')
     ids, phrases = [], []
     for i, node in enumerate(nodes):
         where = f'{path}.nodes[{i}]'
@@ -121,7 +124,8 @@ def parse(raw):
     errors = check.base(q)
     if errors:
         raise ValueError('\n'.join(errors))
-    used = {sc['id'] for sc in q['scenes']}
+    # 大文字小文字を区別しないファイルシステムでも、新しい WAV の名前を衝突させない。
+    used = {sc['id'].lower() for sc in q['scenes']}
     q['scenes'] = [page for sc in q['scenes']
                    for page in (pages.split(sc, used) if sc['type'] == 'graph' else [sc])]
     return q

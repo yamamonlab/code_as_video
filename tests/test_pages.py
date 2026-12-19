@@ -6,7 +6,7 @@ from copy import deepcopy
 from pathlib import Path
 from unittest.mock import patch
 
-from code_as_video import ROOT, check, cli, relations, routes, story, styles, voice
+from code_as_video import ROOT, check, cli, pages, relations, routes, story, styles, voice
 from .test_engine import load, quiet
 from .test_feedback import arrows
 from .test_story import BOTH
@@ -92,6 +92,15 @@ class Pages(unittest.TestCase):
         self.assertEqual(list(routes.intersections(paths)), [(1, 2), (1, 2)])
         self.assertEqual(routes.route([], {}, {}, 1, (0, 1), 1), {})
 
+    def test_no_space_for_a_detour(self):
+        edges = [{'from': 'a', 'to': 'd'}, {'from': 'b', 'to': 'c'}]
+        boxes = {'a': (0, 0, 20, 20), 'b': (0, 40, 20, 60), 'c': (80, 0, 100, 20), 'd': (80, 40, 100, 60)}
+        straight = {0: ((20, 10), (80, 50)), 1: ((20, 50), (80, 10))}
+        # 迂回が任意なら直線を残し、必須なら分割を促す。従来の予約矩形リストも使える。
+        self.assertEqual(routes.route(edges, {}, boxes, 80, (0, 60), 10, straight=straight), {})
+        with self.assertRaisesRegex(relations.NoRoom, '余白'):
+            routes.route(edges, {0: 'skip'}, boxes, 80, (0, 60), 10, reserved=[])
+
     def test_large_cycles_and_long_chain(self):
         for length in (10, 64):
             raw = chain(length)
@@ -110,6 +119,16 @@ class Pages(unittest.TestCase):
                 self.assertEqual(voice.fingerprint(q), voice.fingerprint(src))
                 self.assertEqual(arrows(q['scenes'][-1])[-1]['at'], [len(pages[-1]['phrases']) - 1])
 
+    def test_large_network_only_draws_the_selected_windows_when_they_fit(self):
+        raw = chain(64)
+        sc = raw['scenes'][0]
+        sc['edges'] += [{'from': f'n{i}', 'to': f'n{i+2}'} for i in range(62)]
+        with patch.object(pages, '_check_fit', wraps=pages._check_fit) as probe:
+            result = story.parse(raw)['scenes']
+        self.assertEqual(len(result), 9)
+        self.assertEqual(probe.call_count, len(result))
+        self.assert_preserved(sc, result)
+
     def test_safe_ids_and_later_authored_scene(self):
         raw = chain(10)
         raw['scenes'][0]['id'] = 'x' * 64
@@ -118,6 +137,8 @@ class Pages(unittest.TestCase):
         self.assertEqual(src, story.parse(raw))
         self.assertEqual(check.base(src), [])
         self.assertEqual([s['id'][-2:] for s in src['scenes']], ['xx', '_3', '_4', '_2'])
+        raw['scenes'][-1]['id'] = raw['scenes'][-1]['id'].upper()
+        self.assertEqual(story.parse(raw)['scenes'][1]['id'], 'x' * 62 + '_3')
         self.assertNotIn('carry', src['scenes'][-1])
         self.assertTrue(src['scenes'][2]['headline'].endswith('3/3'))
 
@@ -140,6 +161,10 @@ class Pages(unittest.TestCase):
         for n in (1, 65):
             with self.assertRaisesRegex(ValueError, '2〜64'):
                 story.parse(chain(n))
+        raw = chain(2)
+        raw['scenes'][0]['edges'] *= 5
+        with self.assertRaisesRegex(ValueError, '矢印が多すぎる'):
+            story.parse(raw)
         with patch.object(relations, '_flow_rank', side_effect=AssertionError):
             with self.assertRaisesRegex(relations.NoRoom, '9項目'):
                 relations.layers(list(range(10)), [], 'test')

@@ -43,8 +43,8 @@ def _next_id(root, number, used):
     while True:
         suffix = f'_{number}'
         candidate = root[:64 - len(suffix)] + suffix
-        if candidate not in used:
-            used.add(candidate)
+        if candidate.lower() not in used:
+            used.add(candidate.lower())
             return candidate
         number += 1
 
