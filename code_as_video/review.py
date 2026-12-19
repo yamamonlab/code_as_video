@@ -64,6 +64,12 @@ def write(q, path):
             shown = _graph_rows(sc, connections_table)
             if 'columns' in sc:
                 kind = '関係表'
+                if 'break_at' in sc:
+                    kind = '2段の関係表'
+                    cols, cut = sc['columns'], sc['break_at']
+                    numbers = [sc['references'][c[0]]['number'] for c in cols]
+                    shown = (f'上段の終点 {numbers[0]:02}–{numbers[cut-1]:02}、'
+                             f'下段の終点 {numbers[cut]:02}–{numbers[-1]:02}<br>' + shown)
                 shown = f'{sc["page"]}/{sc["pages"]}（行が始点、列が終点）<br>' + shown
         else:   # graph の nodes か、ほかのスタイルの items
             shown = '、'.join(str(n.get('label') or n.get('text') or n.get('caption') or n.get('asset') or n.get('kind') or n.get('type'))

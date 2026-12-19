@@ -5,10 +5,12 @@ import unittest
 from collections import Counter
 from copy import deepcopy
 from pathlib import Path
+from unittest.mock import patch
+from xml.etree.ElementTree import fromstring
 
 from code_as_video import ROOT, check, cli, dense, review, story, styles, tables, voice
 from code_as_video.cues import Continuation
-from scripts.large_graph import example
+from scripts.large_graph import dispatch, example
 from styles import table
 from .test_connections import graph
 from .test_dense import complete
@@ -46,7 +48,13 @@ class Tables(unittest.TestCase):
             self.assertEqual(page['page'], i)
             self.assertEqual(isinstance(page, Continuation), not page['phrases'])
             self.assertLessEqual(len(page['rows']), 8)
-            self.assertLessEqual(len(page['columns']), 8)
+            if isinstance(page, tables.Wide):
+                top = page['break_at']
+                self.assertTrue(1 <= top <= 16)
+                self.assertTrue(1 <= len(page['columns']) - top <= 16)
+                self.assertTrue(all(len(c) == 1 for c in page['columns']))
+            else:
+                self.assertLessEqual(len(page['columns']), 8)
             for k, ref in page['references'].items():
                 self.assertIn(i, ref['shown'])
                 home = pages[ref['home'] - 1]
@@ -92,9 +100,123 @@ class Tables(unittest.TestCase):
         raw = example(64)
         for i, e in enumerate(raw['scenes'][0]['edges']):
             e['label'] = str(i % 64)
-        src = self.verify(raw)
+        self.assertEqual(len(self.verify(raw)['scenes']), 16)
+        # 2段の文字が小さすぎるときは8列表をそのまま使う。
+        with patch.dict(styles.load('fuda').tokens['table']['wide'], value=27):
+            src = self.verify(raw)
         self.assertEqual(len(src['scenes']), 64)
         self.assertTrue(all(len(s['edges']) == 64 for s in src['scenes']))
+
+    def test_every_label_is_distinct(self):
+        raw = dispatch()
+        labels = {e['label'] for e in raw['scenes'][0]['edges']}
+        self.assertEqual(len(labels), 4096)
+        self.assertTrue(all(len(label) == 3 for label in labels))
+        src = self.verify(raw)
+        self.assertEqual(len(src['scenes']), 16)
+        self.assertTrue(all(len(p['edges']) == 256 for p in src['scenes']))
+        self.assertEqual([len(s['phrases']) for s in src['scenes']], [8, 0] * 8)
+        seg = check.estimate_segments(src)
+        self.assertLess(sum(s['slide_duration'] for s in seg['slides']) + 15 * voice.V['scene_gap'], 190)
+        self.assertEqual([s['slide_duration'] for s in seg['slides'][1::2]], [9.6] * 8)
+        for name in DESIGNS:
+            q = story.project(src, name)
+            self.assertIn('000', screen_text(q, 0))
+            self.assertIn('FFF', screen_text(q, -1))
+            self.assertIn('予告 3枚目', screen_text(q, 0))
+            self.assertIn('再掲 1枚目', screen_text(q, 2))
+
+    def test_wide_markup_recovers_each_label_by_its_position(self):
+        raw = dispatch()
+        graph = raw['scenes'][0]
+        expected = Counter(map(signature, graph['edges']))
+        src = story.parse(raw)
+        for name in DESIGNS:
+            q = story.project(src, name)
+            found = Counter()
+            for i, (page, slide) in enumerate(zip(q['scenes'], check.estimate_segments(q)['slides'])):
+                html = styles.of(q).render_scene(q, page, slide, i)
+                doc = fromstring(html.replace(' data-no-timeline ', ' '))
+                bands = doc.findall('.//div[@class="mt-band"]')
+                self.assertEqual(len(bands), 2)
+                for j, band in enumerate(bands):
+                    dest = [int(b.text) for b in band.findall('.//b[@data-to]')]
+                    self.assertEqual(len(dest), 16)
+                    for row in band.findall('./div[@class="mt-row"]'):
+                        node = graph['nodes'][int(row[0][0].text) - 1]
+                        self.assertEqual(row[0][1].text, node['detail' if j else 'label'])
+                        for k, cell in zip(dest, row[1:], strict=True):
+                            found[node['id'], graph['nodes'][k - 1]['id'], cell.text] += 1
+            self.assertEqual(found, expected)
+
+    def test_dispatch_cli_and_script(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'video.json').write_text(json.dumps(dispatch()))
+            rc, report = quiet(cli.main, ['check', str(root), '--strict', *BOTH])
+            self.assertEqual(rc, 0, report)
+            self.assertIn('関係表 8行 上段16列・下段16列、矢印256本', report)
+            self.assertEqual(quiet(cli.main, ['script', str(root)])[0], 0)
+            script = (root / 'script.md').read_text()
+            self.assertEqual(script.count(' → '), 4096)
+            self.assertIn('上段の終点 33–48、下段の終点 49–64', script)
+            self.assertEqual(script.count('図の続き（読み上げなし）'), 8)
+
+    def test_uneven_bands_missing_labels_and_escaping(self):
+        raw = dispatch()
+        sc = raw['scenes'][0]
+        sc['nodes'] = sc['nodes'][:33]
+        ids = {node['id'] for node in sc['nodes']}
+        sc['edges'] = [e for e in sc['edges'] if e['from'] in ids and e['to'] in ids]
+        sc['nodes'][0].update(label='<b>', detail='&<>')
+        sc['edges'][0]['label'] = '<i>'
+        del sc['edges'][1]['label']
+        del sc['edges'][2]
+        sc['edges'].reverse()
+        src = self.verify(raw)
+        self.assertEqual(len(src['scenes']), 10)
+        for name in DESIGNS:
+            q = story.project(src, name)
+            seg = check.estimate_segments(q)['slides'][0]
+            html = styles.of(q).render_scene(q, q['scenes'][0], seg, 0)
+            for text in ('&lt;b&gt;', '&amp;&lt;&gt;', '&lt;i&gt;', '→</div>', 'class="mt-empty"'):
+                self.assertIn(text, html)
+            self.assertIn('09', screen_text(q, 0))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'script.md'
+            review.write(src, path)
+            self.assertEqual(path.read_text().count(' → '), len(sc['edges']))
+            self.assertIn('上段の終点 01–06、下段の終点 07–13', path.read_text())
+        with self.assertRaisesRegex(ValueError, '未知の項目'):
+            story.parse(dict(raw, scenes=[dict(sc, break_at=99)]))
+
+    def test_avoids_saving_one_page_at_the_expense_of_more_time(self):
+        # 17枚の通常表は続き9枚。2段の表は16枚だが続き8枚の合計時間が長い。
+        raw = example(64)
+        for i, edge in enumerate(raw['scenes'][0]['edges']):
+            if i < 64 or 512 <= i < 528:
+                edge['label'] = f'{i:03X}'
+        src = self.verify(raw)
+        self.assertEqual(len(src['scenes']), 17)
+        self.assertFalse(any(isinstance(s, tables.Wide) for s in src['scenes']))
+
+    def test_wide_fit_and_time_guards(self):
+        q = story.project(story.parse(dispatch()), 'rakugaki')
+        page = q['scenes'][0]
+        seg = check.estimate_segments(q)['slides'][0]
+        for k, v in [('value', 27), ('margin', 200), ('top', 140), ('source', 200)]:
+            tokens = deepcopy(styles.of(q).tokens)
+            tokens['table']['wide'][k] = v
+            self.assertTrue(table.issues(page, seg, tokens), k)
+        tokens = styles.of(q).tokens
+        self.assertTrue(table.issues(page, dict(seg, slide_duration=.4), tokens))
+        for bad in [dict(page, break_at=17), dict(page, count=10)]:
+            self.assertTrue(table.issues(tables.Wide(bad), seg, tokens))
+        page['rows'][0]['detail'] = '長' * 11
+        self.assertTrue(table.issues(page, seg, tokens))
+        page['rows'][0]['detail'] = '短'
+        page['rows'][0]['cells'].pop()
+        self.assertTrue(table.issues(page, seg, tokens))
 
     def test_range_cannot_swallow_a_gap_or_change_of_label(self):
         raw = complete(15, loops=True)

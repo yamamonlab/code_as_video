@@ -21,3 +21,20 @@
 .mt-dots i { width:.24em; height:.24em; margin-top:.14em; background:currentColor; border-radius:50%; }
 .mt-row>div { animation:mt-enter .32s ease-out both; animation-delay:var(--at); }
 @keyframes mt-enter { from { opacity:0; transform:translateY(.18em); } to {opacity:1; transform:translateY(0);} }
+
+/* 終点の多い表。上下に同じ始点を並べ、終点番号をマスの真上に固定する。 */
+.mt-wide { line-height:1.35; }
+.mt-band + .mt-band { margin-top:var(--mt-gutter); }
+.mt-wide .mt-guide,.mt-wide .mt-dest { gap:0; border-radius:.24em; }
+.mt-wide .mt-guide { border-width:2px; }
+.mt-wide .mt-row>div { border-width:1px; }
+.mt-wide .mt-dest>div { display:flex; width:100%; }
+.mt-wide .mt-dest b { flex:1; text-align:center; color:inherit; }
+.mt-wide .mt-dest strong { font-weight:normal; }
+.mt-wide .mt-row .mt-from { flex-direction:row; justify-content:flex-start; align-items:center;
+  padding-left:.3em; gap:.35em; border-radius:.23em; }
+.mt-wide .mt-from b { min-width:1.48em; text-align:center; color:inherit; }
+.mt-wide .mt-cell,.mt-wide .mt-empty { border-radius:.18em; }
+.mt-wide .mt-row::before { content:none; }
+.mt-wide .mt-row>div { animation:none; }
+.mt-wide .mt-row { animation:mt-enter .32s ease-out both; animation-delay:var(--at); }

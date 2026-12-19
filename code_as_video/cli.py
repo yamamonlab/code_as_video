@@ -204,7 +204,11 @@ def main(argv=None):
                     if 'references' in sc:
                         if 'columns' in sc:
                             role = f'読み上げ{len(sc["phrases"])}件' if sc['phrases'] else '図の続き（無音）'
-                            print(f'    {sc["id"]}  関係表 {len(sc["rows"])}行 {len(sc["columns"])}列、矢印{len(sc["edges"])}本、{role}')
+                            cols = len(sc['columns'])
+                            if 'break_at' in sc:
+                                cut = sc['break_at']
+                                cols = f'上段{cut}列・下段{cols-cut}'
+                            print(f'    {sc["id"]}  関係表 {len(sc["rows"])}行 {cols}列、矢印{len(sc["edges"])}本、{role}')
                             continue
                         future = len(sc['nodes']) - sc['carry'] - len(sc['phrases'])
                         speech = f'読み上げ{len(sc["phrases"])}件' if sc['phrases'] else '図の続き（無音）'

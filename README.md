@@ -71,21 +71,28 @@ python3 -m code_as_video all videos/duo --style rakugaki --style fuda
 
 同じ `graph` の書式で、特に密集した図は[関係表](docs/video-json.md#関係表)に自動で切り替わる。左の行が始点、上の列が終点。行ごとに読み上げ、複数の相手が同じ関係なら連番でまとめる。全ての接続は `script.md` で1本ずつ確認できる。
 
-検証用に24項目553本と64項目4,096本の台本を作れる。次は空のフォルダから無音で両方を書き出す例。各動画は台本のフォルダ内の `build/<スタイル>/demo.mp4` に出力される。
+64拠点の配送経路を例に、すべての矢印に異なる3桁のコードを付けた動画を作れる。1画面に始点8件、終点は上下に16件ずつ。4,096本を16場面で表示する。数字や色の読み方は[2段の関係表](docs/video-json.md#2段の関係表)を参照。
+
+| 入力 | 項目 | 矢印 | ラベル | 場面 | 各スタイルの動画 |
+|---|---:|---:|---|---:|---|
+| `24` | 24 | 553 | 4種類 | 9 | `demo.mp4` |
+| `64` | 64 | 4,096 | すべて同じ | 8 | `demo.mp4` |
+| `dispatch` | 64 | 4,096 | すべて異なる | 16 | `dispatch.mp4` |
+
+次の例は新しいフォルダに2つのスタイルで無音動画を作る。出力先は `videos/large-dispatch/build/<スタイル>/dispatch.mp4`。他の見本を試すときは `dispatch` を `24` または `64` に置き換える。
 
 ```bash
 mkdir -p videos
-for n in 24 64; do
-  dir="videos/large-$n"
-  mkdir "$dir" || continue
-  python3 scripts/large_graph.py "$n" > "$dir/video.json"
-  python3 -m code_as_video check "$dir" --strict --style rakugaki --style fuda
-  python3 -m code_as_video script "$dir"
+n=dispatch
+dir="videos/large-$n"
+mkdir "$dir" &&
+  python3 scripts/large_graph.py "$n" > "$dir/video.json" &&
+  python3 -m code_as_video check "$dir" --strict --style rakugaki --style fuda &&
+  python3 -m code_as_video script "$dir" &&
   python3 -m code_as_video all "$dir" --style rakugaki --style fuda --tts silent
-done
 ```
 
-24項目は4種類のラベルが混在して9場面。64項目は自分を含む全項目が同じラベルでつながるため8場面になる。項目数が同じでも、接続の違いによって場面数と再生時間が変わる。
+同じ64項目でも、同じ関係が連続すれば列をまとめられる。全ラベルが異なる場合は1本ずつ個別のマスで表示する。
 
 ## スタイル固有の台本で作る
 

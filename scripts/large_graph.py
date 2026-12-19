@@ -20,7 +20,24 @@ def example(size):
     return dict(format='story-v1', slug='demo', title='読み上げ順', scenes=[scene])
 
 
+def dispatch():
+    """架空の64拠点。自分自身を含むすべての配送先に異なる3桁のコードを振る。"""
+    raw = example(64)
+    raw.update(title='拠点別の配送コード', slug='dispatch')
+    sc = raw['scenes'][0]
+    sc.update(headline=raw['title'], id='routes')
+    districts = ('北浜', '月見', '若葉', '青山', '千鳥', '朝日', '南丘', '夕凪')
+    sites = ('駅前', '中央', '公園前', '市場前', '西口', '郵便局前', '市役所前', '東口')
+    for i, node in enumerate(sc['nodes']):
+        area = districts[i // 8]
+        node.update(label=f'{area}{i % 8 + 1}号', detail=f'{area}・{sites[i % 8]}', text=f'{i+1}番です。')
+    for i, edge in enumerate(sc['edges']):
+        edge['label'] = f'{i:03X}'
+    return raw
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('size', type=int, choices=(24, 64))
-    print(json.dumps(example(parser.parse_args().size), ensure_ascii=False, indent=2))
+    parser.add_argument('size', choices=('24', '64', 'dispatch'))
+    size = parser.parse_args().size
+    print(json.dumps(dispatch() if size == 'dispatch' else example(int(size)), ensure_ascii=False, indent=2))

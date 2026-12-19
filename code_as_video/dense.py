@@ -68,9 +68,15 @@ def _shorter(groups, pages, n):
     v = voice.V
     spoken = sum(bool(page['phrases']) for page in pages)
     saved = (n - spoken) * (v['head_pad'] + v['tail_pad'] - v['gap'])
-    saved += (len(groups) - len(pages)) * v['scene_gap']
+    saved += (len(groups) - spoken) * v['scene_gap']
     saved += (len(groups) - n) * Continuation.duration
-    return len(pages) < len(groups) and saved > (len(pages) - spoken) * tables.More.duration
+    return len(pages) < len(groups) and saved > _extra_time(pages)
+
+
+def _extra_time(pages):
+    # 続きの表示時間と、直前の場面からの間。通常表と2段の表で表示時間が異なる。
+    return sum(getattr(page, 'duration', tables.More.duration) + voice.V['scene_gap']
+               for page in pages if not page['phrases'])
 
 
 def _fits(pages):
@@ -89,6 +95,13 @@ def split(sc, indices, check_fit):
     # 1項目あたり入出力各3本を超える規模でも、続きの多い表は採用しない。
     if len(indices) > tables.SIDE and len(sc['edges']) > 6 * len(indices):
         compact = tables.split(sc, indices)
+        # 通常表が16枚を超えた場合だけ、同じ始点を上下に並べる案を試す。
+        # 両表とも読み上げる行のまとまりは同じ。差は続きの秒数と場面間の間だけ。
+        if len(compact) > 16:
+            wide = tables.split(sc, indices, wide=True)
+            if (len(wide) < len(compact) and _extra_time(wide) < _extra_time(compact)
+                    and _shorter(groups, wide, len(indices)) and _fits(wide)):
+                return wide
         if _shorter(groups, compact, len(indices)) and _fits(compact):
             return compact
     while True:

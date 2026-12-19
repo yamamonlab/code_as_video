@@ -14,6 +14,7 @@
 - `dense.split` で作る密集図では、各箱に通し番号 `number` が付き、中心の箱には `focus=True` が付く。中心には読み上げ時の `ordinal` と `total` を続きの場面にも渡す。全ての箱が `context=True` のときは、中心を含む全ての箱を時刻0に置き、矢印の `at` には秒数を使う。自分に戻る線だけを表示する場合は1段になる。
 - 関係表に対応するスタイルは `layout_table(page)` を実装する。組み込みの2つは `code_as_video.tables.project` を共有し、`styles/table.py` の描画と実寸検査、共通の `styles/table.css` とスタイルごとの配色を使う。表の共通寸法は `styles/table.json` から各スタイルの `TOKENS["table"]` に読み込む。行の `cells` は接続なしが `None`、ラベルなしの接続が空文字、その他は元のラベル。列の `first` と `last` は両端を含む原稿上の番号。1列にまとめるのは行ごとの関係がすべて同じ連番だけ。各矢印は分割後も `edges` に1回ずつ残す。
 - `tables.Table` は内部の関係表で、`tables.More` はその続き。続きは `Continuation` の一種で、6.4秒の間に行を順に見せる。検査用台本は `python3 scripts/large_graph.py 24` または `64` で作る。
+- `tables.Wide` は2段の表。`columns` と各行の `cells` を同じ `break_at` で上下に分ける。1段に最大16列を並べ、各マスは1本の矢印を表す。上段と下段で行の番号と登場時刻が一致し、終点の説明先が変わる場所で見出しを分ける。寸法は `styles/table.json` の `wide` でそろえる。`tables.WideMore` は9.6秒の続き。`python3 scripts/large_graph.py dispatch` で全ラベルが異なる例を出力できる。
 - 図だけを見せる場面は `cues.Continuation` として扱う。入力JSONからは作れない内部形式で、`phrases` は空の配列になる。見積もり、音声の記録、録音ロックの検査は同じ表示時間を使う。通常の台本の句や音声は追加しない。
 - `relations.detours(layers, edges)` は戻り・自己参照（`back`）と段を飛び越す線（`skip`）を矢印の添字で返す。`routes.route` に補足文を含む各項目の矩形、段の間隔、外周で使える範囲、文字サイズを渡すと、折れ線の点列とラベルの位置が得られる。縦に進む図では `vertical=True` を指定し、矩形を段の進む方向、同じ段に並ぶ方向の順で渡す。`straight` に直線の両端（画面上の座標）、`reserved` に直線のラベルの矩形（各項目と同じ軸順）を矢印番号別に渡すと、直線も交差の削減対象になる。返り値には迂回に変わった直線も含まれる。点とラベルの位置は画面上の `[x, y]`。
 
