@@ -1,10 +1,33 @@
 # 拡張のしかた
 
-足せる所は5つ。どれも「1か所に登録する」形にしてある。足したら `tests/` に例を1つ加え、`npm test` を通す。
+いちばん大きな足し方は、スタイル（見た目と部品のひとそろい）を足すこと（0）。いまあるスタイルの中に足すなら 1 から 5。どれも「1か所に登録する」形にしてある。足したら `tests/` に例を1つ加え、`npm test` を通す。
+
+## 0. スタイルを足す
+
+スタイルは `styles/<名前>/` のフォルダ1つ。土台（`code_as_video/`）は声、画像、組み立て、書き出しを受け持ち、スタイルは「場面の HTML を作る」ことだけを受け持つ。台本に `"style": "<名前>"` と書くと切り替わる（書かなければ `rakugaki`）。
+
+```
+styles/<名前>/
+  __init__.py      空でよい
+  scenes.py        TOKENS、CSS、render_scene（要る）。EXAMPLES（new で写す見本。あれば）
+  tokens.json      canvas（width / height / fps）と font（書体の一覧）。色や大きさもここに
+  <名前>.css       動き。CSS の @keyframes と calc(var(--scene-start) + N秒) だけ
+  check.py         check(q) と shape(q)（あれば。台本の点検）、quality / density / DENSE / BIG（あれば。合格の基準）
+  DESIGN.md        見た目の決まりと、その理由
+  examples/        見本（video.json、voice.lock.json、自作の画像なら assets/）
+```
+
+`render_scene(q, sc, seg, idx)` は、場面1つの `<section class="slide" id="…" data-start="{{START}}" data-duration="{{DUR}}" style="--scene-start:{{START}}s;…">` を返す。`seg` は声の実測（句ごとの `offset` と `duration`）で、時刻はここから決める。画像は土台が `assets.json` の名前を道筋に直してから渡す（`src`、`img`、縦横比 `_aspect`）。
+
+`check.py` が無いスタイルでも、土台が名前・句の形を確かめ、見積もりの時刻で実際に組んでみて、組めなければ止める。HTML に入る字は、組むときに必ず置き換える（`&`、`<`、`>`、`"`、`'`）。数を入れる所は `check.py` で数だと確かめる。
+
+リポジトリの外にスタイルを置くこともできる。そのフォルダの親を環境変数 `CODE_AS_VIDEO_STYLES` に書く（`:` 区切りで複数）。使えるスタイルは `python3 -m code_as_video styles` で見られる。
+
+ここからは、らくがき図解（`styles/rakugaki/`）を例にする。札ならべ（`styles/fuda/`）でも、`ITEMS` に関数を登録する同じ形。
 
 ## 1. 部品を足す（箱や人のほかの絵）
 
-`rakugaki/scenes.py` に関数を書き、`NODES` に登録する。
+`styles/rakugaki/scenes.py` に関数を書き、`NODES` に登録する。
 
 ```python
 def node_cloud(st, n, t):
@@ -21,15 +44,15 @@ NODES['cloud'] = node_cloud
 
 決まりは3つ。時刻 `t` は場面の頭からの秒で受け取る。`st.seen()` を必ず呼ぶ。範囲 `(x, y, w, h)` を返す。
 
-絵の出し方は、ふくらんで出るなら `popped()`、線を引いて出るなら `drawn()`、字を打つなら `st.typed()`。形は `rakugaki/sketch.py` の関数（`box`、`ellipse`、`line`、`arrow`、`stick`、`check` など）で作る。
+絵の出し方は、ふくらんで出るなら `popped()`、線を引いて出るなら `drawn()`、字を打つなら `st.typed()`。形は `styles/rakugaki/sketch.py` の関数（`box`、`ellipse`、`line`、`arrow`、`stick`、`check` など）で作る。
 
 ## 2. 場面の型を足す
 
-`scene_xxx(q, sc, st, idx)` を書き、`SCENES` に登録する。`rakugaki/check.py` に、その型の確かめを足す。たとえば「年表」「2つを比べる」「全体図に戻ってチェックを付ける」。
+`scene_xxx(q, sc, st, idx)` を書き、`SCENES` に登録する。`styles/rakugaki/check.py` に、その型の確かめを足す。たとえば「年表」「2つを比べる」「全体図に戻ってチェックを付ける」。
 
 ## 3. 状態を足す
 
-`rakugaki/scenes.py` の `state()` に分岐を足し、`rakugaki/check.py` の `STATES` に名前を足す。
+`styles/rakugaki/scenes.py` の `state()` に分岐を足し、`styles/rakugaki/check.py` の `STATES` に名前を足す。
 
 ## 4. 声の道具を足す
 
@@ -38,7 +61,7 @@ NODES['cloud'] = node_cloud
 WAV を1つ書き出せるコマンドなら、そのまま使える。
 
 ```bash
-python3 -m rakugaki voice <フォルダ> --tts command \
+python3 -m code_as_video voice <フォルダ> --tts command \
   --tts-opt cmd="mytts --text {text} --speed {speed} --out {out}"
 ```
 
@@ -46,7 +69,7 @@ python3 -m rakugaki voice <フォルダ> --tts command \
 
 ### プロバイダを書く
 
-`rakugaki/tts/` にファイルを置き、`rakugaki/tts/__init__.py` の `get()` と `PROVIDERS` に登録する。
+`code_as_video/tts/` にファイルを置き、`code_as_video/tts/__init__.py` の `get()` と `PROVIDERS` に登録する。
 
 ```python
 class MyTTS:
@@ -63,9 +86,9 @@ API の鍵が要る道具は、鍵を環境変数から読む。鍵をコード�
 
 ## 5. 見た目を変える
 
-`design-system/tokens.json` を直す。色の役、字の大きさ、線の太さ、マス目、カメラ、声の間がここにある。書体を替えるときは `font` の `family` と `file` を替え、TTF を `.cache/fonts/` に置く。動きの速さや形は `design-system/rakugaki-video.css`。
+`styles/rakugaki/tokens.json` を直す。色の役、字の大きさ、線の太さ、マス目、カメラがここにある（句の間と速さは、どのスタイルでも同じなので `code_as_video/voice.json`）。書体を替えるときは `font` の `family` と `file` を替え、TTF を `.cache/fonts/` に置く。配る見本で使う書体は、`scripts/fetch_fonts.py` と `versions.lock.json` にも足す。動きの速さや形は `styles/rakugaki/rakugaki.css`。
 
-変えたら `design-system/DESIGN.md` の表も直す。
+変えたら `styles/rakugaki/DESIGN.md` の表も直す。
 
 ## 守ること
 

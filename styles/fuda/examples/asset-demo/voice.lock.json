@@ -1,0 +1,73 @@
+{
+ "provider": "kokoro-onnx v1.0 jm_kumo",
+ "script": "cf75edea0ed5184522bfab085a21b411322da440dfaafaa19482695801d66208",
+ "scene_gap": 0.4,
+ "slides": [
+  {
+   "id": "s01",
+   "phrases": [
+    {
+     "text": "会社が違っても、",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 1.506
+    },
+    {
+     "text": "アルファ、ベータ、ガンマ。",
+     "role": "narration",
+     "offset": 2.276,
+     "duration": 1.391
+    },
+    {
+     "text": "中で動いているしくみは、同じです。",
+     "role": "narration",
+     "offset": 3.987,
+     "duration": 2.693
+    }
+   ],
+   "slide_duration": 7.58
+  },
+  {
+   "id": "s02",
+   "phrases": [
+    {
+     "text": "この方法を考えたのは、ある研究者です。",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 3.568
+    },
+    {
+     "text": "小さな研究室から、始まりました。",
+     "role": "narration",
+     "offset": 4.338,
+     "duration": 2.895
+    }
+   ],
+   "slide_duration": 8.132
+  },
+  {
+   "id": "s03",
+   "phrases": [
+    {
+     "text": "その考えは、一本の論文になりました。",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 3.441
+    },
+    {
+     "text": "題名は、次の語を当てる方法。",
+     "role": "narration",
+     "offset": 4.211,
+     "duration": 2.354
+    },
+    {
+     "text": "図を見ると、この方法がいちばん当たります。",
+     "role": "narration",
+     "offset": 6.885,
+     "duration": 3.324
+    }
+   ],
+   "slide_duration": 11.109
+  }
+ ]
+}

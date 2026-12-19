@@ -1,9 +1,10 @@
 {
-  "note": "同じ動画を作るために固定している版。scripts/fetch_fonts.py と fetch_kokoro.sh が取得時に照合し、python3 -m rakugaki doctor が手元の版と比べる。",
+  "note": "同じ動画を作るために固定している版。scripts/fetch_fonts.py と fetch_kokoro.sh が取得時に照合し、python3 -m code_as_video doctor が手元の版と比べる。",
   "fonts": {
     "@excalidraw/excalidraw@0.18.1": { "tarball_sha256": "b280d4b364b65cba264c5aa4e7435cc2ce6421eabbbef9765a56997a0fadf534", "makes": "Excalifont-Regular.ttf" },
     "@fontsource/xiaolai@5.2.1": { "tarball_sha256": "04c4b769f37b818bedb800d1b3b225afc49972cc142f7913b1ca4356b65650e6", "makes": "Xiaolai-Regular.ttf" },
-    "ShipporiMincho-SemiBold.ttf": { "sha256": "bc7925544894a91466449adb73c6d943f50c3e53eb1c74d0673fe2dbafcd4d2d" }
+    "ShipporiMincho-SemiBold.ttf": { "sha256": "bc7925544894a91466449adb73c6d943f50c3e53eb1c74d0673fe2dbafcd4d2d" },
+    "ZenKakuGothicNew-Black.ttf": { "sha256": "795819a979184981842994d8f4eb9e14ce443d687bd5e731d6ca67ded8f92261" }
   },
   "voice": {
     "provider": "kokoro-onnx v1.0 jm_kumo",

@@ -18,6 +18,6 @@ jobs:
         run: python3 -m unittest discover -s tests -t . -v
       - name: 見本が合格の基準を満たすこと（密度・重なり・収まり）
         run: |
-          for d in examples/*/; do
-            python3 -m rakugaki check "$d" --strict
+          for d in styles/*/examples/*/; do
+            python3 -m code_as_video check "$d" --strict
           done

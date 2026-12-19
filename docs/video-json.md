@@ -2,9 +2,11 @@
 
 動画1本は、フォルダ1つと `video.json` 1つ。秒数を書く所はない。出る時刻は「どの句の、どの語で出るか」で決め、長さは録った声から測る。
 
+`slug`、`title`、`scenes`、場面の `id` と `phrases` は、どのスタイルでも同じ。場面の中の部品の書き方はスタイルごとに違う。この文書はらくがき図解（既定）のもの。札ならべ図解は [styles/fuda/DESIGN.md](../styles/fuda/DESIGN.md) と、見本 `styles/fuda/examples/`。本物の画像の取り込み（`assets.json`）は、どのスタイルでも [assets.md](assets.md)。
+
 ## 全体
 
-解説の動画は、`slug`、`title`、`scenes` があれば作れる（見本は `examples/dns-no-shikumi/`）。
+解説の動画は、`slug`、`title`、`scenes` があれば作れる（見本は `styles/rakugaki/examples/dns-no-shikumi/`）。
 
 ```json
 {
@@ -15,7 +17,7 @@
 }
 ```
 
-人物の言葉を引用する動画は、`person` と `quote` を足す（見本は `examples/yozan-nasebanaru/`）。
+人物の言葉を引用する動画は、`person` と `quote` を足す（見本は `styles/rakugaki/examples/yozan-nasebanaru/`）。
 
 ```json
 {
@@ -35,9 +37,10 @@
 | 項目 | 意味 |
 |---|---|
 | `slug` | 動画のファイル名になる名前。英数字と `-` `_` だけ（先頭は英数字、64字まで）。場面の `id` も同じ決まり |
+| `style` | 見た目（`rakugaki` か `fuda`。書かなければ `rakugaki`）。`python3 -m code_as_video styles` で一覧 |
 | `sources` | 内容の根拠にした資料の名前の配列（任意）。台本の確認表に出る |
 | `person`、`quote` | 人物の言葉を引用する場面（`type` が `quote`）を使うときだけ書く。解説だけの動画には要らない |
-| `person.portrait` | 肖像を使うなら `{ "file": "portrait.jpg" }`。画像は動画のフォルダの `assets/` に置く。なければ `null` |
+| `person.portrait` | 肖像を使うなら `{ "asset": "assets.json の名前" }`（か `{ "file": "portrait.jpg" }`）。画像は動画のフォルダの `assets/` に置く。なければ `null` |
 | `quote.lines` | 画面に出す引用。1行が1要素。原文のまま書く |
 | `quote.circle` | 要の語。`line` 行目の `text` にマーカーと楕円を付け、`note` を手書きで添える |
 | `quote.source` | 出典。引用を使うなら必ず書く |
@@ -82,7 +85,7 @@
 
 | kind | 見た目 | 項目 |
 |---|---|---|
-| `box` | 色の箱と字 | `label`、`fill`（色の役）、`icon`（箱の中の小さな絵。`server`、`db`、`doc`、`globe`、`clock`、`book`）、`sub`（箱の下の小さい字）、`slot_at`（先に点線の空き枠を出す時刻）、`w`、`h`、`size` |
+| `box` | 色の箱と字 | `label`、`fill`（色の役）、`icon`（箱の中の小さな絵。`server`、`db`、`doc`、`globe`、`clock`、`book`）、`img`（`icon` の代わりに本物のロゴ。`assets.json` の名前）、`sub`（箱の下の小さい字）、`slot_at`（先に点線の空き枠を出す時刻）、`w`、`h`、`size` |
 | `stick` | 棒人間 | `label`、`pose`（`stand`、`hand`、`walk`、`sit`）、`h` |
 | `pile` | 積み上がる札 | `items`（札の字の配列）、`fill`、`every`（1枚ごとの間隔の秒）、`label` |
 | `counter` | 数え上がる数字 | `to`（目的の数）、`unit`、`fill`、`label`、`dur` |
@@ -92,8 +95,11 @@
 | `note` | 手書きの注。部品へ曲がった矢印が伸びる | `label`、`to`（指す部品の `id`。この注より前に書く）、`fill`、`size` |
 | `text` | 枠のない手書きの字 | `label`、`fill`、`size` |
 | `cite` | 原文の引用（活字の札） | `label`、`source`、`w` |
+| `image` | 本物の画像（ロゴ、人の写真、紙面、画面） | `asset`（`assets.json` の名前）、`shape`（`card` 手描きの枠の白い札 / `circle` 丸い枠 / `cutout` 切り抜きのまま）、`w`（高さは縦横比から。`h` で決めてもよい）、`tilt`、`label`、`size` |
 
-`fill` は blue、green、yellow、red、purple、orange、gray、white。使い分けは `design-system/DESIGN.md`。
+本物の画像を入れる所の決め方、`assets.json` の書き方、出典の扱いは [assets.md](assets.md)。
+
+`fill` は blue、green、yellow、red、purple、orange、gray、white。使い分けは `styles/rakugaki/DESIGN.md`。
 
 ## 矢印（edges）
 
@@ -124,12 +130,12 @@
 - 1つの図を、場面を変えずに育てる。場面を変えると図が白紙に戻るので、話のまとまり1つを1場面（20 秒から 40 秒、句は 5 個から 10 個）にする
 - 1句につき、部品か矢印か状態の変化を 2 つから 4 つ出す
 - 箱には、小さな絵（`icon`）と下の字（`sub`）を付ける。やりとりは `chip` で見せ、言い足したいことは `note` で書き込む
-- 要素の数え方は、箱とその字を別に数える（`python3 -m rakugaki check` が場面ごとに出す）
+- 要素の数え方は、箱とその字を別に数える（`python3 -m code_as_video check` が場面ごとに出す）
 
 ## 確かめ方
 
 ```bash
-python3 -m rakugaki check <動画のフォルダ> --strict
+python3 -m code_as_video check <動画のフォルダ> --strict
 ```
 
 語が句にない、部品の名前が違う、出典がない、といった誤りを全部ならべて返す。`--strict` を付けると、合格の基準（どの場面も 10 秒あたり 15 個以上、いちばん濃い場面は 40 個以上、重なりなし、画面に収まる）も判定し、届かなければ失敗にする。基準のくわしい説明は `docs/reproducibility.md`。

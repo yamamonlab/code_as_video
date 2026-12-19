@@ -1,0 +1,8 @@
+{
+  "alpha": { "file": "assets/alpha-logo.svg", "kind": "logo", "what": "架空の会社 Alpha のロゴ", "source": "自作（架空の会社）", "credit": "code-as-video", "license": "自作。自由に使える" },
+  "beta": { "file": "assets/beta-logo.svg", "kind": "logo", "what": "架空の会社 Beta のロゴ", "source": "自作（架空の会社）", "credit": "code-as-video", "license": "自作。自由に使える" },
+  "gamma": { "file": "assets/gamma-logo.svg", "kind": "logo", "what": "架空の会社 Gamma のロゴ", "source": "自作（架空の会社）", "credit": "code-as-video", "license": "自作。自由に使える" },
+  "researcher": { "file": "assets/researcher.svg", "kind": "person", "what": "架空の研究者の切り抜き", "source": "自作（架空の人物）", "credit": "code-as-video", "license": "自作。自由に使える" },
+  "lab": { "file": "assets/lab-photo.svg", "kind": "photo", "what": "架空の研究室の写真", "source": "自作", "credit": "code-as-video", "license": "自作。自由に使える" },
+  "paper": { "file": "assets/paper-page.svg", "kind": "document", "what": "架空の論文の1ページ目", "source": "自作（架空の論文）", "credit": "code-as-video", "license": "自作。自由に使える" }
+}

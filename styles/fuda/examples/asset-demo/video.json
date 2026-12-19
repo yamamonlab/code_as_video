@@ -1,0 +1,53 @@
+{
+  "slug": "asset-demo",
+  "style": "fuda",
+  "title": "本物の画像を取り込む見本",
+  "scenes": [
+    { "id": "s01", "ground": "paper",
+      "phrases": [
+        { "text": "会社が違っても、", "tts": "かいしゃが ちがっても、" },
+        { "text": "アルファ、ベータ、ガンマ。", "tts": "アルファ、ベータ、ガンマ。" },
+        { "text": "中で動いているしくみは、同じです。", "tts": "なかで うごいている しくみは、おなじです。" }
+      ],
+      "items": [
+        { "type": "row", "id": "m", "y": 180, "size": 64, "cards": [
+            { "id": "a", "text": "Alpha", "img": "alpha", "at": [1, "アルファ"] },
+            { "id": "b", "text": "Beta", "img": "beta", "at": [1, "ベータ"] },
+            { "id": "c", "text": "Gamma", "img": "gamma", "at": [1, "ガンマ"] } ],
+          "states": [ { "card": "c", "state": "accent", "at": [2, "しくみ"] } ] },
+        { "type": "logo", "id": "box", "x": 160, "y": 520, "w": 600, "h": 300, "asset": "alpha", "label": "Alpha", "size": 70, "img_h": 100, "at": [0, "会社"] },
+        { "type": "arrow", "from": [780, 670], "to": [930, 670], "bend": -18, "at": [2, "中で"] },
+        { "type": "panel", "id": "p", "x": 960, "y": 470, "w": 820, "h": 400, "at": [2, "中で", 0.2],
+          "cands": [ { "id": "c1", "text": "Alpha", "img": "alpha", "pct": 41 },
+                     { "id": "c2", "text": "Beta", "img": "beta", "pct": 33 },
+                     { "id": "c3", "text": "Gamma", "img": "gamma", "pct": 26 } ],
+          "win": { "cand": "c1", "at": [2, "同じ", 0] } },
+        { "type": "word", "text": "同じしくみ", "x": 1840, "y": 930, "size": 100, "at": [2, "同じ"] }
+      ] },
+    { "id": "s02", "ground": "accent",
+      "phrases": [
+        { "text": "この方法を考えたのは、ある研究者です。", "tts": "この ほうほうを かんがえたのは、ある けんきゅうしゃです。" },
+        { "text": "小さな研究室から、始まりました。", "tts": "ちいさな けんきゅうしつから、はじまりました。" }
+      ],
+      "items": [
+        { "type": "image", "id": "who", "asset": "researcher", "shape": "sticker", "x": 1260, "y": 170, "w": 420, "tilt": -3, "caption": "研究者（例）", "caption_size": 48, "at": [0, "研究者"] },
+        { "type": "image", "id": "lab", "asset": "lab", "shape": "sticker", "x": 200, "y": 240, "w": 640, "tilt": 2, "enter": "rise", "caption": "研究室（例）", "caption_size": 44, "at": [1, "研究室"] },
+        { "type": "big", "text": "はじまり", "cx": 760, "y": 760, "size": 150, "accent_first": 0, "at": [1, "始まり"] }
+      ] },
+    { "id": "s03", "ground": "paper",
+      "phrases": [
+        { "text": "その考えは、一本の論文になりました。", "tts": "その かんがえは、いっぽんの ろんぶんに なりました。" },
+        { "text": "題名は、次の語を当てる方法。", "tts": "だいめいは、つぎの ごを あてる ほうほう。" },
+        { "text": "図を見ると、この方法がいちばん当たります。", "tts": "ずを みると、この ほうほうが いちばん あたります。" }
+      ],
+      "items": [
+        { "type": "image", "id": "paper", "asset": "paper", "x": 200, "y": 150, "w": 560, "tilt": -2, "at": [0, "論文"],
+          "marks": [ { "at": [1, "題名"], "box": [0.06, 0.07, 0.88, 0.06] },
+                     { "at": [2, "いちばん"], "box": [0.54, 0.70, 0.075, 0.18] } ],
+          "zoom": { "at": [2, "図"], "to": [0.5, 0.8, 2.1], "dur": 1.4 } },
+        { "type": "lead", "text": "論文の題名", "cx": 1330, "y": 260, "size": 64, "at": [1, "題名"] },
+        { "type": "big", "text": "次の語を当てる", "cx": 1330, "y": 380, "size": 110, "accent_first": 2, "at": [1, "次の語"] },
+        { "type": "word", "text": "いちばん当たる", "x": 1800, "y": 760, "size": 96, "at": [2, "いちばん"] }
+      ] }
+  ]
+}

@@ -1,0 +1,144 @@
+{
+ "provider": "kokoro-onnx v1.0 jm_kumo",
+ "scene_gap": 0.4,
+ "slides": [
+  {
+   "id": "s01",
+   "phrases": [
+    {
+     "text": "ひらがなを打つと、漢字に変わる。",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 2.357
+    },
+    {
+     "text": "毎日使う、この変換。",
+     "role": "narration",
+     "offset": 3.127,
+     "duration": 1.751
+    },
+    {
+     "text": "どうやって、正しい漢字を選んでいるのでしょうか。",
+     "role": "narration",
+     "offset": 5.199,
+     "duration": 3.372
+    }
+   ],
+   "slide_duration": 9.471
+  },
+  {
+   "id": "s02",
+   "phrases": [
+    {
+     "text": "まず、打ったひらがなを、",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 1.702
+    },
+    {
+     "text": "言葉のまとまりに区切ります。",
+     "role": "narration",
+     "offset": 2.472,
+     "duration": 2.533
+    },
+    {
+     "text": "きょう、は、いい、てんき。",
+     "role": "narration",
+     "offset": 5.324,
+     "duration": 1.188
+    },
+    {
+     "text": "区切り方が変われば、意味も変わります。",
+     "role": "narration",
+     "offset": 6.833,
+     "duration": 3.29
+    }
+   ],
+   "slide_duration": 11.023
+  },
+  {
+   "id": "s03",
+   "phrases": [
+    {
+     "text": "次に、辞書を引きます。",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 1.787
+    },
+    {
+     "text": "てんき、と読む言葉は、ひとつではありません。",
+     "role": "narration",
+     "offset": 2.557,
+     "duration": 3.439
+    },
+    {
+     "text": "天気、転機、転記。",
+     "role": "narration",
+     "offset": 6.316,
+     "duration": 1.444
+    },
+    {
+     "text": "同じ読みの候補が、いくつも出てきます。",
+     "role": "narration",
+     "offset": 8.08,
+     "duration": 3.267
+    }
+   ],
+   "slide_duration": 12.247
+  },
+  {
+   "id": "s04",
+   "phrases": [
+    {
+     "text": "最後に、前後の言葉を見ます。",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 2.429
+    },
+    {
+     "text": "いい、のあとに続きやすいのは、どれか。",
+     "role": "narration",
+     "offset": 3.199,
+     "duration": 2.808
+    },
+    {
+     "text": "たくさんの文章から数えた、つながりやすさで点数をつけます。",
+     "role": "narration",
+     "offset": 6.326,
+     "duration": 5.138
+    },
+    {
+     "text": "いちばん高い天気が、選ばれます。",
+     "role": "narration",
+     "offset": 11.784,
+     "duration": 2.565
+    }
+   ],
+   "slide_duration": 15.25
+  },
+  {
+   "id": "s05",
+   "phrases": [
+    {
+     "text": "区切る。候補を出す。文脈で選ぶ。",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 2.968
+    },
+    {
+     "text": "この三つを、一瞬でこなしています。",
+     "role": "narration",
+     "offset": 3.738,
+     "duration": 2.761
+    },
+    {
+     "text": "変換は、小さな予測の積み重ねです。",
+     "role": "narration",
+     "offset": 6.819,
+     "duration": 3.384
+    }
+   ],
+   "slide_duration": 11.103
+  }
+ ]
+}

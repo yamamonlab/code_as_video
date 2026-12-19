@@ -1,6 +1,6 @@
 {
-  "design-system": {
-    "sha256": "bb5d9186d37e1a95cb5171380e44e8999767e7669fa3ffaf25dc480a838068d4"
+  "style": {
+    "sha256": "810bab363ba1c9653e2493a0d908893c6eb52f2532b0a809f899f60be7a86dae"
   },
   "dns-no-shikumi": {
     "voice": "kokoro-onnx v1.0 jm_kumo",
