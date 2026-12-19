@@ -16,6 +16,7 @@
 """
 import argparse
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -67,21 +68,34 @@ def _new(proj, style, like):
 
 def _frames(build, slug):
     """場面ごとに、途中（6割の所）と終わりのコマを取り出し、12場面ずつ並べる。"""
+    from .check import NAME
+
     mp4 = build / f'{slug}.mp4'
     timing = json.loads((build / 'timing.json').read_text(encoding='utf-8'))
     out = build / 'frames'
+    if out.is_symlink():
+        raise ValueError('コマの出力先 frames にシンボリックリンクは使えない')
     out.mkdir(exist_ok=True)
+
+    def target(name):
+        path = out / name
+        if path.is_symlink():
+            raise ValueError(f'確認用のコマ {name} にシンボリックリンクは使えない')
+        return path
+
     shots = []
     for s in timing['slides']:
+        if not isinstance(s.get('id'), str) or not NAME.fullmatch(s['id']):
+            raise ValueError('timing.json の場面の id が不正です')
         for name, t in (('mid', s['start'] + s['duration'] * 0.6), ('end', s['start'] + s['duration'] - 0.5)):
-            f = out / f'{s["id"]}_{name}.png'
+            f = target(f'{s["id"]}_{name}.png')
             subprocess.check_call(['ffmpeg', '-v', 'error', '-y', '-ss', f'{t:.2f}', '-i', str(mp4), '-frames:v', '1', str(f)])
             shots.append(f)
     # 数百場面になっても同時に開く画像数と出力の高さを一定以下に保つ。
     sheets = []
     for start in range(0, len(shots), 24):
         group = shots[start:start + 24]
-        dest = out / ('sheet.png' if not sheets else f'sheet_{len(sheets) + 1}.png')
+        dest = target('sheet.png' if not sheets else f'sheet_{len(sheets) + 1}.png')
         ins = [a for f in group for a in ('-i', str(f))]
         scale = ''.join(f'[{i}]scale=960:-1[v{i}];' for i in range(len(group)))
         inputs = ''.join(f'[v{i}]' for i in range(len(group)))
@@ -89,6 +103,12 @@ def _frames(build, slug):
         stack = f'{scale}{inputs}xstack=inputs={len(group)}:layout={layout}'
         subprocess.check_call(['ffmpeg', '-v', 'error', '-y', *ins, '-filter_complex', stack, str(dest)])
         sheets.append(dest)
+    # 短く作り直したときは、書き出し成功後に前回の番号付き一覧だけを片付ける。
+    current = set(sheets)
+    for path in out.glob('sheet_*.png'):
+        if (path not in current and re.fullmatch(r'sheet_(?:[2-9]|[1-9][0-9]+)\.png', path.name)
+                and not path.is_symlink() and path.is_file()):
+            path.unlink()
     return sheets
 
 
@@ -268,6 +288,11 @@ def main(argv=None):
             if not shutil.which('ffmpeg'):
                 print('NG  ffmpeg がない', file=sys.stderr)
                 return 1
-            for sheet in _frames(build, q['slug']):
+            try:
+                sheets = _frames(build, q['slug'])
+            except ValueError as e:
+                print(f'NG  {e}', file=sys.stderr)
+                return 1
+            for sheet in sheets:
                 print(f'OK  {sheet}（場面ごとの途中と終わり。目で見て、重なり・はみ出し・誤字を確かめる）')
     return 0

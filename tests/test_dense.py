@@ -187,6 +187,15 @@ class Dense(unittest.TestCase):
         self.assertEqual(result[1]['references']['n0']['home'], 1)
         self.assertCountEqual([e for page in result for e in page['edges']], g['edges'])
 
+    def test_complete_graph_at_the_limit_preserves_every_arrow(self):
+        raw = complete(64, loops=True)
+        src = story.parse(raw)['scenes']
+        self.assertEqual([p['text'] for page in src for p in page['phrases']],
+                         [n['text'] for n in raw['scenes'][0]['nodes']])
+        self.assertCountEqual([(e['from'], e['to'], e['label']) for page in src for e in page['edges']],
+                              [(e['from'], e['to'], e['label']) for e in raw['scenes'][0]['edges']])
+        self.assertTrue(all(1 <= len(page['edges']) <= 7 for page in src))
+
     def test_large_graph_and_contact_sheets_are_bounded(self):
         raw = complete(64, loops=True)
         indices = {n['id']: i for i, n in enumerate(raw['scenes'][0]['nodes'])}
@@ -202,3 +211,47 @@ class Dense(unittest.TestCase):
                 sheets = cli._frames(build, 'demo')
             self.assertEqual([p.name for p in sheets], ['sheet.png', 'sheet_2.png', 'sheet_3.png'])
             self.assertEqual([cmd.args[0].count('-i') for cmd in run.call_args_list[-3:]], [24, 24, 2])
+
+    def test_shorter_rerun_removes_only_obsolete_sheets_after_success(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            build = Path(tmp)
+            times = [dict(id=f'page{i}', start=i * 3, duration=3) for i in range(25)]
+            timing = build / 'timing.json'
+            timing.write_text(json.dumps(dict(slides=times)))
+            with patch('code_as_video.cli.subprocess.check_call', side_effect=lambda cmd: Path(cmd[-1]).touch()):
+                sheets = cli._frames(build, 'demo')
+                out = build / 'frames'
+                extras = [out / n for n in ('sheet_notes.png', 'sheet_2_mid.png', 'sheet_04.png')]
+                for path in extras:
+                    path.touch()
+                timing.write_text(json.dumps(dict(slides=times[:1])))
+                with patch('code_as_video.cli.subprocess.check_call', side_effect=OSError):
+                    with self.assertRaises(OSError):
+                        cli._frames(build, 'demo')
+                self.assertTrue(all(s.exists() for s in sheets))
+                self.assertEqual(cli._frames(build, 'demo'), sheets[:1])
+                self.assertTrue(all(s.is_file() for s in [sheets[0], *extras]))
+                self.assertFalse(any(s.exists() for s in sheets[1:]))
+
+    def test_frames_reject_external_paths_and_symlinks(self):
+        with tempfile.TemporaryDirectory() as tmp, patch('code_as_video.cli.subprocess.check_call') as run:
+            proj = Path(tmp) / 'demo'
+            self.assertEqual(quiet(cli.main, ['new', str(proj), '--like', 'dense'])[0], 0)
+            build = proj / 'build/rakugaki'
+            build.mkdir(parents=True)
+            (build / 'demo.mp4').touch()
+            timing = build / 'timing.json'
+            timing.write_text(json.dumps(dict(slides=[dict(id='../outside', start=0, duration=3)])))
+            rc, msg = quiet(cli.main, ['frames', str(proj), '--style', 'rakugaki'])
+            self.assertEqual(rc, 1)
+            self.assertIn('timing.json', msg)
+            timing.write_text(json.dumps(dict(slides=[dict(id='post', start=0, duration=3)])))
+            out = build / 'frames'
+            (out / 'post_mid.png').symlink_to(proj / 'video.json')
+            with self.assertRaisesRegex(ValueError, 'シンボリックリンク'):
+                cli._frames(build, 'demo')
+            out.rename(build / 'original')
+            out.symlink_to(build / 'original', target_is_directory=True)
+            with self.assertRaisesRegex(ValueError, 'シンボリックリンク'):
+                cli._frames(build, 'demo')
+            run.assert_not_called()
