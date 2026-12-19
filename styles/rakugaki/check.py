@@ -5,7 +5,7 @@ from code_as_video.check import NAME, _at, _cue, _num, estimate_segments, names 
 
 from code_as_video.cues import timing_issues
 
-from .scenes import NODES, PAL, SCENES
+from .scenes import NODES, PAL, SCENES, quote_matches
 from .sketch import ICONS
 
 CROWD_MAX = 24
@@ -49,8 +49,21 @@ def _people(q, errs):
             errs.append('quote.circle は { "line": 行の番号, "text": "語", "note": "添える字" }。line は lines の中の行')
 
 
+NODE_FIELDS = {
+    'box': 'label sub icon img fill w h size slot_at _aspect _alpha',
+    'stick': 'label pose h',
+    'pile': 'items fill every label',
+    'counter': 'to unit fill label dur',
+    'chip': 'label fill size',
+    'crowd': 'n cols label every h dx dy',
+    'bar': 'to label unit fill w dur',
+    'note': 'label to fill size bend',
+    'text': 'label fill size',
+    'cite': 'label source w',
+    'image': 'asset src shape w h tilt label size _aspect _alpha _kind',
+}
 FIELDS = {
-    'nodes': set('id kind pos label sub unit icon fill source color to tilt items n pose img asset src _aspect _alpha _kind shape bend at slot_at'.split()) | set(SIZES),
+    'nodes': {'id', 'kind', 'pos', 'at'},
     'edges': set('from to at label color bend flow dash'.split()),
     'states': set('node to at cross'.split()),
 }
@@ -95,7 +108,13 @@ def shape(q):
         for kind in ('nodes', 'edges', 'states'):
             for i, n in enumerate(sc.get(kind, [])):
                 w = f'{sid}.{kind}[{i}]'
-                for key in n.keys() - FIELDS[kind]:
+                allowed = FIELDS[kind]
+                if kind == 'nodes':
+                    if not isinstance(n.get('kind'), str) or n['kind'] not in NODES:
+                        errs.append(f'{w}: kind は {" / ".join(NODES)} のどれか')
+                        continue
+                    allowed = allowed.union(NODE_FIELDS[n['kind']].split())
+                for key in n.keys() - allowed:
                     errs.append(f'{w}: 未知の項目 {key}')
                 if kind == 'nodes' and not (isinstance(n.get('id'), str) and NAME.fullmatch(n['id'])):
                     errs.append(f'{w}: id は英数字と - _ の名前にする（HTML の id に入るため）')
@@ -166,9 +185,10 @@ def check(q):
         if sc['type'] == 'quote':
             if any(k in sc for k in FIELDS):
                 errs.append(f'{sid}: quote では nodes・edges・states は使えない')
-            n = sum(1 for p in ph if p.get('role') == 'quote')
-            if n == 0:
+            if not any(p.get('role') == 'quote' for p in ph):
                 errs.append(f'{sid}: quote の場面には role が "quote" の句が要る')
+            elif quote.get('lines') and not quote_matches(quote['lines'], ph):
+                errs.append(f'{sid}: quote.lines と引用の句の text を行ごとにそろえる（読み方は tts に書く）')
             _at(errs, f'{sid}.person_at', sc.get('person_at'), ph)
             continue
         if 'person_at' in sc:
@@ -176,8 +196,6 @@ def check(q):
         nodes = {}
         for n in sc.get('nodes', []):
             w = f'{sid}.nodes.{n.get("id", "?")}'
-            if n.get('kind') not in NODES:
-                errs.append(f'{w}: kind は {" / ".join(NODES)} のどれか')
             if 'fill' in n and n['fill'] not in PAL:
                 errs.append(f'{w}: fill は {" / ".join(PAL)} のどれか')
             need = {'box': 'label', 'chip': 'label', 'note': 'label', 'text': 'label', 'cite': 'label', 'pile': 'items', 'crowd': 'n', 'bar': 'to', 'counter': 'to', 'image': 'asset'}.get(n.get('kind'))

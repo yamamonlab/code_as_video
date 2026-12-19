@@ -541,13 +541,20 @@ def render_scene(q, sc, seg, idx):
 
 
 
+def quote_matches(lines, phrases):
+    # 句読点、引用符と空白の違いは読み上げ用の区切りとして扱う。
+    def normalize(text):
+        return re.sub(r'[\s、。,.！？!?「」『』]', '', text)
+    return [normalize(s) for s in lines] == [normalize(p['text']) for p in phrases if p.get('role') == 'quote']
+
+
 def layout_issues(q, sc, seg, idx=0):
     """組んだ場面の、部品どうしの重なりと、カメラに収まらない広がりを文で返す。"""
     st = Stage(sc['id'], seg['phrases'], seg['slide_duration'])
     if sc.get('type') == 'quote':
         lines = q['quote']['lines']
-        if len(lines) != sum(p.get('role') == 'quote' for p in st.ph):
-            return [f'{st.sid}: 引用の行数と読み上げる句の数をそろえる']
+        if not quote_matches(lines, st.ph):
+            return [f'{st.sid}: 引用の文と読み上げる句を行ごとにそろえる']
         scene_quote(q, sc, st, idx)
         width = max(x1 for _, _, _, x1, _ in st.items) - min(x0 for _, x0, *_ in st.items)
         height = max(y1 for *_, y1 in st.items) - min(y0 for _, _, y0, *_ in st.items)

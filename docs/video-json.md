@@ -41,7 +41,7 @@
 | `sources` | 内容の根拠にした資料の名前の配列（任意）。台本の確認表に出る |
 | `person`、`quote` | 人物の言葉を引用する場面（`type` が `quote`）を使うときだけ書く。解説だけの動画には要らない |
 | `person.portrait` | 肖像を使うなら `{ "asset": "assets.json の名前" }`（か `{ "file": "portrait.jpg" }`）。画像は動画のフォルダの `assets/` に置く。なければ `null` |
-| `quote.lines` | 画面に出す引用。1行が1要素。原文のまま書く。行ごとに1つずつ `role: "quote"` の句を用意する |
+| `quote.lines` | 画面に出す引用。1行が1要素。原文のまま書く。行ごとに1つずつ `role: "quote"` の句を用意する。句の `text` は空白や句読点を除いてその行と一致させる |
 | `quote.circle` | 要の語。`line` 行目の `text` にマーカーと楕円を付け、`note` を手書きで添える |
 | `quote.source` | 出典。引用を使うなら必ず書く |
 | `quote.attribution` | `"sourced"`（出典で確かめられる）か `"traditional"`（伝承。「伝」の印が付く） |

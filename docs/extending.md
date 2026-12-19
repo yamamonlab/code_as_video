@@ -23,7 +23,7 @@ styles/<名前>/
 
 リポジトリの外にスタイルを置くこともできる。そのフォルダの親を環境変数 `CODE_AS_VIDEO_STYLES` に書く（`:` 区切りで複数）。使えるスタイルは `python3 -m code_as_video styles` で見られる。
 
-見本の自作素材も `new` で写す場合は、`scenes.py` の `EXAMPLE_ASSETS` に見本の型ごとのファイル名を列挙する（例 `{"explainer": ("dict-icon.svg",)}`）。部品に新しい項目を足したら、そのスタイルの `check.py` の `FIELDS` と値の検査も更新する。
+見本の自作素材も `new` で写す場合は、`scenes.py` の `EXAMPLE_ASSETS` に見本の型ごとのファイル名を列挙する（例 `{"explainer": ("dict-icon.svg",)}`）。部品に新しい項目を足したら、そのスタイルの `check.py` の `FIELDS`（らくがき図解の部品は `NODE_FIELDS`）と値の検査も更新する。
 
 ここからは、らくがき図解（`styles/rakugaki/`）を例にする。札ならべ（`styles/fuda/`）でも、`ITEMS` に関数を登録する同じ形。
 

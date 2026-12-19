@@ -19,24 +19,56 @@ NUMS = ('x', 'y', 'w', 'h', 'cx', 'size', 'tilt', 'dur', 'inset', 'img_h', 'img_
 CUES = ('at', 'out', 'bar_at', 'step_at', 'until')
 TEXTS = ('text', 'label', 'caption', 'sub', 'note', 'step', 'accent')
 REFS = ('id', 'card', 'cand', 'row', 'asset')
-FIELDS = set(NUMS + CUES + TEXTS + REFS) | ENUMS.keys() | set(
-    'type ground items cards states cands win bars from to box img src zoom marks num lift _aspect _alpha _kind'.split())
+FIELDS = {
+    'scene': 'ground step step_at items',
+    'row': 'y cx size cards states',
+    'panel': 'x y w h size row_h cands bar_x bars bar_at stagger win note',
+    'image': 'x y w h asset src shape tilt zoom marks caption caption_size enter _aspect _alpha _kind',
+    'logo': 'x y w h asset src label size img_h inset _aspect _alpha _kind',
+    'box': 'x y w h label small size',
+    'fly': 'from to text size',
+    'arcs': 'from to max_h',
+    'arrow': 'from to bend accent',
+    'word': 'x y size text anchor',
+    'pill': 'x y size text to',
+    'big': 'cx y size text accent_first',
+    'lead': 'cx y size text',
+    'mini': 'x y w h num text size',
+    'num': 'x y size text accent',
+    'cards': 'id text img img_w sub at out _aspect _alpha',
+    'states': 'card state at until',
+    'cands': 'id text img img_w at pct _aspect _alpha',
+    'win': 'cand at',
+    'to': 'card at w lift accent',
+    'zoom': 'at to dur',
+    'marks': 'at box',
+}
 LIMIT = 10000
 NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,127}')   # 部品の名前（列の札は「列.札」）
 
 
-def _walk(errs, where, v, ph):
+def _walk(errs, where, v, ph, group="scene"):
     if isinstance(v, list):
         for i, x in enumerate(v):
-            _walk(errs, f'{where}[{i}]', x, ph)
+            _walk(errs, f'{where}[{i}]', x, ph, group)
         return
     if not isinstance(v, dict):
         if not (v is None or isinstance(v, (str, bool)) or _num(v) and abs(v) <= LIMIT):
             errs.append(f'{where}: 値は字か数にする（数は ±{LIMIT} まで）')
         return
+    if group == 'items':
+        ty = v.get('type')
+        if not isinstance(ty, str) or ty not in ITEMS:
+            errs.append(f'{where}: type は {" / ".join(ITEMS)} のどれか')
+            return
+        allowed = {'type', 'id', 'out', *FIELDS[ty].split()}
+        if ty != 'arcs':
+            allowed.add('at')
+    else:
+        allowed = set(FIELDS.get(group, '').split())
     for k, x in v.items():
         w = f'{where}.{k}'
-        if k not in FIELDS:
+        if k not in allowed:
             errs.append(f'{w}: 未知の項目')
         elif k in NUMS and not (_num(x) and abs(x) <= LIMIT):
             errs.append(f'{w}: 数にする')
@@ -55,10 +87,8 @@ def _walk(errs, where, v, ph):
             errs.append(f'{w}: 英数字と - _ の名前にする')
         elif k in ENUMS and x not in ENUMS[k]:
             errs.append(f'{w}: {" / ".join(ENUMS[k])} のどれか')
-        elif k == 'type' and isinstance(v.get('type'), str) and where.endswith(']') and '.items[' in where and x not in ITEMS:
-            errs.append(f'{w}: type は {" / ".join(ITEMS)} のどれか')
         elif k in ('from', 'to') and isinstance(x, list) and x and all(isinstance(n, dict) for n in x):
-            _walk(errs, w, x, ph)   # arcs の to: 弧の並び
+            _walk(errs, w, x, ph, k)   # arcs の to: 弧の並び
         elif k in ('from', 'to') and not (isinstance(x, str) and NAME.fullmatch(x)
                                           or isinstance(x, list) and 2 <= len(x) <= 3 and all(_num(n) and abs(n) <= LIMIT for n in x)):
             errs.append(f'{w}: 部品の名前か、数の並び [横, 縦] にする')
@@ -67,7 +97,7 @@ def _walk(errs, where, v, ph):
         elif k in ('img', 'src') and not (isinstance(x, str) and x):
             errs.append(f'{w}: 画像の名前か、assets/ の道筋にする')
         else:
-            _walk(errs, w, x, ph)
+            _walk(errs, w, x, ph, k)
 
 
 def check(q):
@@ -88,8 +118,6 @@ def check(q):
                 if it['id'] in ids:
                     errs.append(f'{sid}.items[{i}]: id が重なっている')
                 ids.add(it['id'])
-            if not isinstance(it.get('type'), str) or it.get('type') not in ITEMS:
-                errs.append(f'{sid}.items[{i}]: type は {" / ".join(ITEMS)} のどれか')
         _walk(errs, sid, {k: v for k, v in sc.items() if k not in ('id', 'phrases')}, sc['phrases'])
     if errs:
         return errs

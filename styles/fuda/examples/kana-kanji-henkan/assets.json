@@ -1,0 +1,10 @@
+{
+  "dict-icon": {
+    "file": "assets/dict-icon.svg",
+    "kind": "icon",
+    "what": "辞書を表す本のアイコン",
+    "source": "code-as-video の自作見本（kana-kanji-henkan）",
+    "credit": "code-as-video",
+    "license": "リポジトリの MIT License に従う"
+  }
+}

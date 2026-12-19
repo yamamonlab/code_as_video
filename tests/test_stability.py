@@ -20,6 +20,8 @@ class Production(unittest.TestCase):
                 rc, log = quiet(cli.main, ['check', path, '--strict'])
                 self.assertEqual(rc, 0, log)
                 self.assertIn('合格', log)
+                if style == 'rakugaki':
+                    self.assertTrue(voice.matches(load(Path(path) / voice.LOCK), load(Path(path) / 'video.json')))
 
     def test_build_rejects_stale_voice_before_touching_output(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -93,11 +95,33 @@ class Production(unittest.TestCase):
 
     def test_cue_reference_errors(self):
         q = load(DNS / 'video.json')
-        q['scenes'][0]['nodes'][0]['slot_at'] = [100]
+        q['scenes'][0]['nodes'][1]['slot_at'] = [100]
         self.assertIn('slot_at', ' '.join(check.check(q)))
         q = load(KANA / 'video.json')
         q['scenes'][0]['items'][0]['cards'][0]['until'] = [-1]
         self.assertIn('until', ' '.join(check.check(q)))
+
+    def test_misplaced_fields(self):
+        for key in ('bars', 'box'):
+            q = load(KANA / 'video.json')
+            row = q['scenes'][0]['items'][0]
+            if key == 'bars':
+                row[key] = True
+            else:
+                row['cards'][0][key] = [0, 0, 1, 1]
+            self.assertIn(key, ' '.join(check.check(q)))
+        q = load(DNS / 'video.json')
+        q['scenes'][0]['nodes'][0]['slot_at'] = [0]
+        self.assertIn('slot_at', ' '.join(check.check(q)))
+
+    def test_example_icon_credit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'demo'
+            self.assertEqual(quiet(cli.main, ['new', str(path), '--style', 'fuda'])[0], 0)
+            self.assertEqual(quiet(cli.main, ['script', str(path)])[0], 0)
+            table = (path / 'script.md').read_text()
+            self.assertIn('自作見本', table)
+            self.assertIn('MIT License', table)
 
     def test_recheck_after_recording(self):
         q = load(DNS / 'video.json')
@@ -108,6 +132,13 @@ class Production(unittest.TestCase):
         seg['slides'][0]['slide_duration'] -= .3
         self.assertTrue(voice.matches(seg, q))
         self.assertTrue(any('時刻' in e for e in check.quality(q, seg)))
+
+    def test_quote_text_matches_narration(self):
+        q = load(DNS.parent / 'yozan-nasebanaru/video.json')
+        self.assertEqual(check.check(q), [])
+        q['quote']['lines'][0] = '別の言葉'
+        self.assertIn('quote.lines', ' '.join(check.check(q)))
+        self.assertTrue(check.quality(q))
 
     def test_fuda_golden(self):
         from scripts.update_golden import fuda_snapshot

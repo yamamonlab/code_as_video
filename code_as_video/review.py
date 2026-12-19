@@ -28,7 +28,10 @@ def write(q, path):
         else:   # graph の nodes か、ほかのスタイルの items
             shown = '、'.join(str(n.get('label') or n.get('text') or n.get('caption') or n.get('asset') or n.get('kind') or n.get('type'))
                              for n in sc.get('nodes', sc.get('items', [])))
-        out.append(f'| {sc["id"]} | {kind} | {sc.get("headline", "")} | {said} | {shown} |')
+        heading = sc.get('headline', '')
+        if kind == 'fuda':
+            heading = next((it.get('text', '') for it in sc.get('items', []) if it.get('type') in ('word', 'big')), '')
+        out.append(f'| {sc["id"]} | {kind} | {heading} | {said} | {shown} |')
     rows = assets.table(q, path.parent)
     if rows:
         out += ['', '## 使う画像', '', *rows]
