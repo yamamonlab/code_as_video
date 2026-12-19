@@ -2,6 +2,7 @@
 
 命令:
   new     見本を写して、新しい動画のフォルダを作る（--style でスタイル、--like で見本の型を選ぶ）
+  共通台本は new --like process で作り、all などで --style を繰り返して同時に選べる。
   styles  使えるスタイルと、その見本の型をならべる
   check   video.json を確かめる。--strict を付けると、合格の基準（密度・重なり・収まり。基準のあるスタイルだけ）も判定する
   script  人が読む台本 script.md を書く
@@ -20,14 +21,22 @@ import subprocess
 import sys
 from pathlib import Path
 
+
 def _new(proj, style, like):
-    from . import styles, voice
+    from . import ROOT, story, styles, voice
     from .check import NAME
-    st = styles.load(style)
-    like = like or next(iter(st.examples), None)
-    if like not in st.examples:
-        print(f'NG  スタイル {st.name} の見本の型は {" / ".join(st.examples) or "（なし）"}', file=sys.stderr)
-        return 1
+    common = like == 'process' and style is None
+    if common:
+        src = ROOT / 'examples' / 'process'
+        files = ()
+    else:
+        st = styles.load(style)
+        like = like or next(iter(st.examples), None)
+        if like not in st.examples:
+            print(f'NG  スタイル {st.name} の見本の型は {" / ".join(st.examples) or "（なし）"}', file=sys.stderr)
+            return 1
+        src = st.folder / 'examples' / st.examples[like]
+        files = getattr(st.scenes, 'EXAMPLE_ASSETS', {}).get(like, ())
     if not NAME.fullmatch(proj.name):
         print(f'NG  フォルダの名前「{proj.name}」は英数字と - _ だけにする（先頭は英数字、64字まで。動画のファイル名になる）', file=sys.stderr)
         return 1
@@ -35,25 +44,24 @@ def _new(proj, style, like):
         print(f'NG  {proj} にはもう中身がある', file=sys.stderr)
         return 1
     proj.mkdir(parents=True, exist_ok=True)
-    src = st.folder / 'examples' / st.examples[like]
     q = json.loads((src / 'video.json').read_text(encoding='utf-8'))
     q['slug'] = proj.name
-    if st.name != styles.DEFAULT:
+    if not common and st.name != styles.DEFAULT:
         q['style'] = st.name
     (proj / 'video.json').write_text(json.dumps(q, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     if (src / 'assets.json').exists():
         shutil.copy(src / 'assets.json', proj / 'assets.json')
     lock = src / voice.LOCK
-    if lock.is_file() and voice.matches(json.loads(lock.read_text(encoding='utf-8')), q):
+    if lock.is_file() and voice.matches(json.loads(lock.read_text(encoding='utf-8')), story.parse(q) if common else q):
         shutil.copy(lock, proj / voice.LOCK)
     # 同梱して再配布できると宣言された見本素材だけを写す。
-    for name in getattr(st.scenes, 'EXAMPLE_ASSETS', {}).get(like, ()):
+    for name in files:
         path = src / 'assets' / name
         if Path(name).name != name or path.is_symlink() or not path.is_file():
             raise ValueError(f'見本の素材が不正です（{name}）')
         (proj / 'assets').mkdir(exist_ok=True)
         shutil.copy(path, proj / 'assets' / name)
-    print(f'OK  {proj / "video.json"}（{st.name} の見本 {st.examples[like]} の写し。中身を書き換える）')
+    print(f'OK  {proj / "video.json"}（{src.name} の見本の写し。中身を書き換える）')
     return 0
 
 
@@ -79,11 +87,55 @@ def _frames(build, slug):
     return out / 'sheet.png', rows
 
 
+def _gate(q, proj, seg, stop):
+    from . import assets, check
+    dense, big_ = check.gates(q)
+    if not check.has_quality(q):
+        print('注意 このスタイルには、合格の基準（密度・重なり）がまだない。コマを目で見て確かめる')
+        return 0
+    bad = check.quality(assets.resolve(q, proj), seg)   # 画像の縦横比も入れて組む
+    rows = check.density(q, seg)
+    for sid, m, d, per in rows:
+        print(f'    {sid}: 要素 {m} 個 / {d} 秒{"" if seg else "（見積もり）"} = 10秒あたり {per}')
+    for b in bad:
+        print(('NG  ' if stop else '注意 ') + b, file=sys.stderr if stop else sys.stdout)
+    if not bad:
+        detail = f'、図は10秒あたり {dense} 以上、濃い場面 {big_} 個以上' if dense and rows else ''
+        print(f'OK  合格の基準（時刻・配置{detail}）')
+    return 1 if bad and stop else 0
+
+
+def _record(a, q, proj, build):
+    from . import tts, voice
+    try:
+        opts = dict(o.split('=', 1) for o in a.tts_opt)
+        prov = tts.get(a.tts, **opts)
+    except ValueError as e:
+        print(f'NG  {e}', file=sys.stderr)
+        return None
+    try:
+        seg = voice.record(q, build, prov)
+    finally:
+        getattr(prov, 'close', lambda: None)()
+    print(f'OK  声 {seg["provider"]}: ' + ' '.join(f'{s["id"]}={s["slide_duration"]}s' for s in seg['slides']))
+    lock = proj / voice.LOCK
+    if a.tts != 'silent':
+        if lock.exists() and not a.update_lock and voice.matches(json.loads(lock.read_text(encoding='utf-8')), q):
+            d = voice.drift(seg, json.loads(lock.read_text(encoding='utf-8')))
+            big = {k: v for k, v in d.items() if abs(v) > 0.3}
+            print(('注意 記録（voice.lock.json）と長さが違う場面: ' + ' '.join(f'{k}{v:+}秒' for k, v in big.items())
+                   + '。台本か声を変えたなら --update-lock で記録を更新する') if big else 'OK  声の長さは記録（voice.lock.json）と同じ（差 0.3 秒以内）')
+        else:
+            voice.write_lock(proj, seg)
+            print(f'OK  {lock}（声の時刻の記録。Git に入れる）')
+    return seg
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog='code_as_video', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('command', choices=['new', 'check', 'script', 'voice', 'build', 'render', 'frames', 'all', 'assets', 'styles', 'doctor'])
     ap.add_argument('project', nargs='?', help='video.json があるフォルダ')
-    ap.add_argument('--style', default=None, help='new で使うスタイル（既定 rakugaki。python3 -m code_as_video styles で一覧）')
+    ap.add_argument('--style', action='append', default=[], help='new のスタイル、または共通台本の出力先（複数指定可）（既定 rakugaki。python3 -m code_as_video styles で一覧）')
     ap.add_argument('--like', default=None, help='new で写す見本の型（rakugaki なら explainer / quote）')
     ap.add_argument('--strict', action='store_true', help='check で、合格の基準に届かなければ失敗にする')
     ap.add_argument('--draft', action='store_true', help='all で、基準に届かなくても先へ進む。build で、まだ無い画像を点線の枠にする')
@@ -102,6 +154,7 @@ def main(argv=None):
         return 1 if any(m == '違う' for m, _ in rows) else 0
     if a.command == 'styles':
         from . import styles
+        print('共通台本   new --like process（all で --style を複数指定可）')
         for name in styles.available():
             st = styles.load(name)
             print(f'{name:<10} 見本: ' + ('、'.join(f'{k}（{v}）' for k, v in st.examples.items()) or 'なし')
@@ -109,47 +162,41 @@ def main(argv=None):
         return 0
     if not a.project:
         ap.error('動画のフォルダを書く')
-    from . import assemble, assets, check, review, render, tts, voice
+    from . import assemble, assets, check, review, render, story, styles, voice
     proj = Path(a.project)
-    if a.command == 'new':
-        return _new(proj, a.style, a.like)
-    q = json.loads((proj / 'video.json').read_text(encoding='utf-8'))
-    bad = check.shape(q)   # 名前と型とスタイルは、どの命令でも先に確かめる（ファイル名と HTML に入るため）
-    if bad:
-        print('\n'.join('NG  ' + e for e in bad), file=sys.stderr)
+    shared = proj / 'build'
+    try:
+        if a.command == 'new':
+            if len(a.style) > 1:
+                raise ValueError('new は1種類だけ指定する。共通台本は --like process で作り、all でスタイルを選ぶ')
+            return _new(proj, a.style[0] if a.style else None, a.like)
+        raw = json.loads((proj / 'video.json').read_text(encoding='utf-8'))
+        if isinstance(raw, dict) and 'format' in raw:
+            source = story.parse(raw)
+            names = a.style or [styles.DEFAULT]
+            if len(names) != len(set(names)) or '' in names:
+                raise ValueError('--style に空の名前や重複がある')
+            variants = [(story.project(source, name), shared / name) for name in names]
+        else:
+            source = raw
+            if a.style and (not isinstance(raw, dict) or a.style != [raw.get('style', styles.DEFAULT)]):
+                raise ValueError('この台本のスタイルは固定。複数のスタイルには new --like process を使う')
+            variants = [(source, shared)]
+    except ValueError as e:
+        print(f'NG  {e}', file=sys.stderr)
         return 1
-    build = proj / 'build'
-    steps = ['check', 'script', 'voice', 'build', 'render', 'frames'] if a.command == 'all' else [a.command]
-    dense, big_ = check.gates(q)   # 合格の基準（基準のないスタイルでは None）
+
     strict = a.strict or (a.command == 'all' and not a.draft)
-
-    def gate(seg, stop):
-        """合格の基準を判定して表示する。stop が真なら、届かないとき 1 を返す。"""
-        if not check.has_quality(q):
-            print('注意 このスタイルには、合格の基準（密度・重なり）がまだない。コマを目で見て確かめる')
-            return 0
-        bad = check.quality(assets.resolve(q, proj), seg)   # 画像の縦横比も入れて組む
-        rows = check.density(q, seg)
-        for sid, m, d, per in rows:
-            print(f'    {sid}: 要素 {m} 個 / {d} 秒{"" if seg else "（見積もり）"} = 10秒あたり {per}')
-        for b in bad:
-            print(('NG  ' if stop else '注意 ') + b, file=sys.stderr if stop else sys.stdout)
-        if not bad:
-            detail = f'、図は10秒あたり {dense} 以上、濃い場面 {big_} 個以上' if dense and rows else ''
-            print(f'OK  合格の基準（時刻・配置{detail}）')
-        return 1 if bad and stop else 0
-
-    if a.command == 'assets':
-        lines, errs, warns = assets.report(q, proj)
-        print('\n'.join(lines))
-        for w in warns:
-            print('注意 ' + w)
-        for e in errs:
-            print('NG  ' + e, file=sys.stderr)
-        return 1 if errs else 0
-
-    for step in steps:
-        if step == 'check' or a.command == 'build':   # 画像の一覧は、どのスタイルでも確かめる
+    for q, build in variants:
+        if build != shared:
+            print(f'[{q["style"]}]')
+        errors = check.shape(q)
+        if not errors and a.command in ('check', 'voice', 'build', 'all'):
+            errors = check.check(q)
+        if errors:
+            print('\n'.join('NG  ' + e for e in errors), file=sys.stderr)
+            return 1
+        if a.command in ('check', 'build', 'all'):
             errs, warns = assets.problems(q, proj)
             miss = [w for w in warns if 'まだ無い' in w]
             for w in warns:
@@ -158,54 +205,53 @@ def main(argv=None):
                 print('NG  ' + e, file=sys.stderr)
             if errs or (strict and miss):
                 return 1
-        if step == 'check' or a.command in ('voice', 'build'):
-            errs = check.check(q)
-            if errs:
-                print('\n'.join('NG  ' + e for e in errs), file=sys.stderr)
+        if a.command in ('check', 'all'):
+            print(f'OK  {proj / "video.json"}（{len(q["scenes"])} 場面）')
+            if _gate(q, proj, voice.load_timing(proj, q), strict):
                 return 1
-            if step == 'check':
-                print(f'OK  {proj / "video.json"}（{len(q["scenes"])} 場面）')
-                if gate(voice.load_timing(proj, q), strict):
+
+    if a.command == 'assets':
+        lines, errs, warns = assets.report(source, proj)
+        print('\n'.join(lines))
+        for w in warns:
+            print('注意 ' + w)
+        for e in errs:
+            print('NG  ' + e, file=sys.stderr)
+        return 1 if errs else 0
+
+    if a.command in ('script', 'all'):
+        review.write(source, proj / 'script.md')
+        print(f'OK  {proj / "script.md"}')
+    if a.command in ('voice', 'all'):
+        seg = _record(a, source, proj, shared)
+        if seg is None:
+            return 1
+        if a.command == 'all':
+            for q, build in variants:
+                if build != shared:
+                    print(f'[{q["style"]}]')
+                if _gate(q, proj, seg, strict):
                     return 1
-        if step == 'script':
-            review.write(q, proj / 'script.md')
-            print(f'OK  {proj / "script.md"}')
-        if step == 'voice':
-            opts = dict(o.split('=', 1) for o in a.tts_opt)
-            try:
-                prov = tts.get(a.tts, **opts)
-            except ValueError as e:
-                print(f'NG  {e}', file=sys.stderr)
-                return 1
-            try:
-                seg = voice.record(q, build, prov)
-            finally:
-                getattr(prov, 'close', lambda: None)()
-            print(f'OK  声 {seg["provider"]}: ' + ' '.join(f'{s["id"]}={s["slide_duration"]}s' for s in seg['slides']))
-            lock = proj / voice.LOCK
-            if a.tts != 'silent':
-                if lock.exists() and not a.update_lock and voice.matches(json.loads(lock.read_text(encoding='utf-8')), q):
-                    d = voice.drift(seg, json.loads(lock.read_text(encoding='utf-8')))
-                    big = {k: v for k, v in d.items() if abs(v) > 0.3}
-                    print(('注意 記録（voice.lock.json）と長さが違う場面: ' + ' '.join(f'{k}{v:+}秒' for k, v in big.items())
-                           + '。台本か声を変えたなら --update-lock で記録を更新する') if big else 'OK  声の長さは記録（voice.lock.json）と同じ（差 0.3 秒以内）')
-                else:
-                    voice.write_lock(proj, seg)
-                    print(f'OK  {lock}（声の時刻の記録。Git に入れる）')
-            if a.command == 'all' and gate(seg, strict):   # 実測でもう一度判定する
-                return 1
-        if step == 'build':
+
+    for q, build in variants:
+        if a.command in ('build', 'all'):
             kw = {'font_dir': a.font_dir} if a.font_dir else {}
             try:
-                total = assemble.assemble(q, build, draft=a.draft, **kw)
+                total = assemble.assemble(q, build, draft=a.draft, recording_dir=shared, **kw)
             except (ValueError, FileNotFoundError) as e:
                 print(f'NG  {e}', file=sys.stderr)
                 return 1
             print(f'OK  {build / "video" / "index.html"}（{total:.1f} 秒）')
-        if step == 'render':
+        if a.command in ('render', 'all'):
+            if not (build / 'video/index.html').is_file():
+                print(f'NG  {build} の下に場面がない。先に build を実行する', file=sys.stderr)
+                return 1
             out = render.render(build, build / f'{q["slug"]}.mp4', lint=not a.no_lint)
             print(f'OK  {out}')
-        if step == 'frames':
+        if a.command in ('frames', 'all'):
+            if not (build / 'timing.json').is_file() or not (build / f'{q["slug"]}.mp4').is_file():
+                print(f'NG  {build} に時刻と動画が必要。先に build と render を実行する', file=sys.stderr)
+                return 1
             if not shutil.which('ffmpeg'):
                 print('NG  ffmpeg がない', file=sys.stderr)
                 return 1

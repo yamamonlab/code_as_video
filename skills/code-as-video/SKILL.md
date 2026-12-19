@@ -16,6 +16,12 @@ description: しくみの解説、手順の説明、名言の紹介などを、�
 
 頼んだ人がスタイルを言わなければ `rakugaki`。`python3 -m code_as_video styles` で、使えるスタイルと見本の型が出る。以下の「台本の決まり」はらくがき図解のもの。札ならべは `styles/fuda/DESIGN.md` の部品と動きに従う。
 
+## 同じ手順を複数の見た目で作る場合
+
+下の手順2で `python3 -m code_as_video new videos/<slug> --like process` を使う。手順3では `docs/video-json.md` の「共通台本」に従い、1場面に2〜4組の操作と結果を書く。手描き版も作る場合は1場面以上を3〜4組にする。スタイル、座標、図の部品は各デザインが決める。
+
+手順4の `check --strict` と手順6の `all` に `--style rakugaki --style fuda` を付ける。共有の台本を手順5で確認し、一度の録音から2本を作る。手順7と8では各 `build/<スタイル>/` の `frames/sheet.png` と `<slug>.mp4` を確認する。表示だけ変更したら `build`、`render`、`frames` に対象の `--style` を付けて再生成できる。
+
 ## 手順
 
 この順を飛ばさない。どの段も、前の段が通ってから進む。

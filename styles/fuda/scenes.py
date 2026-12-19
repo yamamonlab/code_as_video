@@ -347,3 +347,24 @@ def render_scene(q, sc, seg, idx):
             f'         style="--scene-start:{{{{START}}}}s;--scene-dur:{{{{DUR}}}}s" aria-roledescription="slide">\n'
             f'  <div class="cam">\n  <svg class="fig" width="{W}" height="{H}" aria-hidden="true">{"".join(b.svg)}</svg>\n  '
             + '\n  '.join(b.html) + '\n  </div>\n</section>\n')
+
+
+def layout_process(headline, steps):
+    """操作の番号札と説明を左から読み、右の黒い箱で結果を示す。"""
+    size, h = K['size'], K['height']
+    items = [dict(type='big', text=headline, size=size, y=H * .08, at=0)]
+    pitch = H * .74 / len(steps)
+    for i, step in enumerate(steps):
+        action, result = step['action'], step['result']
+        cy = H * .2 + pitch * (i + .5)
+        y = cy - h / 2
+        first, second = [2 * i], [2 * i + 1]
+        items.extend([
+            dict(type='mini', text=action['label'], num=str(i + 1), x=W * .06, y=y,
+                 w=W * .26, h=h, size=round(size * .68), at=first),
+            dict(type='lead', text=action['detail'], cx=W * .46, y=cy - size / 4, size=size // 2, at=first),
+            {'type': 'arrow', 'from': [W * .60, cy], 'to': [W * .66, cy], 'at': second, 'accent': 'yes'},
+            dict(type='box', label=result['label'], small=result['detail'], x=W * .69,
+                 y=y - h * .07, w=W * .25, h=h * 1.14, size=round(size * .7), at=second),
+        ])
+    return dict(ground='paper', items=items)

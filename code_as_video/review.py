@@ -23,12 +23,15 @@ def write(q, path):
             lines.append(line.replace('|', r'\|').replace('\n', '<br>'))
         said = '<br>'.join(lines)
         kind = sc.get('type') or q.get('style', 'graph')
-        if kind == 'quote':
+        if kind == 'process':
+            shown = '<br>'.join(' → '.join(f'{part["label"]}（{part["detail"]}）' for part in (step['action'], step['result']))
+                                for step in sc['steps']).replace('|', r'\|')
+        elif kind == 'quote':
             shown = '人物、引用の札、出典'
         else:   # graph の nodes か、ほかのスタイルの items
             shown = '、'.join(str(n.get('label') or n.get('text') or n.get('caption') or n.get('asset') or n.get('kind') or n.get('type'))
                              for n in sc.get('nodes', sc.get('items', [])))
-        heading = sc.get('headline', '')
+        heading = sc.get('headline', '').replace('|', r'\|')
         if kind == 'fuda':
             heading = next((it.get('text', '') for it in sc.get('items', []) if it.get('type') in ('word', 'big')), '')
         out.append(f'| {sc["id"]} | {kind} | {heading} | {said} | {shown} |')

@@ -596,3 +596,22 @@ def layout_issues(q, sc, seg, idx=0):
     elif need * LABEL < 28:
         out.append(f'{sc["id"]}: 図が広く、箱の字が {need * LABEL:.0f}px になる（28px 以上にする）。pos を詰めるか、場面を分ける')
     return out
+
+
+def layout_process(headline, steps):
+    """上段に操作の流れ、各操作の下にその結果を描く。"""
+    nodes, edges, states = [], [], []
+    for i, step in enumerate(steps):
+        col = i * 1.18
+        first = 2 * i
+        action, result = f'action{i}', f'result{i}'
+        nodes.append(dict(id=f'number{i}', kind='chip', pos=[col, -.38], label=f'{i+1:02}', fill='yellow', at=[first]))
+        for key, node, row, fill, cue in [('action', action, .16, 'blue', first), ('result', result, 1.43, 'green', first + 1)]:
+            part = step[key]
+            nodes.append(dict(id=node, kind='box', label=part['label'], sub=part['detail'],
+                              pos=[col, row], fill=fill, w=CW * .8, slot_at=[cue, None, -.3], at=[cue]))
+        if i:
+            edges.append({'from': f'action{i-1}', 'to': action, 'flow': True, 'at': [first]})
+        edges.append({'from': action, 'to': result, 'flow': True, 'at': [first + 1]})
+        states.append(dict(node=result, to='check', at=[first + 1, '$', -.2]))
+    return dict(type='graph', headline=headline, nodes=nodes, edges=edges, states=states)

@@ -33,7 +33,29 @@ python3 -m code_as_video doctor    # 道具の版が、固定した版と同じ�
 
 書き出しに使うブラウザを指定するときは、環境変数 `HYPERFRAMES_BROWSER_PATH` に場所を入れる。
 
-## 作る
+## 同じ台本を2つのデザインで書き出す
+
+「何をすると、どうなるか」を順に説明する動画には[共通台本の見本](examples/process/video.json)を使える。操作と結果、画面の短い言葉、読み上げ文を書けば、各スタイルが配置と動きを決める。
+
+```bash
+python3 -m code_as_video new videos/duo --like process
+python3 -m code_as_video check videos/duo --strict --style rakugaki --style fuda
+python3 -m code_as_video script videos/duo
+python3 -m code_as_video all videos/duo --style rakugaki --style fuda
+```
+
+`all` は両方の配置を確認し、音声を一度録り、実測でもう一度両方を検査する。`videos/duo/build/` に次のファイルができる。
+
+| 出力 | 内容 |
+|---|---|
+| `audio/`、`segments.json` | 共通の音声と読み上げ時刻 |
+| `rakugaki/duo.mp4` | 手描きの図。操作を横につなぎ、結果を下に置く |
+| `fuda/duo.mp4` | 番号札。操作と結果を一行ずつ並べる |
+| 各スタイルの `frames/sheet.png`、`timing.json` | 画面と場面の時刻を確認する資料 |
+
+`--style` を省くと `rakugaki` だけを作る。`all` は毎回録音する。表示だけを直して録音を再利用するときは、[共通台本の書き方](docs/video-json.md#共通台本)の手順で `build` から進める。
+
+## スタイル固有の台本で作る
 
 ```bash
 python3 -m code_as_video all styles/rakugaki/examples/dns-no-shikumi

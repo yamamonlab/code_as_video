@@ -1,0 +1,27 @@
+{
+  "format": "story-v1",
+  "slug": "process",
+  "title": "ひとつの台本から、ふたつの動画へ",
+  "sources": ["code_as_video/cli.py", "code_as_video/voice.py", "code_as_video/assemble.py"],
+  "scenes": [
+    {
+      "id": "making",
+      "type": "process",
+      "headline": "ひとつの台本から、ふたつの動画へ",
+      "steps": [
+        {
+          "action": {"label": "台本を書く", "detail": "操作と結果を一組に", "text": "まず、操作と結果を書きます。"},
+          "result": {"label": "共通の台本", "detail": "見た目はあとで選ぶ", "text": "これが共通の台本です。"}
+        },
+        {
+          "action": {"label": "声を録る", "detail": "一文ずつ読み上げる", "text": "次に、台本を一文ずつ読み上げます。"},
+          "result": {"label": "音声と時刻", "detail": "話し始めと長さを記録", "text": "声と、話し始めの時刻と長さが残ります。"}
+        },
+        {
+          "action": {"label": "図を組む", "detail": "声に合わせて表示", "text": "その声に合わせて、図を組み立てます。"},
+          "result": {"label": "二本の動画", "detail": "手描きの図と番号札", "text": "同じ声で、手描きと番号札の二本ができます。"}
+        }
+      ]
+    }
+  ]
+}

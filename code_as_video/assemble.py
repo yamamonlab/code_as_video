@@ -35,16 +35,17 @@ def subset_fonts(quote, out_dir, font_dir=FONT_DIR, TOKENS=None):
                                f'--output-file={out_dir / (f["file"] + ".woff2")}', '--layout-features=*'])
 
 
-def assemble(quote, build_dir, font_dir=FONT_DIR, draft=False):
+def assemble(quote, build_dir, font_dir=FONT_DIR, draft=False, *, recording_dir=None):
     """draft なら、まだ用意していない画像を点線の枠にして組む（仕上げでは止まる）。"""
     build_dir = Path(build_dir)
-    proj = build_dir.parent
-    seg = json.loads((build_dir / 'segments.json').read_text(encoding='utf-8'))
+    recording = Path(recording_dir) if recording_dir is not None else build_dir
+    proj = recording.parent
+    seg = json.loads((recording / 'segments.json').read_text(encoding='utf-8'))
     if not voice.matches(seg, quote):
         raise ValueError('声の記録（build/segments.json）が台本と合わない。voice をやり直す')
     for slide in seg['slides']:
         expected = f"audio/{slide['id']}.wav"
-        if slide.get('file') != expected or not (build_dir / expected).is_file():
+        if slide.get('file') != expected or not (recording / expected).is_file():
             raise ValueError(f'場面 {slide["id"]} の音声が見つからない。voice をやり直す')
     manifest = assets.load(proj)
     miss = assets.missing(quote, proj, manifest)
@@ -70,7 +71,7 @@ def assemble(quote, build_dir, font_dir=FONT_DIR, draft=False):
         shown = s['slide_duration'] + (gap if c.get('hold_gap') else 0)   # hold_gap: 場面の間も、前の絵を残す
         html = render_scene(quote, sc, s, i).replace('{{START}}', f'{t:.2f}').replace('{{DUR}}', f'{shown:.2f}')
         parts.append(f'<!-- ===== {sc["id"]} ===== -->\n{html}')
-        shutil.copy(build_dir / s['file'], video / 'audio' / f'{sc["id"]}.wav')
+        shutil.copy(recording / s['file'], video / 'audio' / f'{sc["id"]}.wav')
         audio.append(f'<audio id="{sc["id"]}_audio" class="clip" data-composition-id="{sc["id"]}_audio" data-no-timeline '
                      f'data-start="{t:.2f}" data-duration="{s["slide_duration"]:.2f}" data-track-index="10" src="./audio/{sc["id"]}.wav"></audio>')
         timing.append({'id': sc['id'], 'start': round(t, 2), 'duration': s['slide_duration']})
@@ -82,8 +83,8 @@ def assemble(quote, build_dir, font_dir=FONT_DIR, draft=False):
            f'data-start="0" data-duration="{t:.2f}" data-fps="{c["fps"]}">\n\n' + '\n'.join(parts) + '\n' + '\n'.join(audio) + '\n</main>\n</body>\n</html>\n')
     (video / 'index.html').write_text(doc, encoding='utf-8')
     shutil.copy(css, video / css.name)
-    if (build_dir.parent / 'assets').is_dir():   # 肖像などの画像
-        shutil.copytree(build_dir.parent / 'assets', video / 'assets', dirs_exist_ok=True)
+    if (proj / 'assets').is_dir():   # 肖像などの画像
+        shutil.copytree(proj / 'assets', video / 'assets', dirs_exist_ok=True)
     (video / 'fonts.css').write_text(fonts_css(TOKENS), encoding='utf-8')
     subset_fonts(original, video / 'fonts', font_dir, TOKENS)
     if any(True for _ in assets.refs(original)):

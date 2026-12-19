@@ -1,0 +1,49 @@
+{
+ "provider": "Irodori-TTS-v5-Small 落ち着いた低めの声の男性 / seed 42 / はっきりと、ほどよい速さで読むナレーション / pace 1.4",
+ "script": "0aadd0b898bb0e4777e8e20bda39198091401b6b074afb73099183ebe8c9e8d1",
+ "scene_gap": 0.4,
+ "slides": [
+  {
+   "id": "making",
+   "phrases": [
+    {
+     "text": "まず、操作と結果を書きます。",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 2.228
+    },
+    {
+     "text": "これが共通の台本です。",
+     "role": "narration",
+     "offset": 2.998,
+     "duration": 1.719
+    },
+    {
+     "text": "次に、台本を一文ずつ読み上げます。",
+     "role": "narration",
+     "offset": 5.037,
+     "duration": 2.894
+    },
+    {
+     "text": "声と、話し始めの時刻と長さが残ります。",
+     "role": "narration",
+     "offset": 8.252,
+     "duration": 3.251
+    },
+    {
+     "text": "その声に合わせて、図を組み立てます。",
+     "role": "narration",
+     "offset": 11.823,
+     "duration": 2.418
+    },
+    {
+     "text": "同じ声で、手描きと番号札の二本ができます。",
+     "role": "narration",
+     "offset": 14.561,
+     "duration": 3.476
+    }
+   ],
+   "slide_duration": 18.937
+  }
+ ]
+}

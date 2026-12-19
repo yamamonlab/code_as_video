@@ -15,9 +15,9 @@ GROUNDS = ('paper', 'ink', 'accent')
 ENUMS = {'shape': ('sticker', 'circle', 'plain', 'frame'), 'enter': ('pop', 'rise', 'in'), 'anchor': ('left', 'right', 'center'),
          'state': ('accent', 'gray', 'pale')}   # state は札の class に入るので、fuda.css にある色だけ
 NUMS = ('x', 'y', 'w', 'h', 'cx', 'size', 'tilt', 'dur', 'inset', 'img_h', 'img_w', 'caption_size', 'pct', 'bend', 'bar_x',
-        'accent_first', 'max_h', 'row_h', 'stagger', 'small', 'dx', 'dy')
+        'accent_first', 'max_h', 'row_h', 'stagger', 'dx', 'dy')
 CUES = ('at', 'out', 'bar_at', 'step_at', 'until')
-TEXTS = ('text', 'label', 'caption', 'sub', 'note', 'step', 'accent')
+TEXTS = ('text', 'small', 'label', 'caption', 'sub', 'note', 'step', 'accent')
 REFS = ('id', 'card', 'cand', 'row', 'asset')
 FIELDS = {
     'scene': 'ground step step_at items',

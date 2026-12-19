@@ -19,15 +19,49 @@ class RenderSmoke(unittest.TestCase):
                 q['scenes'] = [q['scenes'][index]]
                 script.write_text(json.dumps(q, ensure_ascii=False), encoding='utf-8')
                 self.assertEqual(cli.main(['all', str(project), '--tts', 'silent']), 0)
-                build = project / 'build'
-                timing = json.loads((build / 'timing.json').read_text(encoding='utf-8'))
-                probe = subprocess.check_output([
-                    'ffprobe', '-v', 'error', '-show_entries', 'stream=codec_type,width,height,duration,nb_frames',
-                    '-of', 'json', str(build / f'{style}.mp4')])
-                streams = {s['codec_type']: s for s in json.loads(probe)['streams']}
-                video = streams['video']
-                self.assertEqual((video['width'], video['height']), (1920, 1080))
-                self.assertAlmostEqual(int(video['nb_frames']), timing['total'] * 30, delta=1)
-                for kind in ('video', 'audio'):
-                    self.assertAlmostEqual(float(streams[kind]['duration']), timing['total'], delta=.05)
-                self.assertGreater((build / 'frames/sheet.png').stat().st_size, 0)
+                self.assert_output(project / 'build', style)
+
+    def test_shared_story(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp) / 'pair'
+            build = project / 'build'
+            self.assertEqual(cli.main(['new', str(project), '--like', 'process']), 0)
+            self.assertEqual(cli.main(['all', str(project), '--tts', 'silent', '--style', 'rakugaki', '--style', 'fuda']), 0)
+            timing = []
+            for name in ('rakugaki', 'fuda'):
+                variant = build / name
+                self.assert_output(variant, project.name)
+                timing.append((variant / 'timing.json').read_bytes())
+                self.assertEqual((variant / 'video/audio/making.wav').read_bytes(), (build / 'audio/making.wav').read_bytes())
+            self.assertEqual(*timing)
+            self.assertNotEqual(*[(build / name / 'frames/sheet.png').read_bytes() for name in ('rakugaki', 'fuda')])
+
+            # 表示だけの修正は再録不要。読みが変わったら古い音声で上書きしない。
+            src = project / 'video.json'
+            q = json.loads(src.read_text(encoding='utf-8'))
+            first = q['scenes'][0]['steps'][0]['action']
+            first['label'] = '台本を作る'
+            src.write_text(json.dumps(q), encoding='utf-8')
+            args = ['build', str(project), '--style', 'fuda']
+            self.assertEqual(cli.main(args), 0)
+            html = build / 'fuda/video/index.html'
+            updated = html.read_text(encoding='utf-8')
+            self.assertIn(first['label'], updated)
+            self.assertNotIn(first['label'], (build / 'rakugaki/video/index.html').read_text(encoding='utf-8'))
+            first['tts'] = '読み直し'
+            src.write_text(json.dumps(q), encoding='utf-8')
+            self.assertEqual(cli.main(args), 1)
+            self.assertEqual(html.read_text(encoding='utf-8'), updated)
+
+    def assert_output(self, build, slug):
+        timing = json.loads((build / 'timing.json').read_text(encoding='utf-8'))
+        probe = subprocess.check_output([
+            'ffprobe', '-v', 'error', '-show_entries', 'stream=codec_type,width,height,duration,nb_frames',
+            '-of', 'json', str(build / f'{slug}.mp4')])
+        streams = {s['codec_type']: s for s in json.loads(probe)['streams']}
+        video = streams['video']
+        self.assertEqual((video['width'], video['height']), (1920, 1080))
+        self.assertAlmostEqual(int(video['nb_frames']), timing['total'] * 30, delta=1)
+        for kind in ('video', 'audio'):
+            self.assertAlmostEqual(float(streams[kind]['duration']), timing['total'], delta=.05)
+        self.assertGreater((build / 'frames/sheet.png').stat().st_size, 0)

@@ -4,7 +4,9 @@
 
 ## 0. スタイルを足す
 
-スタイルは `styles/<名前>/` のフォルダ1つ。土台（`code_as_video/`）は声、画像、組み立て、書き出しを受け持ち、スタイルは「場面の HTML を作る」ことだけを受け持つ。台本に `"style": "<名前>"` と書くと切り替わる（書かなければ `rakugaki`）。
+スタイルは `styles/<名前>/` のフォルダ1つ。土台（`code_as_video/`）は声、画像、組み立て、書き出しを受け持ち、スタイルは場面の HTML と配置を受け持つ。共通台本に対応するには `scenes.py` に `layout_process(headline, steps)` を定義し、スタイル固有の場面の辞書を返す。`steps[i]` の操作は句番号 `2*i`、結果は `2*i+1` で表示する。`id` と `phrases` は土台が加える。見本を `check examples/process --style <名前> --strict` で検査する。
+
+スタイル固有の台本に `"style": "<名前>"` と書くと切り替わる（書かなければ `rakugaki`）。
 
 ```
 styles/<名前>/

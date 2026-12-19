@@ -2,6 +2,35 @@
 
 動画1本は、フォルダ1つと `video.json` 1つ。秒数を書く所はない。出る時刻は「どの句の、どの語で出るか」で決め、長さは録った声から測る。
 
+## 共通台本
+
+[見本の全文](../examples/process/video.json)を `new videos/duo --like process` で写す。一番上に `"format": "story-v1"`、ファイル名の `slug`、題名の `title` と場面の配列 `scenes` を書く。任意の `sources` は出典の文字列の配列。各場面に固有の `id`、`"type": "process"`、見出し `headline`（18字以内）、2〜4工程の `steps` を置く。
+
+1工程は、操作とその結果を対にする。
+
+```json
+{
+  "action": {"label": "声を録る", "detail": "一文ずつ読み上げる", "text": "次に、台本を一文ずつ読み上げます。"},
+  "result": {"label": "音声と時刻", "detail": "話し始めと長さを記録", "text": "声と、話し始めの時刻と長さが残ります。"}
+}
+```
+
+- `action` と `result` には画面の名前 `label`（6字以内）、補足 `detail`（11字以内）、読み上げ文 `text`（40字以内）をそれぞれ1行で書く。発音だけ変えるときは `tts` を添える。
+- 操作、結果の順で各1句を生成し、各句の開始に合わせて表示する。`phrases`、`style`、座標や部品は書かない。
+- 手描き版には密度の基準がある。少なくとも1場面を3〜4工程にし、長い説明は短くする。両方の `--style` を付けて `check --strict` で確認する。
+- `script.md` と `voice.lock.json` はプロジェクト全体で共有する。表示だけ変えた場合や、録った声で別のデザインを作る場合は次の順で進める。読み上げや場面の順序を変えたら `all` で録り直す。
+
+```bash
+python3 -m code_as_video script videos/duo
+python3 -m code_as_video build videos/duo --style fuda
+python3 -m code_as_video render videos/duo --style fuda
+python3 -m code_as_video frames videos/duo --style fuda
+```
+
+`render` は直前に組んだ場面、`frames` は書き出し済みの動画を使う。引用、画像や配置を細かく指定する動画には、以下のスタイル固有の形式を使う。
+
+## スタイル固有の台本
+
 `slug`、`title`、`scenes`、場面の `id` と `phrases` は、どのスタイルでも同じ。場面の中の部品の書き方はスタイルごとに違う。この文書はらくがき図解（既定）のもの。札ならべ図解は [styles/fuda/DESIGN.md](../styles/fuda/DESIGN.md) と、見本 `styles/fuda/examples/`。本物の画像の取り込み（`assets.json`）は、どのスタイルでも [assets.md](assets.md)。
 
 ## 全体
