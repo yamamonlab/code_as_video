@@ -7,7 +7,7 @@ import subprocess
 import wave
 from pathlib import Path
 
-from . import ROOT
+from . import ROOT, word_sync
 from .cues import Continuation
 
 V = json.loads((ROOT / 'code_as_video' / 'voice.json').read_text(encoding='utf-8'))   # 句の間・速さ（どのスタイルでも同じ）
@@ -100,6 +100,8 @@ def matches(seg, quote):
         return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
     if not isinstance(seg, dict) or seg.get('script') != fingerprint(quote):
         return False
+    if 'word_sync' in seg and seg['word_sync'] != word_sync.ENGINE:
+        return False
     slides = seg.get('slides')
     if not isinstance(slides, list) or not all(isinstance(s, dict) and isinstance(s.get('phrases'), list)
                                                 and all(isinstance(p, dict) for p in s['phrases']) for s in slides):
@@ -121,6 +123,8 @@ def matches(seg, quote):
                 return False
             end = p['offset'] + p['duration']
         if not num(s.get('slide_duration')) or s['slide_duration'] + 0.05 < end:
+            return False
+        if not word_sync.valid(s, seg.get('word_sync'), sc):
             return False
         if isinstance(sc, Continuation) and s['slide_duration'] != sc.duration:
             return False

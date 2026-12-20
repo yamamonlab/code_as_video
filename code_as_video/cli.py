@@ -6,6 +6,8 @@
   styles  使えるスタイルと、その見本の型をならべる
   check   video.json を確かめる。--strict を付けると、合格の基準（密度・重なり・収まり。基準のあるスタイルだけ）も判定する
   script  人が読む台本 script.md を書く
+  suggest 略称・言い換えの候補を JSON で表示する（台本は変更しない）
+  align   録音済みの声から sequence の単語時刻を取る（voice / all では --word-sync）
   voice   句ごとに声を録る（build/audio/, build/segments.json）。時刻の記録 voice.lock.json と比べる
   build   場面を組む（build/video/）
   render  MP4 に書き出す（build/<slug>.mp4）
@@ -158,7 +160,7 @@ def _record(a, q, proj, build):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog='code_as_video', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('command', choices=['new', 'check', 'script', 'voice', 'build', 'render', 'frames', 'all', 'assets', 'styles', 'doctor'])
+    ap.add_argument('command', choices=['new', 'check', 'script', 'voice', 'build', 'render', 'frames', 'all', 'assets', 'styles', 'doctor', 'suggest', 'align'])
     ap.add_argument('project', nargs='?', help='video.json があるフォルダ')
     ap.add_argument('--style', action='append', default=[], help='new のスタイル、または共通台本の出力先（複数指定可）（既定 rakugaki。python3 -m code_as_video styles で一覧）')
     ap.add_argument('--like', default=None, help='new で写す見本の型（rakugaki なら explainer / quote）')
@@ -169,7 +171,10 @@ def main(argv=None):
     ap.add_argument('--tts-opt', action='append', default=[], metavar='名前=値', help='声の道具に渡す設定（何度でも）')
     ap.add_argument('--font-dir', default=None, help='書体の TTF がある所（既定 .cache/fonts）')
     ap.add_argument('--no-lint', action='store_true', help='render の前の HyperFrames lint を省く')
+    ap.add_argument('--word-sync', action='store_true', help='voice / all で録音後に単語同期も行う')
     a = ap.parse_args(argv)
+    if a.word_sync and a.command not in ('voice', 'all'):
+        ap.error('--word-sync は voice / all 専用。録音済みなら align を使う')
 
     if a.command == 'doctor':
         from . import doctor
@@ -198,6 +203,10 @@ def main(argv=None):
         raw = json.loads((proj / 'video.json').read_text(encoding='utf-8'))
         if isinstance(raw, dict) and 'format' in raw:
             source = story.parse(raw)
+            if a.command == 'suggest':
+                from .aliases import suggest
+                print(json.dumps(list(suggest(raw)), ensure_ascii=False, indent=2))
+                return 0
             if len(source['scenes']) > len(raw['scenes']):
                 print(f'関係図を自動分割（全体 {len(raw["scenes"])} → {len(source["scenes"])} 場面）')
                 for sc in source['scenes']:
@@ -218,6 +227,8 @@ def main(argv=None):
                 raise ValueError('--style に空の名前や重複がある')
             variants = [(story.project(source, name), shared / name) for name in names]
         else:
+            if a.command in ('suggest', 'align') or a.word_sync:
+                raise ValueError('候補抽出・単語同期には共通台本を使う')
             source = raw
             if a.style and (not isinstance(raw, dict) or a.style != [raw.get('style', styles.DEFAULT)]):
                 raise ValueError('この台本のスタイルは固定。複数のスタイルには共通台本を使う')
@@ -259,6 +270,16 @@ def main(argv=None):
             print('NG  ' + e, file=sys.stderr)
         return 1 if errs else 0
 
+    analyze = None
+    if a.word_sync:
+        from . import word_sync
+        try:
+            if a.tts == 'silent':
+                raise ValueError('無音では単語同期できない')
+            analyze = word_sync.prepare(source)
+        except (ValueError, OSError, RuntimeError) as e:
+            print(f'NG  単語同期: {e}', file=sys.stderr)
+            return 1
     if a.command in ('script', 'all'):
         review.write(source, proj / 'script.md')
         print(f'OK  {proj / "script.md"}')
@@ -266,12 +287,21 @@ def main(argv=None):
         seg = _record(a, source, proj, shared)
         if seg is None:
             return 1
-        if a.command == 'all':
-            for q, build in variants:
-                if build != shared:
-                    print(f'[{q["style"]}]')
-                if _gate(q, proj, seg, strict):
-                    return 1
+    if a.command == 'align' or a.word_sync:
+        from . import word_sync
+        try:
+            seg = word_sync.align(source, shared, analyze)
+        except (ValueError, OSError, RuntimeError) as e:
+            print(f'NG  単語同期: {e}', file=sys.stderr)
+            return 1
+        count = sum('words' in p for s in seg['slides'] for p in s['phrases'])
+        print(f'OK  単語同期 {count}句（build/segments.json）')
+    if a.command == 'all':
+        for q, build in variants:
+            if build != shared:
+                print(f'[{q["style"]}]')
+            if _gate(q, proj, seg, strict):
+                return 1
 
     for q, build in variants:
         if a.command in ('build', 'all'):

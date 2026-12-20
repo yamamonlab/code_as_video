@@ -91,6 +91,18 @@ python3 -m code_as_video script videos/revision
 python3 -m code_as_video all videos/revision --style rakugaki --style fuda --tts silent
 ```
 
+### 説明文から別名を探し、録音に合わせて強調する
+
+`python3 -m code_as_video suggest examples/feedback` で「映像の確認」に対する「映像」「文字や矢印」などを抽出する。根拠の文を読み、使う候補だけ各項目の `aliases` に加える。上の `sequence` は採用後の見本。
+
+音声付きで作るときは、[単語同期の準備と制約](docs/video-json.md#録音から単語時刻を取得する)を確認し、上の無音の `all` を次の命令に替える。
+
+```bash
+python3 -m code_as_video all videos/revision --word-sync --style rakugaki --style fuda
+```
+
+録音済みなら `python3 -m code_as_video align videos/revision` で時刻だけを更新し、両デザインを `build`、`render`、`frames` の順に作り直せる。候補抽出だけなら音声モデルは要らない。
+
 ### 大きな図を短く見せる
 
 同じ `graph` の書式で、特に密集した図は[関係表](docs/video-json.md#関係表)に自動で切り替わる。左の行が始点、上の列が終点。行ごとに読み上げ、複数の相手が同じ関係なら連番でまとめる。全ての接続は `script.md` で1本ずつ確認できる。

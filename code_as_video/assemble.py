@@ -5,7 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import ROOT, assets, check, styles, voice
+from . import ROOT, assets, check, styles, voice, word_sync
 from .tables import Table
 
 
@@ -46,11 +46,15 @@ def assemble(quote, build_dir, font_dir=FONT_DIR, draft=False, *, recording_dir=
     proj = recording.parent
     seg = json.loads((recording / 'segments.json').read_text(encoding='utf-8'))
     if not voice.matches(seg, quote):
+        if isinstance(seg, dict) and 'word_sync' in seg:
+            raise ValueError('単語同期の記録が台本と合わない。文を変えた場合は voice から、別名だけなら align からやり直す')
         raise ValueError('声の記録（build/segments.json）が台本と合わない。voice をやり直す')
     for slide in seg['slides']:
         expected = f"audio/{slide['id']}.wav"
         if slide.get('file') != expected or not (recording / expected).is_file():
             raise ValueError(f'場面 {slide["id"]} の音声が見つからない。voice をやり直す')
+        if 'wav_sha256' in slide and word_sync.digest(word_sync.audio_path(recording, slide)) != slide['wav_sha256']:
+            raise ValueError(f'{expected} が単語同期後に変更された。align をやり直す')
     manifest = assets.load(proj)
     miss = assets.missing(quote, proj, manifest)
     if miss and not draft:

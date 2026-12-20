@@ -3,11 +3,12 @@ import re
 from collections import defaultdict
 from itertools import groupby
 
+from . import word_sync
 from .cues import continuation_arrow
 from .tables import Table
 
 
-def mentions(nodes):
+def mentions(nodes, lengths=None):
     owners = defaultdict(set)
     for node in nodes:
         for term in [node['label'], *node.get('aliases', [])]:
@@ -20,6 +21,8 @@ def mentions(nodes):
             ids = owners[match.group()]
             if len(ids) == 1:
                 hits.append((match.start(), next(iter(ids))))
+                if lengths is not None:
+                    lengths[node['text'], match.start()] = len(match.group())
         result[node['id']] = hits
     return result
 
@@ -77,7 +80,8 @@ def _graph(page, hits):
 
 
 def assign(pages, sc):
-    hits = mentions(sc['nodes'])
+    lengths = {}
+    hits = mentions(sc['nodes'], lengths)
     for page in pages:
         table = isinstance(page, Table)
         marks = list((_table if table else _graph)(page, hits))
@@ -89,12 +93,16 @@ def assign(pages, sc):
             for i, m in enumerate(marks):
                 m['pos'] = i if table else i // 2
                 m['ready'] = ready
+        else:
+            for mark in marks:
+                text = page['phrases'][mark['cue']]['text']
+                mark['length'] = lengths.get((text, mark['pos']), 0)
         page['highlights'] = marks
     return pages
 
 
 def intervals(scene, slide, group, begin, end):
-    """句内の文字位置から開始時刻を見積もる。隣り合う語にも0.6秒ずつ確保する。"""
+    """録音の単語時刻を優先し、記録がなければ句内の文字位置で見積もる。隣り合う語にも0.6秒ずつ確保する。"""
     beats = [(pos, list(items)) for pos, items in groupby(group, key=lambda m: m['pos'])]
     count = len(beats)
     minimum = .6
@@ -103,11 +111,23 @@ def intervals(scene, slide, group, begin, end):
                          '説明を長くするか強調する語を減らす')
     cue = group[0]['cue']
     phrase = slide['phrases'][cue] if cue is not None else None
-    starts = [begin]
-    for i, (pos, _) in enumerate(beats[1:], 1):
-        ideal = (begin + phrase['duration'] * pos / len(phrase['text']) if phrase
-                 else begin + (end - begin) * i / count)
-        starts.append(min(max(ideal, starts[-1] + minimum), end - (count - i) * minimum))
+    onsets = {}
+    if phrase and 'words' in phrase:
+        onsets = {i: w['start'] for i, w in word_sync.indexed(phrase)}
+    starts = []
+    for i, (pos, _) in enumerate(beats):
+        if onsets:
+            if pos not in onsets:
+                raise ValueError(f'{scene["id"]}: 強調語の境界がない。align をやり直す')
+            ideal = begin + onsets[pos]
+        elif not i:
+            ideal = begin
+        elif phrase:
+            ideal = begin + phrase['duration'] * pos / len(phrase['text'])
+        else:
+            ideal = begin + (end - begin) * i / count
+        earliest = starts[-1] + minimum if i else begin
+        starts.append(min(max(ideal, earliest), end - (count - i) * minimum))
     for (_, items), start, stop in zip(beats, starts, [*starts[1:], end]):
         for m in items:
             yield dict(m, start=start, duration=stop - start)
