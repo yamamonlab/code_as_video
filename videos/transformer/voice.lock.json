@@ -1,0 +1,523 @@
+{
+ "provider": "Irodori-TTS-v5-Small 落ち着いた低めの声の男性 / seed 42 / はっきりと、ほどよい速さで読むナレーション / pace 1.4",
+ "script": "8dfc64bbd347b5f20a49ec30598313b67d4046ec85b653d8185f97b6e4325cd8",
+ "scene_gap": 0.4,
+ "slides": [
+  {
+   "id": "s01",
+   "phrases": [
+    {
+     "text": "昨日、川で魚を。",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 2.106
+    },
+    {
+     "text": "このあと、どんな言葉が続きそうですか。",
+     "role": "narration",
+     "offset": 2.876,
+     "duration": 2.325
+    },
+    {
+     "text": "「釣った」と思った方もいるでしょう。",
+     "role": "narration",
+     "offset": 5.521,
+     "duration": 2.421
+    },
+    {
+     "text": "では、川を台所に変えてみます。",
+     "role": "narration",
+     "offset": 8.261,
+     "duration": 2.43
+    },
+    {
+     "text": "昨日、台所で魚を。",
+     "role": "narration",
+     "offset": 11.011,
+     "duration": 2.397
+    },
+    {
+     "text": "今度は「焼いた」が、しっくりきませんか。",
+     "role": "narration",
+     "offset": 13.728,
+     "duration": 2.392
+    }
+   ],
+   "slide_duration": 17.02
+  },
+  {
+   "id": "s02",
+   "phrases": [
+    {
+     "text": "最後の「魚を」は、どちらも同じ。",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 2.946
+    },
+    {
+     "text": "でも、少し前の言葉で、予想が変わります。",
+     "role": "narration",
+     "offset": 3.716,
+     "duration": 3.286
+    },
+    {
+     "text": "文章を作るAIは、どうやって前の言葉を生かすのでしょう。",
+     "role": "narration",
+     "offset": 7.322,
+     "duration": 4.144
+    },
+    {
+     "text": "その仕組みが、トランスフォーマーです。",
+     "role": "narration",
+     "offset": 11.786,
+     "duration": 2.156
+    },
+    {
+     "text": "今回は、続きを書く、デコーダー型を見ていきます。",
+     "role": "narration",
+     "offset": 14.261,
+     "duration": 3.591
+    }
+   ],
+   "slide_duration": 18.752
+  },
+  {
+   "id": "s03",
+   "phrases": [
+    {
+     "text": "まず、文を小さく切り分けます。",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 2.303
+    },
+    {
+     "text": "一つ一つが、トークンです。",
+     "role": "narration",
+     "offset": 3.073,
+     "duration": 1.857
+    },
+    {
+     "text": "実際の区切り方は、モデルによって違います。",
+     "role": "narration",
+     "offset": 5.25,
+     "duration": 3.164
+    },
+    {
+     "text": "ここでは、昨日、川で、魚を、の三枚にしましょう。",
+     "role": "narration",
+     "offset": 8.734,
+     "duration": 3.983
+    },
+    {
+     "text": "それぞれの札を、数の並びに置き換えます。",
+     "role": "narration",
+     "offset": 13.037,
+     "duration": 2.887
+    },
+    {
+     "text": "これが、埋め込みベクトルです。",
+     "role": "narration",
+     "offset": 16.244,
+     "duration": 1.953
+    }
+   ],
+   "slide_duration": 19.096
+  },
+  {
+   "id": "s04",
+   "phrases": [
+    {
+     "text": "でも、言葉の種類だけでは困ります。",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 2.516
+    },
+    {
+     "text": "犬が、人を、追う。",
+     "role": "narration",
+     "offset": 3.286,
+     "duration": 1.731
+    },
+    {
+     "text": "人が、犬を、追う。",
+     "role": "narration",
+     "offset": 5.337,
+     "duration": 1.635
+    },
+    {
+     "text": "順番が変わると、追う側が逆になりますね。",
+     "role": "narration",
+     "offset": 7.292,
+     "duration": 3.191
+    },
+    {
+     "text": "そこで、何番目にあるかという位置の情報も使います。",
+     "role": "narration",
+     "offset": 10.803,
+     "duration": 3.77
+    }
+   ],
+   "slide_duration": 15.473
+  },
+  {
+   "id": "s05",
+   "phrases": [
+    {
+     "text": "魚の例に戻りましょう。",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 1.554
+    },
+    {
+     "text": "最後の札に、川の情報を届けたい。",
+     "role": "narration",
+     "offset": 2.324,
+     "duration": 2.845
+    },
+    {
+     "text": "ここで働くのが、セルフアテンションです。",
+     "role": "narration",
+     "offset": 5.489,
+     "duration": 2.437
+    },
+    {
+     "text": "同じ文のどの札から、どれだけ情報を受け取るかを決めます。",
+     "role": "narration",
+     "offset": 8.246,
+     "duration": 4.117
+    },
+    {
+     "text": "ただし、先の答えが見えては困ります。",
+     "role": "narration",
+     "offset": 12.683,
+     "duration": 2.499
+    },
+    {
+     "text": "各位置から見えるのは、自分自身と、それより前の札だけです。",
+     "role": "narration",
+     "offset": 15.502,
+     "duration": 4.473
+    }
+   ],
+   "slide_duration": 20.875
+  },
+  {
+   "id": "s06",
+   "phrases": [
+    {
+     "text": "どうやって、情報を受け渡すのでしょう。",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 2.403
+    },
+    {
+     "text": "各札から、三つのベクトルを作ります。",
+     "role": "narration",
+     "offset": 3.173,
+     "duration": 2.763
+    },
+    {
+     "text": "何を探すかを表す、クエリ。",
+     "role": "narration",
+     "offset": 6.256,
+     "duration": 2.246
+    },
+    {
+     "text": "検索の目印になる、キー。",
+     "role": "narration",
+     "offset": 8.822,
+     "duration": 2.147
+    },
+    {
+     "text": "実際に受け渡す情報、バリューです。",
+     "role": "narration",
+     "offset": 11.289,
+     "duration": 2.493
+    },
+    {
+     "text": "本を探すときの、検索語、見出し、本文に似ています。",
+     "role": "narration",
+     "offset": 14.102,
+     "duration": 4.12
+    }
+   ],
+   "slide_duration": 19.122
+  },
+  {
+   "id": "s07",
+   "phrases": [
+    {
+     "text": "最後の札のクエリに注目します。",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 2.409
+    },
+    {
+     "text": "昨日、川で、魚を、それぞれのキーと照らし合わせます。",
+     "role": "narration",
+     "offset": 3.179,
+     "duration": 3.976
+    },
+    {
+     "text": "同じ位置にある数どうしを掛けて、足し合わせる。",
+     "role": "narration",
+     "offset": 7.475,
+     "duration": 3.268
+    },
+    {
+     "text": "これを内積といいます。",
+     "role": "narration",
+     "offset": 11.063,
+     "duration": 1.757
+    },
+    {
+     "text": "内積を一定の倍率で調整し、ソフトマックスという計算にかけます。",
+     "role": "narration",
+     "offset": 13.141,
+     "duration": 4.847
+    },
+    {
+     "text": "すると、合計が百パーセントになる重みが出ます。",
+     "role": "narration",
+     "offset": 18.308,
+     "duration": 3.373
+    }
+   ],
+   "slide_duration": 22.581
+  },
+  {
+   "id": "s08",
+   "phrases": [
+    {
+     "text": "たとえば、昨日が一割、川で、が六割、魚を、が三割。",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 4.987
+    },
+    {
+     "text": "説明のための仮の数字です。",
+     "role": "narration",
+     "offset": 5.757,
+     "duration": 2.108
+    },
+    {
+     "text": "この割合で、三枚のバリューを混ぜます。",
+     "role": "narration",
+     "offset": 8.185,
+     "duration": 2.868
+    },
+    {
+     "text": "川のバリューのある成分が十なら、六割で、六。",
+     "role": "narration",
+     "offset": 11.373,
+     "duration": 4.015
+    },
+    {
+     "text": "残りの二枚も、同じ成分に重みを掛けて、足します。",
+     "role": "narration",
+     "offset": 15.707,
+     "duration": 3.807
+    },
+    {
+     "text": "こうして川の情報が、最後の札に届きます。",
+     "role": "narration",
+     "offset": 19.835,
+     "duration": 3.229
+    }
+   ],
+   "slide_duration": 23.964
+  },
+  {
+   "id": "s09",
+   "phrases": [
+    {
+     "text": "この計算を、いくつか並行して行います。",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 3.002
+    },
+    {
+     "text": "一つ一つが、ヘッドです。",
+     "role": "narration",
+     "offset": 3.772,
+     "duration": 2.001
+    },
+    {
+     "text": "あるヘッドでは、場所を示す川に、大きな重みがつく。",
+     "role": "narration",
+     "offset": 6.093,
+     "duration": 3.852
+    },
+    {
+     "text": "別のヘッドでは、時間を示す昨日に、重みがつくかもしれません。",
+     "role": "narration",
+     "offset": 10.264,
+     "duration": 4.56
+    },
+    {
+     "text": "結果をまとめて、もとのベクトルに足します。",
+     "role": "narration",
+     "offset": 15.144,
+     "duration": 2.934
+    },
+    {
+     "text": "さらに、札ごとにニューラルネットワークで計算し、その結果も足します。",
+     "role": "narration",
+     "offset": 18.398,
+     "duration": 4.639
+    },
+    {
+     "text": "こうした層を重ねて、文脈を取り込んでいきます。",
+     "role": "narration",
+     "offset": 23.357,
+     "duration": 3.193
+    }
+   ],
+   "slide_duration": 27.45
+  },
+  {
+   "id": "s10",
+   "phrases": [
+    {
+     "text": "では、どこで「釣った」が出てくるのでしょう。",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 2.92
+    },
+    {
+     "text": "最後の札のベクトルから、次の候補すべてに点数をつけます。",
+     "role": "narration",
+     "offset": 3.69,
+     "duration": 4.226
+    },
+    {
+     "text": "またソフトマックスで、点数を確率に変えます。",
+     "role": "narration",
+     "offset": 8.236,
+     "duration": 3.406
+    },
+    {
+     "text": "今度は、次にどのトークンが来そうかを表す割合です。",
+     "role": "narration",
+     "offset": 11.962,
+     "duration": 4.013
+    },
+    {
+     "text": "ここでは「釣った」を一つのトークンとして選びます。",
+     "role": "narration",
+     "offset": 16.294,
+     "duration": 3.374
+    }
+   ],
+   "slide_duration": 20.569
+  },
+  {
+   "id": "s11",
+   "phrases": [
+    {
+     "text": "川を台所に変えてみましょう。",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 1.958
+    },
+    {
+     "text": "場所の札から渡される情報が変わります。",
+     "role": "narration",
+     "offset": 2.728,
+     "duration": 2.972
+    },
+    {
+     "text": "同じ「魚を」でも、最後にできるベクトルが変わります。",
+     "role": "narration",
+     "offset": 6.02,
+     "duration": 3.795
+    },
+    {
+     "text": "その結果、こんなふうに、焼いた、の確率が上がることがあります。",
+     "role": "narration",
+     "offset": 10.134,
+     "duration": 4.169
+    },
+    {
+     "text": "選んだ札を末尾に加えたら、さらにその先を予測できます。",
+     "role": "narration",
+     "offset": 14.623,
+     "duration": 4.113
+    }
+   ],
+   "slide_duration": 19.635
+  },
+  {
+   "id": "s12",
+   "phrases": [
+    {
+     "text": "そもそも、どんな続きが自然か、どこで覚えたのでしょう。",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 3.871
+    },
+    {
+     "text": "学習中は、文章の途中までを手がかりに、続きを予測します。",
+     "role": "narration",
+     "offset": 4.641,
+     "duration": 4.548
+    },
+    {
+     "text": "実際に続いたトークンの確率が上がるように、モデルの内部の数値を調整します。",
+     "role": "narration",
+     "offset": 9.509,
+     "duration": 5.414
+    },
+    {
+     "text": "たくさんの文章で繰り返し、言葉どうしの関係を学びます。",
+     "role": "narration",
+     "offset": 15.243,
+     "duration": 4.157
+    }
+   ],
+   "slide_duration": 20.3
+  },
+  {
+   "id": "s13",
+   "phrases": [
+    {
+     "text": "昨日、川で魚を釣った。",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 2.516
+    },
+    {
+     "text": "昨日、台所で魚を焼いた。",
+     "role": "narration",
+     "offset": 3.286,
+     "duration": 2.719
+    },
+    {
+     "text": "二つの続きを分けたのは、少し前にあった、場所の手がかりでした。",
+     "role": "narration",
+     "offset": 6.325,
+     "duration": 4.44
+    },
+    {
+     "text": "文脈を集めて、次の一つを予測する。",
+     "role": "narration",
+     "offset": 11.085,
+     "duration": 3.038
+    },
+    {
+     "text": "その一つを加えて、また次へ。",
+     "role": "narration",
+     "offset": 14.443,
+     "duration": 2.218
+    },
+    {
+     "text": "トランスフォーマーは、こうして文章をつないでいきます。",
+     "role": "narration",
+     "offset": 16.981,
+     "duration": 3.081
+    }
+   ],
+   "slide_duration": 20.962
+  }
+ ]
+}
