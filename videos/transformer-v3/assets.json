@@ -1,0 +1,50 @@
+{
+  "hopper": {
+    "file": "assets/hopper.jpg",
+    "kind": "person",
+    "what": "グレース・ホッパーの肖像",
+    "source": "https://commons.wikimedia.org/wiki/File:Grace_Hopper.jpg",
+    "credit": "U.S. Navy ／ Wikimedia Commons（Matplotlib 同梱の grace_hopper.jpg）",
+    "license": "米海軍の公式肖像（米国連邦政府著作物、PD-USGov-Military-Navy）。この版では人物図鑑の説明に使用。配布ページの最新の記載は未再確認。"
+  },
+  "map0": {
+    "file": "assets/map0.svg",
+    "kind": "icon",
+    "what": "言葉の地図にマグロを示す",
+    "source": "本動画のために作成した図解",
+    "credit": "本動画オリジナル",
+    "license": "自作図解"
+  },
+  "map1": {
+    "file": "assets/map1.svg",
+    "kind": "icon",
+    "what": "サケの位置を加えた地図",
+    "source": "本動画のために作成した図解",
+    "credit": "本動画オリジナル",
+    "license": "自作図解"
+  },
+  "map2": {
+    "file": "assets/map2.svg",
+    "kind": "icon",
+    "what": "自動車との距離を比べる概念図",
+    "source": "本動画のために作成した図解",
+    "credit": "本動画オリジナル",
+    "license": "自作図解"
+  },
+  "river": {
+    "file": "assets/river.svg",
+    "kind": "icon",
+    "what": "川での釣り",
+    "source": "本動画のために作成した図解",
+    "credit": "本動画オリジナル",
+    "license": "自作図解"
+  },
+  "pan": {
+    "file": "assets/pan.svg",
+    "kind": "icon",
+    "what": "台所の魚料理",
+    "source": "本動画のために作成した図解",
+    "credit": "本動画オリジナル",
+    "license": "自作図解"
+  }
+}
