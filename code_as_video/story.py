@@ -67,13 +67,23 @@ def _graph(sc, path):
     ids, phrases = [], []
     for i, node in enumerate(nodes):
         where = f'{path}.nodes[{i}]'
-        _fields(node, where, 'id label detail text tts')
+        _fields(node, where, 'id label detail text tts aliases')
         key = node.get('id')
         if not isinstance(key, str) or not check.NAME.fullmatch(key) or key in ids:
             raise ValueError(f'{where}.id: 重複のない英数字と - _ の名前にする')
         ids.append(key)
         _text(node, where, 'label', 6)
         _text(node, where, 'detail', 10)
+        if 'aliases' in node:
+            aliases = node['aliases']
+            if not isinstance(aliases, list) or not 1 <= len(aliases) <= 16:
+                raise ValueError(f'{where}.aliases: 別名は1〜16個の配列にする')
+            seen = {node['label']}
+            for j, term in enumerate(aliases):
+                _text({'aliases': term}, where, 'aliases', 40)
+                if term != term.strip() or term in seen:
+                    raise ValueError(f'{where}.aliases[{j}]: 前後の空白や名前の重複を除く')
+                seen.add(term)
         phrases.append(_phrase(node, where))
     for i, edge in enumerate(edges):
         where = f'{path}.edges[{i}]'

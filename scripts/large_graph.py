@@ -47,10 +47,22 @@ def guided():
     return raw
 
 
+def itinerary():
+    """同じ始点から説明中の表と、続きの上下段へ。矢印の入力順と逆に読む。"""
+    raw = dispatch()
+    raw['slug'] = 'itinerary'
+    scene = raw['scenes'][0]
+    scene['highlights'] = 'sequence'
+    scene['nodes'][4]['text'] = '北浜5号から、若葉三番、北浜駅前、夕凪四番、千鳥六番の順に送ります。'
+    for i, term in [(18, '若葉三番'), (0, '北浜駅前'), (59, '夕凪四番'), (37, '千鳥六番')]:
+        scene['nodes'][i]['aliases'] = [term]
+    return raw
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('size', choices=('24', '64', 'dispatch', 'guided'))
+    parser.add_argument('size', choices=('24', '64', 'dispatch', 'guided', 'itinerary'))
     size = parser.parse_args().size
-    samples = {'dispatch': dispatch, 'guided': guided}
+    samples = {'dispatch': dispatch, 'guided': guided, 'itinerary': itinerary}
     raw = samples[size]() if size in samples else example(int(size))
     print(json.dumps(raw, ensure_ascii=False, indent=2))

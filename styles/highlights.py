@@ -13,19 +13,34 @@ def _clock(m):
 def graph(sc, phrases, duration):
     """各スタイルの layout_graph は受け取った順で矢印を描く。"""
     marks = timed(sc, dict(phrases=phrases, slide_duration=duration))
-    return {m['node'] if 'node' in m else m['edge']: m for m in marks}
+    spans = {}
+    for mark in marks:
+        key = mark['node'] if 'node' in mark else mark['edge']
+        spans.setdefault(key, []).append(mark)
+    return spans
 
 
-def arrow(svg, mark, stroke, width, color):
+def _graph_clock(marks, animation):
+    if len(marks) == 1:
+        return _clock(marks[0])
+    # 一つの経路を繰り返し強調する。区間外で別のアニメーションを上書きしない。
+    delays = ','.join(f'calc(var(--scene-start) + {m["start"]:.3f}s)' for m in marks)
+    durations = ','.join(f'{m["duration"]:.3f}s' for m in marks)
+    names = ','.join([animation] * len(marks))
+    return (f'animation-name:{names};animation-delay:{delays};animation-duration:{durations};'
+            'animation-fill-mode:none;' + ('opacity:0;' if animation == 'hl-show' else ''))
+
+
+def arrow(svg, marks, stroke, width, color):
     """線と先端を同じ色・太さで強調。経路や線の伸び方は元のまま。"""
-    return (f'<g class="hl-arrow" data-edge="{mark["edge"]}" stroke="{stroke}" stroke-width="{width}" '
-            f'style="{_clock(mark)}--hl-color:{color}">{svg}</g>')
+    return (f'<g class="hl-arrow" data-edge="{marks[0]["edge"]}" stroke="{stroke}" stroke-width="{width}" '
+            f'style="{_graph_clock(marks, "hl-stroke")}--hl-color:{color}">{svg}</g>')
 
 
-def frame(mark, rect, color, radius, border):
+def frame(marks, rect, color, radius, border):
     x, y, w, h = rect
-    return (f'<div class="hl-node" data-node="{escape(mark["node"])}" aria-hidden="true" '
-            f'style="{_clock(mark)}left:{x:.1f}px;top:{y:.1f}px;width:{w:.1f}px;height:{h:.1f}px;'
+    return (f'<div class="hl-node" data-node="{escape(marks[0]["node"])}" aria-hidden="true" '
+            f'style="{_graph_clock(marks, "hl-show")}left:{x:.1f}px;top:{y:.1f}px;width:{w:.1f}px;height:{h:.1f}px;'
             f'border-radius:{radius}px;border:{border}px solid {color}"></div>')
 
 

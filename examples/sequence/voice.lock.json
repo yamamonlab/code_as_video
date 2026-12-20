@@ -1,0 +1,49 @@
+{
+ "provider": "Irodori-TTS-v5-Small 落ち着いた低めの声の男性 / seed 42 / はっきりと、ほどよい速さで読むナレーション / pace 1.4",
+ "script": "6538a79cd68318c386504adf2f4755ec01baac6d2cddfd5d2325151815e054a0",
+ "scene_gap": 0.4,
+ "slides": [
+  {
+   "id": "revision",
+   "phrases": [
+    {
+     "text": "動画を直すたびに、声も録り直すのでしょうか。",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 3.11
+    },
+    {
+     "text": "読む文や発音を変えたら、録り直します。",
+     "role": "narration",
+     "offset": 3.88,
+     "duration": 2.998
+    },
+    {
+     "text": "図だけの修正なら、前の声で動画を組み立てます。",
+     "role": "narration",
+     "offset": 7.198,
+     "duration": 3.62
+    },
+    {
+     "text": "文字や矢印が、重なっていないか。",
+     "role": "narration",
+     "offset": 11.138,
+     "duration": 2.569
+    },
+    {
+     "text": "読み間違いがあれば、台本に戻って直します。",
+     "role": "narration",
+     "offset": 14.028,
+     "duration": 3.035
+    },
+    {
+     "text": "映像と音声、両方を確かめたら完成です。",
+     "role": "narration",
+     "offset": 17.383,
+     "duration": 3.372
+    }
+   ],
+   "slide_duration": 21.655
+  }
+ ]
+}

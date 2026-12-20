@@ -80,6 +80,17 @@ python3 -m code_as_video all videos/library --style rakugaki --style fuda --tts 
 
 関係表では、説明中の行と、説明文から終点を一つに絞れるときのマスを示す。特定のマスを選ぶなら、[強調の指定](docs/video-json.md#説明中の項目や関係の強調)に始点と終点のIDを書く。座標や秒数、分割後のページ番号を調べる必要はない。
 
+### 略称と言い換えを読み上げ順に追う
+
+[共通台本の見本](examples/sequence/video.json)は `"highlights": "sequence"` を使う。「映像と音声、両方を確かめたら完成です」の一文で、映像の確認、音声の確認、完成の順に枠と矢印が切り替わる。項目ごとの `aliases` に「映像」「音声」などの呼び方を登録できる。[照合と切り替えの規則](docs/video-json.md#略称や言い換えを読み上げ順に強調する)
+
+```bash
+python3 -m code_as_video new videos/revision --like sequence
+python3 -m code_as_video check videos/revision --strict --style rakugaki --style fuda
+python3 -m code_as_video script videos/revision
+python3 -m code_as_video all videos/revision --style rakugaki --style fuda --tts silent
+```
+
 ### 大きな図を短く見せる
 
 同じ `graph` の書式で、特に密集した図は[関係表](docs/video-json.md#関係表)に自動で切り替わる。左の行が始点、上の列が終点。行ごとに読み上げ、複数の相手が同じ関係なら連番でまとめる。全ての接続は `script.md` で1本ずつ確認できる。
@@ -91,9 +102,10 @@ python3 -m code_as_video all videos/library --style rakugaki --style fuda --tts 
 | `24` | 24 | 553 | 4種類 | 9 | `demo.mp4` |
 | `64` | 64 | 4,096 | すべて同じ | 8 | `demo.mp4` |
 | `dispatch` | 64 | 4,096 | すべて異なる | 16 | `dispatch.mp4` |
+| `itinerary` | 64 | 4,096 | 同じ行の複数の配送先を順に強調 | 16 | `itinerary.mp4` |
 | `guided` | 64 | 4,096 | 同じ配送図で行とマスを強調 | 16 | `guided.mp4` |
 
-次の例は新しいフォルダに2つのスタイルで無音動画を作る。出力先は `videos/large-dispatch/build/<スタイル>/dispatch.mp4`。他の見本を試すときは `dispatch` を `24`、`64`、`guided` のいずれかに置き換える。
+次の例は新しいフォルダに2つのスタイルで無音動画を作る。出力先は `videos/large-dispatch/build/<スタイル>/dispatch.mp4`。他の見本を試すときは `dispatch` を `24`、`64`、`guided`、`itinerary` のいずれかに置き換える。
 
 ```bash
 mkdir -p videos

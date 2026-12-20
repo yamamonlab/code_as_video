@@ -13,6 +13,7 @@
 - `context=True` の項目は時刻0から無音で表示する。`preview=True` なら後の場面で説明する予告、`False` なら説明済みの再掲で、`detail` に説明する場面の番号が入る。新しく読む項目には元の図での番号 `ordinal`（1始まり）と総数 `total` がある。`cue` は各場面で0から振り直す。
 - `dense.split` で作る密集図では、各箱に通し番号 `number` が付き、中心の箱には `focus=True` が付く。中心には読み上げ時の `ordinal` と `total` を続きの場面にも渡す。全ての箱が `context=True` のときは、中心を含む全ての箱を時刻0に置き、矢印の `at` には秒数を使う。自分に戻る線だけを表示する場合は1段になる。
 - 関係表に対応するスタイルは `layout_table(page)` を実装する。組み込みの2つは `code_as_video.tables.project` を共有し、`styles/table.py` の描画と実寸検査、共通の `styles/table.css` とスタイルごとの配色を使う。表の共通寸法は `styles/table.json` から各スタイルの `TOKENS["table"]` に読み込む。行の `cells` は接続なしが `None`、ラベルなしの接続が空文字、その他は元のラベル。列の `first` と `last` は両端を含む原稿上の番号。1列にまとめるのは行ごとの関係がすべて同じ連番だけ。各矢印は分割後も `edges` に1回ずつ残す。
+- 読み上げ順の強調は `code_as_video/sequence.py` が決める。1つの項目や同じ矢印に複数回の区間が返ることがある。後の区間で前の区間を消さず、全ての開始時刻と長さを残す。組み込み版は同じSVG経路に複数のCSSアニメーションを指定する。
 - 強調を描くときは、投影後の場面と録音の1場面を `code_as_video.highlights.timed(scene, slide)` に渡す。返る各指示の `start` と `duration` は場面内の秒。項目は `node`、矢印は `layout_graph` が受け取った順の `edge`（0始まり）、表のマスは `row` と上下段を通した `col`（0始まり）、個別の終点は `number`（1始まり）で識別する。指示は内部属性なので、保存するのは投影前の共通台本にする。組み込みの例は `styles/highlights.py` と `styles/highlights.css`。
 - `tables.Table` は内部の関係表で、`tables.More` はその続き。続きは `Continuation` の一種で、6.4秒の間に行を順に見せる。検査用台本は `python3 scripts/large_graph.py 24` または `64` で作る。
 - `tables.Wide` は2段の表。`columns` と各行の `cells` を同じ `break_at` で上下に分ける。1段に最大16列を並べ、各マスは1本の矢印を表す。上段と下段で行の番号と登場時刻が一致し、終点の説明先が変わる場所で見出しを分ける。寸法は `styles/table.json` の `wide` でそろえる。`tables.WideMore` は9.6秒の続き。`python3 scripts/large_graph.py dispatch` で全ラベルが異なる例を出力できる。

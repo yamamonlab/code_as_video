@@ -22,6 +22,11 @@ def layout(sc, draw):
             if n['id'] == sc['focus']:
                 node.update(focus=True, ordinal=ref['number'], total=sc['total'])
         nodes[n['id']] = node
+    # 後で読む箱も、同じ場面の前の句で名前が出たらその時点から見せる。
+    for mark in sc.get('highlights', ()):
+        if 'pos' in mark and 'node' in mark and mark['cue'] is not None:
+            node = nodes[mark['node']]
+            node['cue'] = min(node['cue'], mark['cue'])
     if isinstance(sc, Continuation):
         edges = [dict(e, at=continuation_arrow(i)) for i, e in enumerate(sc['edges'])]
     else:

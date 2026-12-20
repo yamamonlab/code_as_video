@@ -3,6 +3,7 @@ import re
 from collections import defaultdict
 from copy import deepcopy
 
+from . import sequence
 from .cues import continuation_arrow
 from .tables import Table
 
@@ -12,13 +13,13 @@ class Graph(dict):
 
 
 def validate(sc, ids, path):
-    if 'highlights' not in sc or sc['highlights'] == 'auto':
+    if 'highlights' not in sc or sc['highlights'] in ('auto', 'sequence'):
         return
     path += '.highlights'
     items = sc['highlights']
     pairs = {(e['from'], e['to']) for e in sc['edges']}
     if not isinstance(items, list) or not 1 <= len(items) <= len(pairs) + len(ids):
-        raise ValueError(f'{path}: auto または重複のない項目・矢印の並びにする')
+        raise ValueError(f'{path}: auto、sequence または重複のない項目・矢印の並びにする')
     seen = set()
     for i, item in enumerate(items):
         where = f'{path}[{i}]'
@@ -57,6 +58,8 @@ def _named_cells(sc):
 def assign(pages, requested, sc):
     """分割で繰り返す項目は読む場面へ。矢印はその線（表ならマス）のある場面へ。"""
     auto = requested == 'auto'
+    if requested == 'sequence' or (auto and any('aliases' in n for n in sc['nodes'])):
+        return sequence.assign(pages, sc)
     order = {}
     if not auto:
         for i, item in enumerate(requested):
@@ -125,6 +128,9 @@ def timed(scene, slide):
         groups[mark['cue']].append(mark)
     for cue, group in groups.items():
         begin, end = _window(scene, slide, cue)
+        if 'pos' in group[0]:
+            yield from sequence.intervals(scene, slide, group, begin, end)
+            continue
         cells = [m for m in group if 'col' in m]
         step = (end - begin) / max(1, len(cells))
         if cells and step < .6 - 1e-6:

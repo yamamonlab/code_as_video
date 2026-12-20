@@ -24,7 +24,11 @@ def _graph_rows(sc, table):
             table.append(f'| {sc["id"]} | {title} | {before} | {home} | {after} |')
         else:
             rows.append(f'{connections.role(ref, page)}・{label}（{ref["number"]:02}、{home}枚目で説明）')
+    last = None
     for mark in sc.get('highlights', []):
+        if 'pos' in mark and mark['cue'] != last:
+            last = mark['cue']
+            rows.append(f'第{last + 1}句の強調順')
         if 'node' in mark:
             rows.append('強調：' + labels[mark['node']])
         else:

@@ -162,10 +162,11 @@ def check(q):
 
 def quality(q, seg=None):
     st = styles.of(q)
-    errors = st.check.quality(q, seg) if st.check and hasattr(st.check, 'quality') else []
-    if not errors and any(hasattr(sc, 'highlights') for sc in q['scenes']):
-        return highlights.issues(q, seg or estimate_segments(q))
-    return errors
+    if any(hasattr(sc, 'highlights') for sc in q['scenes']):
+        errors = highlights.issues(q, seg or estimate_segments(q))
+        if errors:
+            return errors
+    return st.check.quality(q, seg) if st.check and hasattr(st.check, 'quality') else []
 
 
 def density(q, seg=None):
