@@ -62,10 +62,10 @@
     "num_steps": 40,
     "t_schedule_mode": "linear",
     "sway_coeff": 0.0,
-    "cfg_scale_text": 3.0,
+    "cfg_scale_text": 3.8,
     "cfg_scale_speaker": 5.0
   },
-  "style_caption": null,
+  "style_caption": "明るいアニメのヒロインが、目の前の友達に楽しそうに話しかける。弾むような高めの声で、驚きと好奇心を込める。問いかけは語尾を上げて、答えは笑顔で。最後まで生き生きと。",
   "voice_caption": null,
   "post_process": {
     "normalization": "two-pass loudnorm",
@@ -74,5 +74,18 @@
     "target_lra": 11,
     "sample_rate": 48000,
     "channels": 1
+  },
+  "continuation": {
+    "continuation_wav": "videos/transformer-v3/build/akari/raw/one.wav",
+    "sha256": "b7f692e21e86095ffb131a07a4f2d290d428e4f0ad598bad75b50e7b0e9d9cb6",
+    "original_text": "この文の続きを、一つだけ考えてください。きのう、川で魚を……。何を思い浮かべましたか。",
+    "creation_overrides": {
+      "cfg_scale_text": 3.0,
+      "style_caption": null
+    }
+  },
+  "listening_reference": {
+    "file": "videos/transformer-v4/build/akari-solo/transformer-akari.wav",
+    "sha256": "b22e483eae779237d3ab08d0896f71a7bc83fc747bc2599ade704e230c7c979b"
   }
 }

@@ -27,6 +27,8 @@ python3 scripts/fetch_fonts.py     # 書体を .cache/fonts/ に取ってくる�
 python3 -m code_as_video doctor    # 道具の版が、固定した版と同じかを確かめる
 ```
 
+エージェントに話者が映らない日本語の図解解説を依頼すると、指定がなければ[アカリ一人の会話調](docs/scenario-guide.md)で制作する。参照音声9本と基準の冒頭音声を使う。素材はローカル保管で、通常の CLI の既定音声は変わらない。
+
 標準の声は [Irodori-TTS v5](https://github.com/Aratako/Irodori-TTS)（手元で動く。モデルは約 5GB）。入れ方は [docs/extending.md](docs/extending.md) の「Irodori」。軽い下書きの声でよければ、`bash scripts/fetch_kokoro.sh`（約 340MB）のあと `--tts kokoro` を付ける。
 
 声の道具を入れずに絵だけ確かめるなら、`requirements.txt` の上2行（fonttools、brotli）だけでよい。その場合は `--tts silent` を付ける。

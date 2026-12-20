@@ -7,6 +7,8 @@ description: しくみの解説、手順の説明、名言の紹介などを、�
 
 1本の動画を、`video.json`（台本と図の指示）から MP4 まで作る。図は声に合わせて1つずつ現れる。作業はすべてこのリポジトリの直下で行う。
 
+画面に話者が登場しない日本語の図解解説は、別の指定がなければアカリ一人の会話調で作る。台本を書く前にリポジトリ直下の `docs/scenario-guide.md`「解説動画の声」を読む。問いかけも同じ人が視聴者に向けて話す。声が変わって聞こえる箇所は、前後の文と一緒に録り直し、該当する句だけを差し替える。
+
 ## スタイルを選ぶ
 
 | スタイル | 向く話 | 見た目 | 合格の基準 |
@@ -21,13 +23,13 @@ description: しくみの解説、手順の説明、名言の紹介などを、�
 下の手順2で `python3 -m code_as_video new videos/<slug> --like relations`（工程は `--like process`、循環と段を飛び越す矢印は `--like feedback`、交差の削減と自動分割は `--like network`、分岐や合流の多い図は `--like junction`、密集した図は `--like dense`、関係表は `--like weather`、強調は `--like highlights`）を使う。手順3で `docs/video-json.md` の「共通台本」に従い、次の場面を組み合わせる。座標や図の部品は各デザインが決める。
 
 - `quote` は場面ごとに著者と出典を明記し、原文を1〜3行に分ける。伝承には `"attribution": "traditional"` を付ける。
-- `suggest <フォルダ>` で共通台本から略称や言い換えを抽出し、原文を確認して採用する候補だけ `aliases` に加える。日本語の録音から単語時刻を取る場合は `docs/video-json.md` の「録音から単語時刻を取得する」に従う。手順6の `all` に `--word-sync` を付ける。録音済みなら `align` のあとに `build`、`render`、`frames` を行う。
+- `suggest <フォルダ>` で共通台本から略称や言い換えを抽出し、原文を確認して採用する候補だけ `aliases` に加える。日本語の録音から単語時刻を取る場合は `docs/video-json.md` の「録音から単語時刻を取得する」に従う。通常の CLI で新規に録る場合は `all` に `--word-sync` を付ける。アカリなど録音済みの声には `align` のあとに `build`、`render`、`frames` を行う。
 - 複数の対象を読み上げ順に示すなら `--like sequence` で始める。`graph` に `"highlights": "sequence"`、必要な項目に `"aliases": ["略称", "言い換え"]` を書く。`auto` でも別名を登録すると図全体で出現順を使う。同名の候補は選ばない。手順5で各句の強調順、手順7で矢印と交点を確認する。2段の表は `python3 scripts/large_graph.py itinerary` で試せる。
 - 読み上げに沿って項目や矢印を強調する場合、`graph` に `"highlights": "auto"` を置く。表では始点行を示し、説明文に相手の名前が一つだけ出る場合は接続先のマスも示す。場所を選ぶには `"highlights": [{"node":"a"},{"from":"a","to":"b"}]` のように実在するIDを指定する。手順5で強調先を確認し、手順7で両スタイルのマスと表示中の番号が合うかを見る。2段の表の見本は `python3 scripts/large_graph.py guided` で作れる。
 - `graph` は項目と矢印を記述する。分岐・合流を含む2〜64項目。循環や段を飛び越す矢印も `from` と `to` で書く。交差を減らし、両スタイルで収まるよう1画面9項目、5段、各段3項目以内で自動分割する。分割時は元の順で項目に番号が付く。予告と再掲は声を付けずに表示し、各矢印は一度だけ描く。密集した図では、入りきらない線を無音の「続き」に自動で移す。特に密集した図では、場面数と再生時間を抑えるため、始点を行、終点を列とする関係表を自動で選ぶ。番号の範囲で示した接続と、台本の個別の矢印が合っているか確認する。2段の表では、上下の始点番号が揃い、各段の終点番号に対応するラベルを読めることを確かめる。全4,096本のラベルが異なる見本は `python3 scripts/large_graph.py dispatch` で作れる。手順5で読み順、「続き」の数と「場面をまたぐ項目」の一覧を確認する。分割位置が変わったら録音し直す。
 - `process` は1場面に2〜4組の操作と結果を書く。
 
-手順4の `check --strict` と手順6の `all` に `--style rakugaki --style fuda` を付ける。共有の台本を手順5で確認し、一度の録音から2本を作る。手順7と8では各 `build/<スタイル>/` の `frames/sheet.png` と `<slug>.mp4` を確認する。表示だけ変更したら `build`、`render`、`frames` に対象の `--style` を付けて再生成できる。
+手順4の `check --strict` と手順6の各コマンドに `--style rakugaki --style fuda` を付ける。共有の台本を手順5で確認し、一度の録音から2本を作る。手順7と8では各 `build/<スタイル>/` の `frames/sheet.png` と `<slug>.mp4` を確認する。表示だけ変更したら `build`、`render`、`frames` に対象の `--style` を付けて再生成できる。
 
 ## 手順
 
@@ -39,7 +41,7 @@ description: しくみの解説、手順の説明、名言の紹介などを、�
    **本物の画像を入れる所を決める。** しくみは描くが、実在の会社・製品・人・論文・画面は、ロゴや写真や紙面を入れたほうが一目で伝わる（`docs/assets.md` の表）。入れる画像は `assets.json` に名前、出所、使ってよい条件を書き、台本からは `"asset"` / `"img"` で名前で呼ぶ。`python3 -m code_as_video assets videos/<slug>` が、画像を入れると伝わりやすそうな所と、まだ無い画像を出す。
 4. **判定する。** `python3 -m code_as_video check videos/<slug> --strict` が「合格の基準」と出すまで直す。直し方は `docs/recipes.md` の「うまくいかないとき」。札ならべの移動途中やパネルの中は、手順7で目視確認する。
 5. **台本を見せる。** `python3 -m code_as_video script videos/<slug>` で `script.md` を作り、頼んだ人に見せる。使う画像の表（出所、条件、用意できているか）も一緒に見せる。声を録るのは、了承をもらってから。画像がそろうまでは `build --draft` で、無い画像を点線の枠にして確かめてよい。
-6. **作る。** `python3 -m code_as_video all videos/<slug>`。声を録った実測でもう一度判定し、届かなければ止まる。止まったら 3 に戻る。`--draft` は、頼んだ人が下書きでよいと言ったときだけ使う。
+6. **作る。** アカリは `docs/akari-v5.json` と上記ガイドの複数参照で収録し、実測後に `check --strict`、`build`、`render`、`frames` を行う。`all` は声を録り直すので、アカリや録音済みの声を使うときは実行しない。通常の CLI 音声を新規に録る場合は `python3 -m code_as_video all videos/<slug>`。声を録った実測でもう一度判定し、届かなければ止まる。止まったら 3 に戻る。`--draft` は、頼んだ人が下書きでよいと言ったときだけ使う。
 7. **見る。** `videos/<slug>/build/frames/sheet.png`（場面ごとの途中と終わり）を自分の目で見る。13場面以上なら、今回出力された `sheet_2.png` 以降も見る。下の「見て確かめる」。直す所があれば 3 に戻る。
 8. **渡す。** 動画（`build/<slug>.mp4`）と一緒に、判定の結果、見て直した所、確かめられなかった所、画像の出典（`build/credits.md`）を伝える。`video.json`、`script.md`、`voice.lock.json`、`assets.json` を Git に入れる（画像そのものは入れない）。
 
@@ -71,7 +73,7 @@ ffmpeg -v error -ss <秒> -i videos/<slug>/build/<slug>.mp4 -frames:v 1 frame.pn
 
 ## 声
 
-`--tts` で選ぶ。何も書かなければ `irodori`（Irodori-TTS v5。手元で動く。入れ方と声の変え方は `docs/extending.md`）。`kokoro` は軽い下書き用。`silent` は無音で、絵と時刻だけを確かめる。`command` は好きな読み上げコマンドをつなぐ（`docs/extending.md`）。公開する動画の声は、その声の利用条件を確かめてから使う。録ったら聴いて、読み違いがあれば `tts` にかなで書いて録り直す。本人の同意がない人の声を参照にしない。
+通常の CLI 音声は `--tts` で選ぶ。何も書かなければ `irodori`（Irodori-TTS v5。手元で動く。入れ方と声の変え方は `docs/extending.md`）。`kokoro` は軽い下書き用。`silent` は無音で、絵と時刻だけを確かめる。`command` は好きな読み上げコマンドをつなぐ（`docs/extending.md`）。公開する動画の声は、その声の利用条件を確かめてから使う。録ったら聴いて、読み違いがあれば `tts` にかなで書いて録り直す。本人の同意がない人の声を参照にしない。
 
 ## してはいけないこと
 
