@@ -1,0 +1,6 @@
+# Verified SHA-256 of styles/fuda/tokens.json
+ff8cc588834fd8f29287c91325adcb3271af40c6:tests/golden/fuda.json:generic-api-key:5
+# Verified SHA-256 of styles/fuda/tokens.json
+2a61f031ab3dfeaf06b18f467b5c528edbdce897:tests/golden/fuda.json:generic-api-key:5
+# Verified SHA-256 of tokenizer.json
+efbc43d34e4c61a64fa88ea2eae0e7c790a30ae6:versions.lock.json:generic-api-key:32
