@@ -171,17 +171,17 @@ def main(argv=None):
     ap.add_argument('--tts-opt', action='append', default=[], metavar='名前=値', help='声の道具に渡す設定（何度でも）')
     ap.add_argument('--font-dir', default=None, help='書体の TTF がある所（既定 .cache/fonts）')
     ap.add_argument('--no-lint', action='store_true', help='render の前の HyperFrames lint を省く')
-    ap.add_argument('--word-sync', action='store_true', help='voice / all で録音後に単語同期も行う')
+    ap.add_argument('--word-sync', action='store_true', help='voice / all で録音後に単語同期。doctor では解析環境だけを検査する')
     a = ap.parse_args(argv)
-    if a.word_sync and a.command not in ('voice', 'all'):
-        ap.error('--word-sync は voice / all 専用。録音済みなら align を使う')
+    if a.word_sync and a.command not in ('voice', 'all', 'doctor'):
+        ap.error('--word-sync は voice / all / doctor 専用。録音済みなら align を使う')
 
     if a.command == 'doctor':
-        from . import doctor
-        rows = doctor.report()
+        from . import doctor, word_sync
+        rows = list(word_sync.report()) if a.word_sync else doctor.report()
         for mark, text in rows:
             print(f'{mark:<3} {text}')
-        return 1 if any(m == '違う' for m, _ in rows) else 0
+        return 1 if any(m == '違う' or (a.word_sync and m != 'OK') for m, _ in rows) else 0
     if a.command == 'styles':
         from . import styles
         print('共通台本   new --like process / relations / feedback / network / junction / dense / weather / highlights / sequence（all で --style を複数指定可）')

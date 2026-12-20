@@ -1,13 +1,37 @@
 """録音済みの各句と台本をローカルで強制アラインメントする。時刻は句の先頭からの秒数。"""
-import hashlib
 import json
 import re
 import tempfile
 import wave
+from importlib import metadata
 from pathlib import Path
 
-REVISION = '536b0662742c02347bc0e980a01041f333bce120'
-ENGINE = 'faster-whisper-small-ja/' + REVISION
+from . import ROOT
+from .doctor import _sha as digest
+
+LOCK = json.loads((ROOT / 'versions.lock.json').read_text(encoding='utf-8'))['word_sync']
+ENGINE = 'faster-whisper-small-ja/' + LOCK['revision'] + '/' + ','.join(LOCK['python'].values())
+
+
+def model_dir():
+    name = 'models--' + LOCK['model'].replace('/', '--')
+    return Path.home() / '.cache/huggingface/hub' / name / 'snapshots' / LOCK['revision']
+
+
+def report():
+    for name, expected in LOCK['python'].items():
+        try:
+            found = metadata.version(name)
+        except metadata.PackageNotFoundError:
+            yield 'ない', f'{name}（固定は {expected}、requirements-word-sync.txt を参照）'
+        else:
+            yield ('OK' if found == expected else '違う'), f'{name} {found}（固定は {expected}）'
+    for name, expected in LOCK['files'].items():
+        path = model_dir() / name
+        if not path.is_file():
+            yield 'ない', str(path)
+        else:
+            yield ('OK' if digest(path) == expected else '違う'), f"{LOCK['model']} {LOCK['revision'][:8]} {name}"
 
 
 def audio_path(build, slide):
@@ -17,14 +41,6 @@ def audio_path(build, slide):
             or not path.is_file()):
         raise ValueError(f'{expected} の録音を確認する')
     return path
-
-
-def digest(path):
-    with path.open('rb') as f:
-        h = hashlib.sha256()
-        for block in iter(lambda: f.read(1024 * 1024), b''):
-            h.update(block)
-        return h.hexdigest()
 
 
 def _join(words, spans):
@@ -52,16 +68,16 @@ def prepare(source):
 
 
 def _recognizer():
+    errors = [f'{mark} {label}' for mark, label in report() if mark != 'OK']
+    if errors:
+        raise ValueError('doctor --word-sync で環境を確認する。' + '、'.join(errors))
     try:
         from faster_whisper import WhisperModel
         from faster_whisper.tokenizer import Tokenizer
         import numpy as np
     except ImportError as e:
         raise ValueError('単語同期には faster-whisper 1.2.1 が必要') from e
-    folder = Path.home() / '.cache/huggingface/hub/models--Systran--faster-whisper-small/snapshots' / REVISION
-    if not all((folder / f).is_file() for f in ('model.bin', 'tokenizer.json', 'config.json')):
-        raise ValueError(f'単語同期のローカルモデルがない: {folder}')
-    model = WhisperModel(str(folder), device='cpu', compute_type='int8', local_files_only=True)
+    model = WhisperModel(str(model_dir()), device='cpu', compute_type='int8', local_files_only=True)
     tokenizer = Tokenizer(model.hf_tokenizer, True, task='transcribe', language='ja')
 
     def analyze(pcm, text, spans):

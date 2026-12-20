@@ -17,6 +17,22 @@
     "model": "Aratako/Irodori-TTS-v5-Small",
     "revision": "041d283300abd513046421c706165700e0b2c1dd"
   },
+  "word_sync": {
+    "python": {
+      "faster-whisper": "1.2.1",
+      "ctranslate2": "4.8.2",
+      "numpy": "2.4.4",
+      "tokenizers": "0.23.2"
+    },
+    "model": "Systran/faster-whisper-small",
+    "revision": "536b0662742c02347bc0e980a01041f333bce120",
+    "files": {
+      "config.json": "b55496ac7940a7ae47d2c01eab40edfd8701feec1229d9cce3b40014383fb828",
+      "model.bin": "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671",
+      "tokenizer.json": "fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab",
+      "vocabulary.txt": "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913"
+    }
+  },
   "python": { "fonttools": "4.69.1", "brotli": "1.2.1", "kokoro-onnx": "0.6.1", "misaki": "0.7.4", "soundfile": "0.14.0" },
   "node": { "hyperframes": "0.7.84" }
 }

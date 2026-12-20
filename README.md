@@ -31,6 +31,8 @@ python3 -m code_as_video doctor    # 道具の版が、固定した版と同じ�
 
 声の道具を入れずに絵だけ確かめるなら、`requirements.txt` の上2行（fonttools、brotli）だけでよい。その場合は `--tts silent` を付ける。
 
+単語同期を使う場合のみ、解析用 Python 3.12 に [requirements-word-sync.txt](requirements-word-sync.txt) の依存をそろえ、[指定版のモデルを配置](docs/video-json.md#録音から単語時刻を取得する)する。録音と解析を別の環境で実行してもよい。`python3.12 -m code_as_video doctor --word-sync` でライブラリの版とモデルの中身を検査する。
+
 書き出しに使うブラウザを指定するときは、環境変数 `HYPERFRAMES_BROWSER_PATH` に場所を入れる。
 
 ## 同じ台本を2つのデザインで書き出す

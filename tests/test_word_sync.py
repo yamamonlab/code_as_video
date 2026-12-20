@@ -14,6 +14,38 @@ from .test_pages import DESIGNS
 from .test_story import BOTH
 
 
+class SyncEnvironment(unittest.TestCase):
+    def test_optional_requirements_match_lock(self):
+        lines = (ROOT / 'requirements-word-sync.txt').read_text().splitlines()
+        self.assertEqual(dict(line.split('==') for line in lines if line and not line.startswith('#')),
+                         word_sync.LOCK['python'])
+        self.assertEqual(word_sync.model_dir().name, word_sync.LOCK['revision'])
+
+    def test_missing_wrong_and_matching_dependencies(self):
+        cmd = ['doctor', '--word-sync']
+        with (tempfile.TemporaryDirectory() as tmp,
+              patch.object(word_sync, 'model_dir', return_value=Path(tmp)),
+              patch.object(word_sync.metadata, 'version') as version):
+            version.side_effect = word_sync.metadata.PackageNotFoundError('missing')
+            rc, out = quiet(cli.main, cmd)
+            self.assertEqual(rc, 1)
+            self.assertIn('ない faster-whisper', ' '.join(out.split()))
+            self.assertIn('model.bin', out)
+            for name in word_sync.LOCK['files']:
+                (Path(tmp) / name).write_bytes(b'bad')
+            version.side_effect = None
+            version.return_value = 'wrong'
+            rc, out = quiet(cli.main, cmd)
+            self.assertEqual(rc, 1)
+            self.assertIn('違う faster-whisper', ' '.join(out.split()))
+            self.assertIn('違う Systran', ' '.join(out.split()))
+            with self.assertRaisesRegex(ValueError, 'doctor'):
+                word_sync._recognizer()
+            version.side_effect = word_sync.LOCK['python'].__getitem__
+            with patch.object(word_sync, 'digest', side_effect=lambda p: word_sync.LOCK['files'][p.name]):
+                self.assertEqual(quiet(cli.main, cmd)[0], 0)
+
+
 class Suggestions(unittest.TestCase):
     def test_suggest_without_editing(self):
         path = ROOT / 'examples/feedback'

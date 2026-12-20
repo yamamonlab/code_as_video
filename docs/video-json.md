@@ -101,6 +101,10 @@
 
 解析用 Python に `faster-whisper==1.2.1` が必要。検証環境は Python 3.12、CTranslate2 4.8.2、CPU int8。モデルは `Systran/faster-whisper-small` の版 `536b0662742c02347bc0e980a01041f333bce120` を、手元の `~/.cache/huggingface/hub/models--Systran--faster-whisper-small/snapshots/<版>/` から読む。自動取得や外部送信はしない。
 
+1. 解析用環境には [requirements-word-sync.txt](../requirements-word-sync.txt) の4パッケージとその依存をそろえる。通常の書き出しだけなら不要。
+2. 指定版のローカルスナップショットから `model.bin`、`config.json`、`tokenizer.json`、`vocabulary.txt` を上記のディレクトリに配置する。
+3. `python3.12 -m code_as_video doctor --word-sync` で確認する。[versions.lock.json](../versions.lock.json) の `word_sync` に記録した版やファイルの SHA-256 が一致しない場合は解析を開始しない。
+
 録音と解析の Python 環境を分ける場合の例。録音済みなら `voice` を省く。
 
 ```bash
