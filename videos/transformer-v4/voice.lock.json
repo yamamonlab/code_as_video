@@ -1,0 +1,517 @@
+{
+ "provider": "Irodori-TTS-v5-Small / アカリ・ブレイブ / 参照音声9本 / seed 5301 / Continuation / 40 steps / 1.0",
+ "script": "275ac52dc8f3ea372995fe1f6351d18d25d01c900bd7897eb4ff376534f477fb",
+ "scene_gap": 0.4,
+ "slides": [
+  {
+   "id": "s01",
+   "phrases": [
+    {
+     "text": "この文の続きを、一つだけ考えてください。",
+     "role": "narration",
+     "offset": 0.27,
+     "duration": 3.34
+    },
+    {
+     "text": "昨日、川で魚を……。",
+     "role": "narration",
+     "offset": 4.66,
+     "duration": 2.23
+    },
+    {
+     "text": "何を思い浮かべましたか。",
+     "role": "narration",
+     "offset": 8.02,
+     "duration": 1.74
+    },
+    {
+     "text": "「釣った」って、思いませんでしたか？",
+     "role": "narration",
+     "offset": 11.04,
+     "duration": 2.28
+    }
+   ],
+   "slide_duration": 13.65
+  },
+  {
+   "id": "s02",
+   "phrases": [
+    {
+     "text": "じゃあ、ちょっとだけ、いたずらしてみましょう。",
+     "role": "narration",
+     "offset": 0.4,
+     "duration": 2.65
+    },
+    {
+     "text": "「川で」を、「台所で」に替えてみたら……どうです？",
+     "role": "narration",
+     "offset": 4.09,
+     "duration": 4.88
+    },
+    {
+     "text": "今度は、「焼いた」が浮かびませんか？",
+     "role": "narration",
+     "offset": 9.67,
+     "duration": 2.49
+    },
+    {
+     "text": "「魚を」は、同じなのに。不思議ですよね。",
+     "role": "narration",
+     "offset": 12.96,
+     "duration": 3.13
+    },
+    {
+     "text": "どこから、どれだけ手がかりを受け取るか。",
+     "role": "narration",
+     "offset": 16.84,
+     "duration": 2.31
+    },
+    {
+     "text": "これを決めるのが、セルフアテンションです。",
+     "role": "narration",
+     "offset": 19.96,
+     "duration": 2.53
+    }
+   ],
+   "slide_duration": 23.04
+  },
+  {
+   "id": "s03",
+   "phrases": [
+    {
+     "text": "では、AIの中をのぞいてみましょう。",
+     "role": "narration",
+     "offset": 0.34,
+     "duration": 2.75
+    },
+    {
+     "text": "文をトークンという単位に切ります。",
+     "role": "narration",
+     "offset": 3.82,
+     "duration": 2.43
+    },
+    {
+     "text": "区切り方はモデル次第。",
+     "role": "narration",
+     "offset": 6.93,
+     "duration": 1.53
+    },
+    {
+     "text": "ここでは、昨日、川で、魚を、の三枚。",
+     "role": "narration",
+     "offset": 9.09,
+     "duration": 3.68
+    },
+    {
+     "text": "それぞれを数の並びにします。",
+     "role": "narration",
+     "offset": 13.36,
+     "duration": 2.03
+    },
+    {
+     "text": "これが埋め込みベクトルです。",
+     "role": "narration",
+     "offset": 16.09,
+     "duration": 1.67
+    }
+   ],
+   "slide_duration": 18.21
+  },
+  {
+   "id": "s03b",
+   "phrases": [
+    {
+     "text": "でも、どうして数にするの？",
+     "role": "narration",
+     "offset": 0.5,
+     "duration": 2.16
+    },
+    {
+     "text": "言葉の地図を想像してみてください。",
+     "role": "narration",
+     "offset": 3.63,
+     "duration": 2.21
+    },
+    {
+     "text": "マグロのすぐそばにサケ。自動車はずっと遠く。",
+     "role": "narration",
+     "offset": 6.55,
+     "duration": 3.84
+    },
+    {
+     "text": "数にすると、似た使われ方の言葉が、どれくらい近いか測れるんです。",
+     "role": "narration",
+     "offset": 11.08,
+     "duration": 5.0
+    }
+   ],
+   "slide_duration": 16.53
+  },
+  {
+   "id": "s06",
+   "phrases": [
+    {
+     "text": "さて、人物図鑑でこの人を探せますか？",
+     "role": "narration",
+     "offset": 0.45,
+     "duration": 3.21
+    },
+    {
+     "text": "コンピューター科学者の、グレース・ホッパーさんです。",
+     "role": "narration",
+     "offset": 4.46,
+     "duration": 3.29
+    },
+    {
+     "text": "検索語は、ホッパー。",
+     "role": "narration",
+     "offset": 8.72,
+     "duration": 2.05
+    },
+    {
+     "text": "見出しと照らし合わせて、本文を読みますよね。",
+     "role": "narration",
+     "offset": 11.67,
+     "duration": 2.96
+    },
+    {
+     "text": "AIも一枚の札から、三つのベクトルを作ります。",
+     "role": "narration",
+     "offset": 15.58,
+     "duration": 3.76
+    },
+    {
+     "text": "探すクエリ、照合するキー、受け取る情報がバリューです。",
+     "role": "narration",
+     "offset": 19.99,
+     "duration": 4.53
+    }
+   ],
+   "slide_duration": 24.97
+  },
+  {
+   "id": "s07",
+   "phrases": [
+    {
+     "text": "では、魚の文に戻りましょう。",
+     "role": "narration",
+     "offset": 0.44,
+     "duration": 2.43
+    },
+    {
+     "text": "最後の札のクエリと、昨日、川で、魚を、のキーを比べます。",
+     "role": "narration",
+     "offset": 3.64,
+     "duration": 5.46
+    },
+    {
+     "text": "未来の答えは、まだ秘密です。",
+     "role": "narration",
+     "offset": 9.89,
+     "duration": 2.26
+    },
+    {
+     "text": "内積で相性を測り、点数を調整。",
+     "role": "narration",
+     "offset": 13.05,
+     "duration": 2.81
+    },
+    {
+     "text": "ソフトマックスで、合計百パーセントの重みにします。",
+     "role": "narration",
+     "offset": 16.54,
+     "duration": 3.42
+    },
+    {
+     "text": "おっ、川で、が六割ですね。",
+     "role": "narration",
+     "offset": 20.5,
+     "duration": 2.71
+    }
+   ],
+   "slide_duration": 23.89
+  },
+  {
+   "id": "s08",
+   "phrases": [
+    {
+     "text": "昨日が一割、川で、が六割、魚を、が三割。",
+     "role": "narration",
+     "offset": 0.91,
+     "duration": 6.03
+    },
+    {
+     "text": "この重みでバリューを混ぜます。",
+     "role": "narration",
+     "offset": 7.68,
+     "duration": 1.81
+    },
+    {
+     "text": "一つの成分だけ、仮の数字でやってみましょう。",
+     "role": "narration",
+     "offset": 10.42,
+     "duration": 3.2
+    },
+    {
+     "text": "二の一割で、零点二。",
+     "role": "narration",
+     "offset": 14.68,
+     "duration": 1.84
+    },
+    {
+     "text": "十の六割は、六。",
+     "role": "narration",
+     "offset": 17.25,
+     "duration": 1.75
+    },
+    {
+     "text": "四の三割は、一点二。",
+     "role": "narration",
+     "offset": 19.69,
+     "duration": 1.81
+    },
+    {
+     "text": "足すと、七点四。これが最後の札に届きます。",
+     "role": "narration",
+     "offset": 21.86,
+     "duration": 4.06
+    }
+   ],
+   "slide_duration": 26.37
+  },
+  {
+   "id": "s09",
+   "phrases": [
+    {
+     "text": "じゃあ、「釣った」が続く確率も、六十パーセント？",
+     "role": "narration",
+     "offset": 0.4,
+     "duration": 3.86
+    },
+    {
+     "text": "実は、まだわかりません。",
+     "role": "narration",
+     "offset": 6.58,
+     "duration": 1.76
+    },
+    {
+     "text": "六割は、川の情報を混ぜる割合でしたよね。",
+     "role": "narration",
+     "offset": 9.3,
+     "duration": 3.45
+    },
+    {
+     "text": "複数のヘッドで、例えば場所や時間の情報を並行して集めます。",
+     "role": "narration",
+     "offset": 13.39,
+     "duration": 5.15
+    },
+    {
+     "text": "集めた情報や計算結果をもとの情報に足して、",
+     "role": "narration",
+     "offset": 18.99,
+     "duration": 4.15
+    },
+    {
+     "text": "何層も重ねるんです。",
+     "role": "narration",
+     "offset": 23.37,
+     "duration": 1.49
+    }
+   ],
+   "slide_duration": 25.31
+  },
+  {
+   "id": "s10",
+   "phrases": [
+    {
+     "text": "さあ、最後の札に注目です。",
+     "role": "narration",
+     "offset": 0.27,
+     "duration": 2.67
+    },
+    {
+     "text": "このベクトルから、次の候補に点数をつけて、",
+     "role": "narration",
+     "offset": 3.29,
+     "duration": 2.98
+    },
+    {
+     "text": "もう一度ソフトマックス。今度は予測確率です。",
+     "role": "narration",
+     "offset": 6.59,
+     "duration": 3.64
+    },
+    {
+     "text": "例えば、釣った、が六十五パーセント。焼いた、が十パーセント。",
+     "role": "narration",
+     "offset": 10.83,
+     "duration": 5.37
+    },
+    {
+     "text": "ここでは、釣った、を選びましょう。",
+     "role": "narration",
+     "offset": 16.85,
+     "duration": 2.51
+    }
+   ],
+   "slide_duration": 19.81
+  },
+  {
+   "id": "s12",
+   "phrases": [
+    {
+     "text": "でも、川と釣りの関係って、いつ覚えたんでしょう？",
+     "role": "narration",
+     "offset": 0.42,
+     "duration": 4.23
+    },
+    {
+     "text": "学習中に、文の続きを予測して、",
+     "role": "narration",
+     "offset": 5.48,
+     "duration": 2.93
+    },
+    {
+     "text": "実際の続きの確率が上がるよう、内部の数値を調整します。",
+     "role": "narration",
+     "offset": 8.82,
+     "duration": 4.26
+    },
+    {
+     "text": "これを何度も繰り返します。",
+     "role": "narration",
+     "offset": 13.9,
+     "duration": 2.04
+    }
+   ],
+   "slide_duration": 16.69
+  },
+  {
+   "id": "s11",
+   "phrases": [
+    {
+     "text": "さっきの台所、覚えてますか？",
+     "role": "narration",
+     "offset": 0.44,
+     "duration": 2.31
+    },
+    {
+     "text": "場所から渡す値だけ、仮に十から三に替えると、",
+     "role": "narration",
+     "offset": 3.83,
+     "duration": 3.98
+    },
+    {
+     "text": "六割は同じでも、六が一点八に。",
+     "role": "narration",
+     "offset": 8.24,
+     "duration": 3.26
+    },
+    {
+     "text": "合計も七点四から三点二へ。",
+     "role": "narration",
+     "offset": 12.02,
+     "duration": 2.74
+    },
+    {
+     "text": "実際は、重みも変わり得ます。",
+     "role": "narration",
+     "offset": 15.36,
+     "duration": 2.19
+    },
+    {
+     "text": "その違いが層を伝わって、予測も変わります。",
+     "role": "narration",
+     "offset": 18.07,
+     "duration": 3.22
+    },
+    {
+     "text": "例えば、焼いた、の確率が一割から七割に上がります。",
+     "role": "narration",
+     "offset": 21.97,
+     "duration": 5.15
+    }
+   ],
+   "slide_duration": 27.57
+  },
+  {
+   "id": "s13",
+   "phrases": [
+    {
+     "text": "これで謎が解けました。",
+     "role": "narration",
+     "offset": 0.24,
+     "duration": 1.36
+    },
+    {
+     "text": "川で魚を釣った。台所で魚を焼いた。",
+     "role": "narration",
+     "offset": 2.49,
+     "duration": 3.53
+    },
+    {
+     "text": "手がかりが違うと、予測も変わる。",
+     "role": "narration",
+     "offset": 6.85,
+     "duration": 2.35
+    },
+    {
+     "text": "選んだ一つを文に足して、また次を予測する。",
+     "role": "narration",
+     "offset": 10.14,
+     "duration": 3.49
+    },
+    {
+     "text": "こうして文章がつながるんです。",
+     "role": "narration",
+     "offset": 14.51,
+     "duration": 1.93
+    }
+   ],
+   "slide_duration": 16.89
+  },
+  {
+   "id": "s14",
+   "phrases": [
+    {
+     "text": "最後に、もう一問だけ！",
+     "role": "narration",
+     "offset": 0.63,
+     "duration": 1.7
+    },
+    {
+     "text": "雨が降り出したので、傘を……。",
+     "role": "narration",
+     "offset": 3.71,
+     "duration": 2.12
+    },
+    {
+     "text": "雨がやんだので、傘を……。",
+     "role": "narration",
+     "offset": 6.53,
+     "duration": 1.68
+    },
+    {
+     "text": "続き、二つとも決まりましたか？",
+     "role": "narration",
+     "offset": 9.45,
+     "duration": 2.84
+    },
+    {
+     "text": "例えば、傘を開いた。傘を閉じた。",
+     "role": "narration",
+     "offset": 14.61,
+     "duration": 3.84
+    },
+    {
+     "text": "あなたの予想を変えたのは、どの言葉でしたか？",
+     "role": "narration",
+     "offset": 19.36,
+     "duration": 2.94
+    }
+   ],
+   "slide_duration": 23.96
+  }
+ ]
+}
