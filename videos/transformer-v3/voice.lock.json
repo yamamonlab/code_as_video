@@ -27,23 +27,23 @@
     {
      "text": "釣った？　それとも、見た？",
      "role": "narration",
-     "offset": 8.025,
+     "offset": 10.025,
      "duration": 2.08
     },
     {
      "text": "ここまでの言葉から、次に何が来そうか。",
      "role": "narration",
-     "offset": 10.425,
+     "offset": 12.425,
      "duration": 2.64
     },
     {
      "text": "文章を作るAIも、この問いに答えます。",
      "role": "narration",
-     "offset": 13.385,
+     "offset": 15.385,
      "duration": 3.093
     }
    ],
-   "slide_duration": 17.378
+   "slide_duration": 19.378
   },
   {
    "id": "s02",
@@ -345,35 +345,35 @@
     {
      "text": "実は、まだわかりません。",
      "role": "narration",
-     "offset": 4.647,
+     "offset": 6.647,
      "duration": 1.968
     },
     {
      "text": "六割は、川の情報を混ぜる割合です。",
      "role": "narration",
-     "offset": 6.935,
+     "offset": 8.935,
      "duration": 3.039
     },
     {
      "text": "複数のヘッドで、場所や時間の情報を並行して集めます。",
      "role": "narration",
-     "offset": 10.294,
+     "offset": 12.294,
      "duration": 4.138
     },
     {
      "text": "もとのベクトルに、集めた情報や、札ごとの計算結果を足します。",
      "role": "narration",
-     "offset": 14.752,
+     "offset": 16.752,
      "duration": 4.709
     },
     {
      "text": "層を重ねて、次は予測です。",
      "role": "narration",
-     "offset": 19.781,
+     "offset": 21.781,
      "duration": 2.328
     }
    ],
-   "slide_duration": 23.01
+   "slide_duration": 25.01
   },
   {
    "id": "s10",
@@ -555,17 +555,17 @@
     {
      "text": "開いた。閉じた。そんな続きが浮かんだでしょうか。",
      "role": "narration",
-     "offset": 8.84,
+     "offset": 10.84,
      "duration": 3.458
     },
     {
      "text": "今、あなたの予想を変えたのは、どの言葉でしたか。",
      "role": "narration",
-     "offset": 12.618,
+     "offset": 14.618,
      "duration": 3.447
     }
    ],
-   "slide_duration": 16.965
+   "slide_duration": 18.965
   }
  ]
 }
