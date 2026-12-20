@@ -68,6 +68,9 @@ class RenderSmoke(unittest.TestCase):
     def test_dense(self):
         self._render_shared('dense', ['post', *(f'post_{i}' for i in range(2, 11))])
 
+    def test_highlights(self):
+        self._render_shared('highlights', ['request'])
+
     def test_weather(self):
         self._render_shared('weather', ['weather', 'weather_2'])
 

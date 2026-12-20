@@ -14,7 +14,7 @@ from pathlib import Path
 
 from code_as_video import relations, routes
 from code_as_video.tables import Table, project as layout_table
-from styles import table
+from styles import highlights, table
 from code_as_video.cues import seconds
 
 from . import sketch as S
@@ -504,8 +504,16 @@ def scene_graph(q, sc, st, idx):
     boxes = {}
     for nid, n in nodes.items():
         boxes[nid] = node_note(st, n, st.at(n.get('at')), boxes) if n['kind'] == 'note' else NODES[n['kind']](st, n, st.at(n.get('at')))
+    marks = highlights.graph(sc, st.ph, st.dur)
+    for key, rect in boxes.items():
+        if key in marks:
+            st.html.append(highlights.frame(marks[key], rect, PAL['red'][1], TOKENS['stroke']['radius'], SW * 2))
     for k, e in enumerate(sc.get('edges', [])):
+        index = len(st.svg)
         edge(st, e, boxes, k)
+        if k in marks:
+            stroke = PAL[e['color']][1] if e.get('color') else INK
+            st.svg[index] = highlights.arrow(st.svg[index], marks[k], stroke, SW, PAL['red'][1])
     for k, s in enumerate(sc.get('states', [])):
         state(st, s, boxes, nodes, k)
     st.boxes = boxes   # 重なりの点検（layout_issues）が使う

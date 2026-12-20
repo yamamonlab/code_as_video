@@ -90,6 +90,9 @@ def assemble(quote, build_dir, font_dir=FONT_DIR, draft=False, *, recording_dir=
     if any(isinstance(sc, Table) for sc in quote['scenes']):
         with (video / css.name).open('a', encoding='utf-8') as out:
             out.write((ROOT / 'styles/table.css').read_text(encoding='utf-8'))
+    if any(hasattr(sc, 'highlights') for sc in quote['scenes']):
+        with (video / css.name).open('a', encoding='utf-8') as out:
+            out.write((ROOT / 'styles/highlights.css').read_text(encoding='utf-8'))
     if (proj / 'assets').is_dir():   # 肖像などの画像
         shutil.copytree(proj / 'assets', video / 'assets', dirs_exist_ok=True)
     (video / 'fonts.css').write_text(fonts_css(TOKENS), encoding='utf-8')

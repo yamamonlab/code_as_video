@@ -5,6 +5,8 @@ from itertools import groupby
 from pathlib import Path
 
 from code_as_video.cues import seconds
+
+from . import highlights
 from code_as_video.tables import SIDE, More, Wide
 
 FONT_TEXT = '関係表続き始点終点行列上段下段名前補足同じ番号の空欄送先全項目本枚目を参照再掲予告この表の番号は空欄なし範囲内すべてに接続→–／（）'
@@ -182,6 +184,11 @@ def render(sc, seg, tokens, colors, caption=''):
     part = '続き' if isinstance(sc, More) else '関係表'
     info = f'始点は{sc["home"]}枚目を参照' if isinstance(sc, More) else f'全{sc["total"]}項目'
     extra = ' mt-wide' if wide else ''
+    if hasattr(sc, 'highlights'):
+        extra += ' mt-guided'
+        if seg['phrases'] and caption:
+            extra += ' mt-speaking'
+        body += highlights.table(sc, seg)
     return (f'<section class="slide mt{extra}" id="{sid}" data-composition-id="{sid}" data-no-timeline '
             f'data-start="{{{{START}}}}" data-duration="{{{{DUR}}}}" data-scene-type="table" '
             f'style="--scene-start:{{{{START}}}}s;--scene-dur:{{{{DUR}}}}s;{css}">'

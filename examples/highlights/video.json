@@ -1,0 +1,31 @@
+{
+  "format": "story-v1",
+  "slug": "highlights",
+  "title": "図書館の予約はどう動く？",
+  "scenes": [
+    {
+      "type": "graph",
+      "id": "request",
+      "headline": "予約した本が届くまで",
+      "nodes": [
+        {"id": "reader", "label": "読者", "detail": "借りたい本を選ぶ", "text": "図書館で、読みたい本を予約しました。"},
+        {"id": "desk", "label": "受付", "detail": "順番を記録", "text": "貸し出し中なら、受付で順番を記録します。"},
+        {"id": "shelf", "label": "取置棚", "detail": "本を確保", "text": "棚にある本は、すぐに取り置きます。"},
+        {"id": "call", "label": "電話", "detail": "受取日を伝える", "text": "電話を希望した人には、受取日を伝えます。"},
+        {"id": "mail", "label": "メール", "detail": "期限を知らせる", "text": "メールを選んだ人には、受取期限も送ります。"},
+        {"id": "pickup", "label": "貸し出し", "detail": "窓口で受け取る", "text": "どちらの案内でも、本の受け取りは窓口です。"}
+      ],
+      "edges": [
+        {"from": "reader", "to": "desk"},
+        {"from": "desk", "to": "shelf"},
+        {"from": "reader", "to": "shelf", "label": "在庫有"},
+        {"from": "shelf", "to": "call"},
+        {"from": "shelf", "to": "mail"},
+        {"from": "mail", "to": "reader", "label": "通知"},
+        {"from": "call", "to": "pickup"},
+        {"from": "mail", "to": "pickup"}
+      ],
+      "highlights": "auto"
+    }
+  ]
+}

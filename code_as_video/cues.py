@@ -6,6 +6,10 @@ class Continuation(dict):
     duration = 2.8
 
 
+def continuation_arrow(index):
+    return round(.4 + .13 * index, 2)
+
+
 def seconds(spec, phrases, default=None):
     if spec is None:
         return default

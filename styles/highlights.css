@@ -1,0 +1,47 @@
+
+/* 場面内の秒を絶対時刻に換算したもの。途中から再生しても同じ場所を指す。 */
+.hl-node,.hl-trace,.hl-caption,.hl-arrow {
+  pointer-events:none; animation:hl-show var(--hl-duration) ease-out both; animation-delay:var(--hl-at);
+}
+@keyframes hl-show { 0%,100% { opacity:0 } 8%,92% { opacity:1 } }
+.hl-node { position:absolute; box-sizing:border-box; box-shadow:0 0 0 .12em var(--paper); }
+.hl-arrow { animation-name:hl-stroke; }
+.hl-arrow path { stroke:inherit; stroke-width:inherit; }
+@keyframes hl-stroke { 8%,92% { stroke:var(--hl-color); stroke-width:10px; } }
+
+/* 背景を抑え、元の行・列と同じグリッドで交点までたどる。 */
+.mt-guided {
+  --pin:var(--blue-line,var(--accent)); --bright:var(--sun,var(--paper));
+  --fog:color-mix(in srgb,var(--paper),var(--pin) 8%);
+}
+.mt-guided .mt-row .mt-cell { color:var(--ink); background:var(--paper);
+  border-color:color-mix(in srgb,var(--ink) 20%,var(--paper)); }
+.mt-guided .mt-cell:is(.t1,.t3),.mt-guided .mt-row .mt-from { background:var(--fog); color:var(--ink); }
+.mt-guided .mt-from b { color:inherit; }
+.mt-guided .mt-body { z-index:1; }
+.hl-trace {
+  position:absolute; left:0; right:0; top:0;
+  display:grid; grid-template-columns:var(--mt-source) repeat(var(--mt-cols),minmax(0,1fr));
+  grid-template-rows:var(--mt-header); grid-auto-rows:var(--mt-row);
+}
+.hl-trace.lower { top:calc((100% + var(--mt-gutter))/2); }
+.hl-row,.hl-column,.hl-head,.hl-cell {
+  border-radius:.22em; box-sizing:border-box; border:.1em solid var(--pin);
+  background:color-mix(in srgb,var(--pin) 13%,transparent);
+}
+.hl-row { grid-row:var(--r); grid-column:1/-1; }
+.hl-column { grid-column:var(--c); grid-row:2 / span calc(var(--r) - 1); }
+.hl-head,.hl-cell { grid-column:var(--c); display:flex; align-items:center; justify-content:center; }
+.hl-head { grid-row:1; background:transparent; border-color:var(--ink); }
+.mt-wide .hl-head { align-self:end; background:var(--bright); line-height:1.32; }
+.hl-cell { grid-row:var(--r); color:var(--paper); background:var(--pin); font-size:var(--mt-value);
+  border-color:var(--ink); box-shadow:0 0 0 .06em var(--paper); flex-direction:column; }
+.hl-cell small { line-height:1.1; }
+.hl-caption { position:absolute; left:0; right:0; top:calc(100% + .55em);
+  display:flex; justify-content:center; gap:.4em; font-family:var(--gothic,var(--font-hand));
+  font-size:var(--mt-heading); line-height:1.75; }
+.hl-caption span,.hl-caption b { border-radius:.32em; border:.065em solid var(--ink);
+  padding:0 .8em; background:var(--bright); box-shadow:0 .08em var(--ink); }
+.hl-caption b { color:var(--paper); background:var(--pin); }
+.mt-speaking .hl-caption { top:calc(100% + .32em); font-size:var(--mt-text); }
+.mt-speaking .rk-sub { top:calc(100% - 1.8em); }

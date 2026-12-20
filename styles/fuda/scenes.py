@@ -10,7 +10,7 @@ from pathlib import Path
 
 from code_as_video import relations, routes
 from code_as_video.tables import Table, project as layout_table
-from styles import table
+from styles import highlights, table
 from code_as_video.cues import seconds
 
 HERE = Path(__file__).resolve().parent
@@ -363,8 +363,19 @@ def render_scene(q, sc, seg, idx):
     layout(b, sc['items'])
     if sc.get('step'):
         b.put(64, 54, 104, 104, f'<div class="fd-step">{esc(sc["step"])}</div>', b.at(sc.get('step_at'), 0.15))
+    marks = highlights.graph(sc, b.ph, b.dur)
+    edge = 0
     for it in sc['items']:
         ITEMS[it['type']](b, it)
+        if it['type'] == 'arrow':
+            if edge in marks:
+                stroke = C['accent'] if it.get('accent') else C['ink']
+                b.svg[-1] = highlights.arrow(b.svg[-1], marks[edge], stroke, 5, C['accent'])
+            edge += 1
+        elif it.get('id') in marks:
+            key = it['id']
+            rect = b.rects[key + '.title' if it['type'] == 'row' else key]
+            b.html.append(highlights.frame(marks[key], rect, C['accent'], K['radius'], K['border'] * 2))
     css = f'<style>{"".join(b.css)}</style>\n' if b.css else ''
     return css + (f'<section class="slide g-{sc.get("ground", "paper")}" id="{sid}" data-composition-id="{sid}" data-no-timeline\n'
             f'         data-start="{{{{START}}}}" data-duration="{{{{DUR}}}}" data-scene-type="board"\n'

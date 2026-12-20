@@ -1,7 +1,7 @@
 """共通台本を読み、読み上げ順を確定してから各スタイルに配置を任せる。"""
 from copy import deepcopy
 
-from . import check, pages, relations, styles, tables
+from . import check, highlights, pages, relations, styles, tables
 from .cues import Continuation
 
 FORMAT = 'story-v1'
@@ -55,7 +55,7 @@ def _quote(sc, path):
 
 
 def _graph(sc, path):
-    _fields(sc, path, 'id type headline nodes edges')
+    _fields(sc, path, 'id type headline nodes edges highlights')
     nodes, edges = sc.get('nodes'), sc.get('edges')
     if not isinstance(nodes, list) or not 2 <= len(nodes) <= pages.MAX_NODES:
         raise ValueError(f'{path}.nodes: 項目を2〜{pages.MAX_NODES}個にする')
@@ -83,6 +83,7 @@ def _graph(sc, path):
         if 'label' in edge:
             _text(edge, where, 'label', 3)
     relations.validate(ids, edges, path)
+    highlights.validate(sc, ids, path)
     return dict(sc, phrases=phrases)
 
 
@@ -145,7 +146,7 @@ def project(story, name):
         if kind == 'table':
             table = layout(sc)
             table.update(id=sc['id'], phrases=deepcopy(sc['phrases']))
-            q['scenes'].append(table)
+            q['scenes'].append(highlights.attach(sc, table))
             continue
         if kind == 'process':
             result = layout(sc['headline'], deepcopy(sc['steps']))
@@ -155,5 +156,6 @@ def project(story, name):
         else:
             result = pages.layout(sc, layout)
         scene = Continuation if isinstance(sc, Continuation) else dict
-        q['scenes'].append(scene(result, id=sc['id'], phrases=deepcopy(sc['phrases'])))
+        view = scene(result, id=sc['id'], phrases=deepcopy(sc['phrases']))
+        q['scenes'].append(highlights.attach(sc, view))
     return q

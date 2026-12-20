@@ -67,6 +67,19 @@ python3 -m code_as_video all videos/duo --style rakugaki --style fuda
 
 `--style` を省くと `rakugaki` だけを作る。`all` は毎回録音する。表示だけを直して録音を再利用するときは、[共通台本の書き方](docs/video-json.md#共通台本)の手順で `build` から進める。
 
+### 説明中の項目と矢印を強調する
+
+[図書館の予約](examples/highlights/video.json)では、関係図に `"highlights": "auto"` を加えている。読み上げに合わせて、項目の枠が太くなり、そこまでの線と折り返す矢印が際立つ。
+
+```bash
+python3 -m code_as_video new videos/library --like highlights
+python3 -m code_as_video check videos/library --strict --style rakugaki --style fuda
+python3 -m code_as_video script videos/library
+python3 -m code_as_video all videos/library --style rakugaki --style fuda --tts silent
+```
+
+関係表では、説明中の行と、説明文から終点を一つに絞れるときのマスを示す。特定のマスを選ぶなら、[強調の指定](docs/video-json.md#説明中の項目や関係の強調)に始点と終点のIDを書く。座標や秒数、分割後のページ番号を調べる必要はない。
+
 ### 大きな図を短く見せる
 
 同じ `graph` の書式で、特に密集した図は[関係表](docs/video-json.md#関係表)に自動で切り替わる。左の行が始点、上の列が終点。行ごとに読み上げ、複数の相手が同じ関係なら連番でまとめる。全ての接続は `script.md` で1本ずつ確認できる。
@@ -78,8 +91,9 @@ python3 -m code_as_video all videos/duo --style rakugaki --style fuda
 | `24` | 24 | 553 | 4種類 | 9 | `demo.mp4` |
 | `64` | 64 | 4,096 | すべて同じ | 8 | `demo.mp4` |
 | `dispatch` | 64 | 4,096 | すべて異なる | 16 | `dispatch.mp4` |
+| `guided` | 64 | 4,096 | 同じ配送図で行とマスを強調 | 16 | `guided.mp4` |
 
-次の例は新しいフォルダに2つのスタイルで無音動画を作る。出力先は `videos/large-dispatch/build/<スタイル>/dispatch.mp4`。他の見本を試すときは `dispatch` を `24` または `64` に置き換える。
+次の例は新しいフォルダに2つのスタイルで無音動画を作る。出力先は `videos/large-dispatch/build/<スタイル>/dispatch.mp4`。他の見本を試すときは `dispatch` を `24`、`64`、`guided` のいずれかに置き換える。
 
 ```bash
 mkdir -p videos

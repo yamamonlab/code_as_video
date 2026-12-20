@@ -24,6 +24,12 @@ def _graph_rows(sc, table):
             table.append(f'| {sc["id"]} | {title} | {before} | {home} | {after} |')
         else:
             rows.append(f'{connections.role(ref, page)}・{label}（{ref["number"]:02}、{home}枚目で説明）')
+    for mark in sc.get('highlights', []):
+        if 'node' in mark:
+            rows.append('強調：' + labels[mark['node']])
+        else:
+            part = 'マス' if 'col' in mark else '矢印'
+            rows.append(f'強調（{part}）：{labels[mark["from"]]} → {labels[mark["to"]]}')
     for edge in sc['edges']:
         verb = f' ─ {escape(edge["label"])}' if 'label' in edge else ''
         rows.append(f'{labels[edge["from"]]}{verb} → {labels[edge["to"]]}')

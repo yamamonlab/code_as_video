@@ -36,8 +36,21 @@ def dispatch():
     return raw
 
 
+def guided():
+    """1枚目の始点行と交点、続きの上下段で同じ始点から出る2つの配送コード。"""
+    raw = dispatch()
+    raw['slug'] = 'guided'
+    raw['scenes'][0]['highlights'] = [
+        {'node': 'n0'}, {'from': 'n4', 'to': 'n6'},
+        {'from': 'n4', 'to': 'n37'}, {'from': 'n4', 'to': 'n59'},
+    ]
+    return raw
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('size', choices=('24', '64', 'dispatch'))
+    parser.add_argument('size', choices=('24', '64', 'dispatch', 'guided'))
     size = parser.parse_args().size
-    print(json.dumps(dispatch() if size == 'dispatch' else example(int(size)), ensure_ascii=False, indent=2))
+    samples = {'dispatch': dispatch, 'guided': guided}
+    raw = samples[size]() if size in samples else example(int(size))
+    print(json.dumps(raw, ensure_ascii=False, indent=2))

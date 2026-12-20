@@ -7,7 +7,7 @@
 import math
 import re
 
-from . import styles
+from . import highlights, styles
 from .cues import Continuation
 
 NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]{0,63}')   # ファイル名と HTML の id に使う名前
@@ -162,7 +162,10 @@ def check(q):
 
 def quality(q, seg=None):
     st = styles.of(q)
-    return st.check.quality(q, seg) if st.check and hasattr(st.check, 'quality') else []
+    errors = st.check.quality(q, seg) if st.check and hasattr(st.check, 'quality') else []
+    if not errors and any(hasattr(sc, 'highlights') for sc in q['scenes']):
+        return highlights.issues(q, seg or estimate_segments(q))
+    return errors
 
 
 def density(q, seg=None):

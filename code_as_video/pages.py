@@ -1,6 +1,6 @@
 """共通台本の図を読み上げ順の連続した場面に区切る。"""
-from . import check, connections, dense, relations, styles
-from .cues import Continuation
+from . import check, connections, dense, highlights, relations, styles
+from .cues import Continuation, continuation_arrow
 
 MAX_NODES = 64
 
@@ -23,7 +23,7 @@ def layout(sc, draw):
                 node.update(focus=True, ordinal=ref['number'], total=sc['total'])
         nodes[n['id']] = node
     if isinstance(sc, Continuation):
-        edges = [dict(e, at=round(.4 + .13 * i, 2)) for i, e in enumerate(sc['edges'])]
+        edges = [dict(e, at=continuation_arrow(i)) for i, e in enumerate(sc['edges'])]
     else:
         edges = [dict(e, at=[max(nodes[e['from']]['cue'], nodes[e['to']]['cue'])]) for e in sc['edges']]
     return draw(sc['headline'], nodes, edges, sc['layers'])
@@ -119,6 +119,14 @@ def _partition(sc, indices, starts):
 
 
 def split(sc, used):
+    if 'highlights' not in sc:
+        return _split(sc, used)
+    plain = dict(sc)
+    targets = plain.pop('highlights')
+    return highlights.assign(_split(plain, used), targets, plain)
+
+
+def _split(sc, used):
     """最適な区切りから実寸を調べ、置けない区間だけを候補から外してやり直す。"""
     indices = {node['id']: i for i, node in enumerate(sc['nodes'])}
     try:
