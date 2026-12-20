@@ -1,0 +1,78 @@
+{
+  "id": "anime_akari_heroine_01",
+  "name": "アカリ・ブレイブ",
+  "source_pack": "persona-packs/anime-original-v1-v5-small-first/voice_design_eval_manifest.json",
+  "reference_root": "VOICE_LABS_ARTIFACT_ROOT",
+  "reference_files": [
+    {
+      "path": "persona-packs/anime-original-v1-validation-v1/audio/raw/anime_akari_heroine_01/bank_01.wav",
+      "sha256": "0dce6707306e2a8704a078c29097d8a11ace5dc45be30666dda07a56ea73fb9f",
+      "seconds": 3.64
+    },
+    {
+      "path": "persona-packs/anime-original-v1-validation-v1/audio/raw/anime_akari_heroine_01/bank_02.wav",
+      "sha256": "9a4180b2b0aba4f7f07ba85faa9bb84f4b08d543041b983ed8227f7024846875",
+      "seconds": 3.56
+    },
+    {
+      "path": "persona-packs/anime-original-v1-validation-v1/audio/raw/anime_akari_heroine_01/bank_03.wav",
+      "sha256": "9d928342fb513174873e001cde5b33514bd2177f7b771e56c705b0b526927eb8",
+      "seconds": 4.0
+    },
+    {
+      "path": "persona-packs/anime-original-v1-validation-v1/audio/raw/anime_akari_heroine_01/bank_04.wav",
+      "sha256": "10f477972bd88ca5829e9b4e371577f93ac09291d3ec6e633a9bf35b4be1dd61",
+      "seconds": 4.32
+    },
+    {
+      "path": "persona-packs/anime-original-v1-validation-v1/audio/raw/anime_akari_heroine_01/bank_05.wav",
+      "sha256": "40989e0c4d68382b95e83934e1aeca37e47f5e137c46468a6c6db769ae4cf9f2",
+      "seconds": 3.4
+    },
+    {
+      "path": "persona-packs/anime-original-v1-validation-v1/audio/raw/anime_akari_heroine_01/bank_06.wav",
+      "sha256": "afba2fbb9c1dc54b6449308b0f68ab57e3126f0e46c76e023f4c889fc200e81b",
+      "seconds": 3.56
+    },
+    {
+      "path": "persona-packs/anime-original-v1-validation-v1/audio/raw/anime_akari_heroine_01/bank_07.wav",
+      "sha256": "f2d3b13e9e96263015ad80665c7f7c63aa83e6764d823c7394ffbcb900b640c7",
+      "seconds": 3.52
+    },
+    {
+      "path": "persona-packs/anime-original-v1-validation-v1/audio/raw/anime_akari_heroine_01/bank_08.wav",
+      "sha256": "5db66454caa0aae14d1a29f7e398273682783b44b96af45a3160fe51903a3846",
+      "seconds": 3.92
+    },
+    {
+      "path": "persona-packs/anime-original-v1-validation-v1/audio/raw/anime_akari_heroine_01/bank_09.wav",
+      "sha256": "ca1bce25cefb20839d09553bd3b09bb2df456444191f65355029329d85827682",
+      "seconds": 3.8
+    }
+  ],
+  "checkpoint": "Aratako/Irodori-TTS-v5-Small",
+  "revision": "041d283300abd513046421c706165700e0b2c1dd",
+  "code_commit": "aeff5930839bd729b293b651b2371aa4e4c669bf",
+  "mode": "reference",
+  "route": "multi_ref",
+  "device": "mps",
+  "settings": {
+    "seed": 5301,
+    "duration_scale": 1,
+    "num_steps": 40,
+    "t_schedule_mode": "linear",
+    "sway_coeff": 0.0,
+    "cfg_scale_text": 3.0,
+    "cfg_scale_speaker": 5.0
+  },
+  "style_caption": null,
+  "voice_caption": null,
+  "post_process": {
+    "normalization": "two-pass loudnorm",
+    "target_integrated_lufs": -16,
+    "target_true_peak_dbtp": -1.5,
+    "target_lra": 11,
+    "sample_rate": 48000,
+    "channels": 1
+  }
+}
