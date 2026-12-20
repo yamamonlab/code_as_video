@@ -5,6 +5,7 @@ import unittest
 from collections import Counter
 from copy import deepcopy
 from pathlib import Path
+from unittest.mock import patch
 from xml.etree.ElementTree import fromstring
 
 from code_as_video import ROOT, check, cli, highlights, story, styles, tables, voice
@@ -66,6 +67,31 @@ class Highlights(unittest.TestCase):
             self.assertNotIn('hl-', render(story.project(old, name), 0))
             self.assertEqual(check.estimate_segments(q), check.estimate_segments(old))
 
+    def test_rebuild_toggles_stylesheet_without_new_recording(self):
+        raw = load(ROOT / 'examples/highlights/video.json')
+        src = story.parse(raw)
+        seg = check.estimate_segments(src)
+        seg['script'] = voice.fingerprint(src)
+        seg['slides'][0]['file'] = 'audio/request.wav'
+        with tempfile.TemporaryDirectory() as tmp, patch('code_as_video.assemble.subset_fonts'):
+            path = Path(tmp) / 'library'
+            build = path / 'build'
+            self.assertEqual(quiet(cli.main, ['new', str(path), '--like', 'highlights', *BOTH])[0], 1)
+            (build / 'audio').mkdir(parents=True)
+            (build / 'audio/request.wav').write_bytes(b'audio fixture')
+            (build / 'segments.json').write_text(json.dumps(seg))
+            for enabled in (True, False):
+                if not enabled:
+                    del raw['scenes'][0]['highlights']
+                (path / 'video.json').write_text(json.dumps(raw))
+                rc, report = quiet(cli.main, ['build', str(path), *BOTH])
+                self.assertEqual(rc, 0, report)
+                for name in DESIGNS:
+                    out = build / name / 'video'
+                    self.assertEqual('@keyframes hl-stroke' in (out / f'{name}.css').read_text(), enabled)
+                    self.assertEqual('hl-arrow' in (out / 'index.html').read_text(), enabled)
+                    self.assertEqual((out / 'audio/request.wav').read_bytes(), b'audio fixture')
+
     def test_measured_time_and_direction(self):
         raw = chain(3)
         raw['scenes'][0]['edges'].append(pair('n1', 'n0'))
@@ -125,6 +151,29 @@ class Highlights(unittest.TestCase):
             self.assertIn('data-source="01" data-target="09"', html)
             self.assertIn('data-row="02"', html)
             self.assertNotIn('data-row="01"', html)
+
+    def test_auto_prefers_full_destination_names_over_prefixes(self):
+        raw = complete(12, True)
+        nodes = raw['scenes'][0]['nodes']
+        nodes[1]['text'] = '項目10へ送ります。'
+        nodes[2]['text'] = '項目2は項目10へ送り、項目10の返事を待ちます。'
+        nodes[3]['text'] = '項目1と項目10に送ります。'
+        nodes[4]['text'] = '項目1へ送ります。'
+        nodes[5]['label'] = '波(西)'
+        nodes[6]['text'] = '波(西)へ送ります。'
+        nodes[10]['text'] = '項目10の結果です。'
+        src = mark(raw, 'auto')
+        self.assertEqual([(m['from'], m['to']) for p in src['scenes']
+                          for m in p['highlights'] if 'col' in m],
+                         [('n1', 'n10'), ('n2', 'n10'), ('n4', 'n1'), ('n6', 'n5')])
+        for name in DESIGNS:
+            q = story.project(src, name)
+            html = render(q, 0)
+            self.assertIn('data-source="02" data-target="11"', html)
+            self.assertIn('data-source="03" data-target="11"', html)
+            self.assertIn('data-source="05" data-target="02"', html)
+            self.assertNotIn('data-source="04"', html)
+            self.assertIn('data-source="07" data-target="06"', render(q, 1))
 
     def test_merged_column_and_unlabelled_edge(self):
         raw = load(ROOT / 'examples/weather/video.json')

@@ -1,4 +1,5 @@
 """台本の項目・有向辺を、分割後に一度だけ見せる。秒数は録音後に決める。"""
+import re
 from collections import defaultdict
 from copy import deepcopy
 
@@ -38,12 +39,19 @@ def _named_cells(sc):
     """分割前に、始点の説明に名前が出る相手を調べる。候補が一意のときだけ採用。"""
     nodes = sc['nodes']
     pairs = {(e['from'], e['to']) for e in sc['edges']}
+    by_label = defaultdict(list)
+    for n in nodes:
+        by_label[n['label']].append(n['id'])
+    # 「項目10」の一部を「項目1」として数えない。始点を除くのは名前を切り出した後。
+    labels = sorted(by_label, key=len, reverse=True)
+    pattern = re.compile('|'.join(map(re.escape, labels)))
     for source in nodes:
-        key = source['id']
-        text = source['text'].replace(source['label'], ' ')
-        names = [n['id'] for n in nodes if n['id'] != key and n['label'] in text]
-        if len(names) == 1 and (key, names[0]) in pairs:
-            yield key, names[0]
+        names = set(pattern.findall(source['text'])) - {source['label']}
+        if len(names) != 1:
+            continue
+        candidates = by_label[names.pop()]
+        if len(candidates) == 1 and (source['id'], candidates[0]) in pairs:
+            yield source['id'], candidates[0]
 
 
 def assign(pages, requested, sc):
