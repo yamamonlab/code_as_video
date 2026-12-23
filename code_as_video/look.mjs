@@ -5,7 +5,7 @@
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
-import { readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { extname, join, sep } from 'node:path';
 
 const job = JSON.parse(readFileSync(0, 'utf8'));
@@ -129,13 +129,31 @@ const flags = ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=$
   '--no-default-browser-check', '--force-device-scale-factor=1', '--force-color-profile=srgb', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
 if (process.getuid?.() === 0) flags.push('--no-sandbox');   // コンテナの root では、サンドボックスが使えない
 const chrome = spawn(job.browser, [...flags, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+let ws;
+// 起動の台本（シェル）を通して動くブラウザもあるので、まずブラウザ自身に終わるよう頼む
+const close = async () => {
+  const gone = new Promise(ok => { if (!chrome.pid || chrome.exitCode !== null || chrome.signalCode !== null) ok(); else chrome.on('exit', ok); });
+  if (ws?.readyState === 1) ws.send(JSON.stringify({ id: 0, method: 'Browser.close' })); else chrome.kill();
+  const timer = setTimeout(() => chrome.kill('SIGKILL'), 3000);
+  await Promise.race([gone, new Promise(ok => setTimeout(ok, 5000))]);
+  clearTimeout(timer);
+};
 const parent = process.ppid;
-const quit = () => { chrome.on('exit', () => process.exit(1)); chrome.kill('SIGKILL'); };
-process.on('SIGTERM', quit);
+let quitting = false;
+const quit = async () => {
+  if (quitting) return;
+  quitting = true;
+  await close();
+  await new Promise(ok => setTimeout(ok, 500));   // 子のプロセスが書き終わるのを待つ
+  try { rmSync(job.profile, { recursive: true, force: true, maxRetries: 3 }); } catch { /* 片付けられなくても、結果は変わらない */ }
+  process.exit(1);
+};
+for (const s of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(s, quit);
+for (const out of [process.stdout, process.stderr]) out.on('error', () => {});   // 受け取る側がもう無くても、片付けまで進む
 setInterval(() => { if (process.ppid !== parent) quit(); }, 1000).unref();   // 呼んだ側が先に終わっても、ブラウザを残さない
 
 const frames = [], pictures = [], changed = [], errors = [], outside = new Set();
-const answer = more => process.stdout.write(JSON.stringify({ frames, errors: [...new Set(errors)], outside: [...outside], changed, ...more }));
+const answer = more => new Promise(ok => process.stdout.write(JSON.stringify({ frames, errors: [...new Set(errors)], outside: [...outside], changed, ...more }), ok));
 let code = 0, now = '画面の読み込み';
 try {
   const url = await new Promise((ok, ng) => {
@@ -145,7 +163,7 @@ try {
     chrome.on('error', ng);
     setTimeout(() => ng(new Error('ブラウザが 30 秒たっても起動しない')), 30000).unref();
   });
-  const ws = new WebSocket(url);
+  ws = new WebSocket(url);
   await new Promise((ok, ng) => { ws.onopen = ok; ws.onerror = () => ng(new Error('ブラウザにつながらない')); });
   let id = 0, open = true;
   const wait = new Map(), on = {};
@@ -183,7 +201,8 @@ try {
     S('Page.addScriptToEvaluateOnNewDocument', { source: `(${probe})()` })]);
   on['Page.loadEventFired'] = () => wait.get('load')?.[0]();
   await Promise.all([reply('load'), S('Page.navigate', { url: home + '/index.html' })]);
-  await run('Promise.all([window.cav?.ready, document.fonts.ready]).then(() => 0)').catch(e => errors.push(e.message.split('\n')[0]));
+  // 待つあいだに、読み込みを待つ場面が増えることがある
+  await run('(async () => { for (let r; r !== window.cav?.ready;) await (r = window.cav?.ready); await document.fonts.ready; return 0; })()').catch(e => errors.push(e.message.split('\n')[0]));
 
   const scenes = JSON.stringify(job.scenes);
   const shoot = async shot => {
@@ -216,17 +235,9 @@ try {
     const { data } = await S('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width: w, height: h, scale: 1 } });
     writeFileSync(join(job.out, sheet.file), Buffer.from(data, 'base64'));
   }
-  answer();
-  ws.close();
+  await answer();
 } catch (e) {
-  if (e.slow) { errors.push(`${now}が、${SLOW} 秒たっても終わらない`); answer({ stopped: true }); } else { process.stderr.write(e.message + '\n'); code = 1; }
-} finally {
-  const gone = new Promise(ok => chrome.on('exit', ok));
-  if (chrome.exitCode === null && chrome.signalCode === null) {
-    chrome.kill();
-    if (await Promise.race([gone.then(() => 0), new Promise(ok => setTimeout(ok, 3000, 1))])) chrome.kill('SIGKILL');
-  }
-  server.closeAllConnections();
-  server.close();
+  if (e.slow) { errors.push(`${now}が、${SLOW} 秒たっても終わらない`); await answer({ stopped: true }); } else { process.stderr.write(e.message + '\n'); code = 1; }
 }
-process.exitCode = code;
+await close();
+if (!quitting) process.exit(code);   // やめる途中なら、quit が片付けてから終わる

@@ -81,7 +81,7 @@ cav.scene(({ root, W, H, at, ease }) => {
 
 `<script type="module">` の中では `cav.scene('s02', …)` と場面の id を書く。
 
-画像やデータの読み込みを待つ `async` の関数も渡せる。済むまで、書き出しは最初のコマを撮らずに待つ。40 秒たっても終わらなければ誤りとして止まる。
+画像やデータの読み込みを待つときは、`async` の関数を渡すか、module の最上位で `await` する。済むまで、書き出しは最初のコマを撮らずに待つ。40 秒たっても終わらなければ誤りとして止まる。
 
 `<script>` の中で作った名前は、その `<script>` の中だけで使える。ほかの `<script>` や場面と分け合うものは、`scenes/*.js` に置いて `<script src="./scenes/pen.js"></script>` で読む。
 
@@ -90,7 +90,7 @@ cav.scene(({ root, W, H, at, ease }) => {
 書き出しが壊れるものだけを、`check`、`look`、`render` が止める。
 
 - **絵は t だけから決める。** 書き出しは、コマごとに時刻を飛ばして描く。`Date.now`、`Math.random`、`setTimeout`、`requestAnimationFrame` のくり返し、CSS の `transition`、前のコマに足していく描き方は、描くたびに絵が変わる。粒子や物理の動きは、t の式で書くか、`cav.scene` の始めに全コマ分を計算しておく。
-- **外から読み込まない。** ライブラリ、書体、画像は `assets/` に置き、`assets.json` に出所と条件を書く。`scenes/` に置けるのは、自分で書いた絵のコード（`.html`、`.js`、`.mjs`、`.css`、`.svg`、`.json`、`.glsl`）だけ。
+- **外から読み込まない。** ライブラリ、書体、画像は `assets/` に置き、`assets.json` に出所と条件を書く。`assets/` に置いたものは、使い方が字から読み取れないこともあるので、全部を一覧に書く（ライブラリや連番の画像は、`"file": "assets/three"` のようにフォルダごと1行でよい）。`scenes/` に置くのは、自分で書いた絵のコードと字のファイルだけ。
 - **場面の中身だけを書く。** `html`、`head`、`body`、`section` は土台が付ける。id は動画全体で1つなので、`{{ID}}-title` のように場面の id を付ける。
 
 書体は `Excalifont`、`Xiaolai`（手書き）、`Shippori Mincho`（明朝）、`Zen Kaku Gothic New`（太いゴシック）が、どのスタイルと混ぜてもそのまま使える。`video.json` と `scenes/` の中の字だけを取り出して入れるので、プログラムで作る字があれば、どこかに書いておく。

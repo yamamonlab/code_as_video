@@ -64,19 +64,29 @@ class RenderSmoke(unittest.TestCase):
             script = project / 'video.json'
             q = json.loads(script.read_text(encoding='utf-8'))
             q['canvas'] = {'width': 540, 'height': 960}
-            q['scenes'] = [dict(q['scenes'][0], id=sid, phrases=[{'text': '左から、右へ。'}]) for sid in ('s01', 's02', 's03')]
+            q['scenes'] = [dict(q['scenes'][0], id=sid, phrases=[{'text': '左から、右へ。'}]) for sid in ('s01', 's02', 's03', 's04')]
             script.write_text(json.dumps(q, ensure_ascii=False), encoding='utf-8')
-            # 同じ名前の変数を2つの場面で使う。s01 は読み込みに時間がかかる（済む前に撮り始めると、始めが白くなる）
-            for sid, wait in (('s01', 'await new Promise(ok => setTimeout(ok, 4000));'), ('s02', '')):
-                (project / f'scenes/{sid}.html').write_text(
-                    '<canvas width="540" height="960"></canvas>\n<script>\nconst from = 0;\ncav.scene(' + 'async ' * bool(wait) + f'({{ root, W, H, at, ease }}) => {{ {wait}\n'
-                    "  const g = root.querySelector('canvas').getContext('2d'), go = at(0, '右');\n"
-                    "  return t => { g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.fillStyle = '#000'; g.fillRect(from + W / 2 * ease(t, go - .1, go), 0, W / 2, H); };\n"
-                    '});\n</script>\n', encoding='utf-8')
-            (project / 'scenes/s03.html').write_text(
-                '<style>@keyframes go { from { left: 0 } to { left: 270px } }</style>\n'
-                '<div style="position:absolute;top:0;width:270px;height:960px;background:#000;animation:go .1s linear both;'
-                'animation-delay:calc(var(--scene-start) + var(--p0) + .5s)"></div>\n', encoding='utf-8')
+            setup = ("const g = root.querySelector('canvas').getContext('2d'), go = at(0, '右');\n"
+                     "  return t => { g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.fillStyle = '#000'; g.fillRect(x + W / 2 * ease(t, go - .1, go), 0, W / 2, H); };")
+            sleep = 'await new Promise(ok => setTimeout(ok, 3000));'
+            files = {
+                # 読み込みに時間がかかる場面。済む前に撮り始めると、始めが白くなる
+                'scenes/s01.html': f'<canvas width="540" height="960"></canvas>\n<script type="module">\nconst x = 0; {sleep}\n'
+                                   f"cav.scene('s01', async ({{ root, W, H, at, ease }}) => {{ {sleep} {setup} }});\n</script>\n",
+                # 同じ名前の変数を、2つの場面で使う
+                **{f'scenes/{sid}.html': f'<canvas width="540" height="960"></canvas>\n<script>\nvar x = {x};\n'
+                                         f'cav.scene(({{ root, W, H, at, ease }}) => {{ {setup.replace("x +", f"x - {x} +")} }});\n</script>\n' for sid, x in (('s02', 0), ('s04', 1000))},
+                # CSS だけで動かし、素材を CSS から読む
+                'scenes/s03.html': '<link rel="stylesheet" href="./scenes/bar.css"><div class="bar"></div>\n',
+                'scenes/bar.css': '@keyframes go { from { left: 0 } to { left: 270px } }\n'
+                                  '.bar { position: absolute; top: 0; width: 270px; height: 960px; background: url(../assets/black.svg);\n'
+                                  '  animation: go .1s linear both; animation-delay: calc(var(--scene-start) + var(--p0) + .5s) }\n',
+                'assets/black.svg': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 270 960"><path d="M0 0h270v960H0z"/></svg>',
+                'assets.json': '{"black": {"kind": "icon", "what": "黒い札", "file": "assets/black.svg"}}',
+            }
+            for name, text in files.items():
+                (project / name).parent.mkdir(exist_ok=True)
+                (project / name).write_text(text, encoding='utf-8')
             (project / 'sound.py').write_text('def sound(bed, film):\n    bed.note(0, 60, length=film.total)\n', encoding='utf-8')
             self.assertEqual(cli.main(['all', str(project), '--tts', 'silent']), 0)
             build = project / 'build'

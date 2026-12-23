@@ -85,7 +85,9 @@ def assemble(quote, build_dir, font_dir=FONT_DIR, draft=False, *, recording_dir=
     for i, sc in enumerate(quote['scenes']):
         s = segs[sc['id']]
         gap = seg.get('scene_gap', 0.4) if i < len(quote['scenes']) - 1 else 0
-        shown = s['slide_duration'] + (gap if hold_gap or c.get('hold_gap') or free.is_free(sc) else 0)   # hold_gap: 場面の間も、前の絵を残す
+        shown = s['slide_duration']
+        if hold_gap or c.get('hold_gap') or free.is_free(sc):   # 場面の間も、前の絵を残す。丸めた時刻どうしで測り、すき間のコマを作らない
+            shown = round(t + shown + gap, 2) - round(t, 2)
         html = (free.render(sc, s, proj, c, video) if free.is_free(sc) else render_scene(quote, sc, s, i)).replace('{{START}}', f'{t:.2f}').replace('{{DUR}}', f'{shown:.2f}')
         parts.append(f'<!-- ===== {sc["id"]} ===== -->\n{html}')
         shutil.copy(recording / s['file'], video / 'audio' / f'{sc["id"]}.wav')
@@ -112,6 +114,8 @@ def assemble(quote, build_dir, font_dir=FONT_DIR, draft=False, *, recording_dir=
         shutil.copy(ROOT / 'code_as_video' / 'cav.js', video / 'cav.js')
         shutil.rmtree(video / 'scenes', ignore_errors=True)
         shutil.copytree(proj / 'scenes', video / 'scenes', ignore=shutil.ignore_patterns('*.html', '.*'))
+        for p in (video / 'scenes').rglob('*.css'):   # HyperFrames は CSS の ../ を受け付けない
+            p.write_text(free.UP.sub('/', p.read_text(encoding='utf-8')), encoding='utf-8')
         with (video / css.name).open('a', encoding='utf-8') as out:
             out.write(free.css(c))
     if any(isinstance(sc, Table) for sc in quote['scenes']):
@@ -124,7 +128,7 @@ def assemble(quote, build_dir, font_dir=FONT_DIR, draft=False, *, recording_dir=
         shutil.copytree(proj / 'assets', video / 'assets', dirs_exist_ok=True)
     (video / 'fonts.css').write_text(fonts_css(TOKENS), encoding='utf-8')
     subset_fonts(original, video / 'fonts', font_dir, TOKENS, free.text_of(original, proj) if drawn else '')
-    if any(True for _ in assets.refs(original)) or free.used_assets(original, proj, manifest)[0]:
+    if any(True for _ in assets.refs(original)) or free.used_assets(original, proj, manifest)[0] or (drawn and manifest):
         (build_dir / 'credits.md').write_text(assets.credits(original, proj, manifest), encoding='utf-8')
     (build_dir / 'timing.json').write_text(json.dumps(total, indent=2) + '\n')
     return t

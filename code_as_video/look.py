@@ -160,7 +160,11 @@ def _run(job):
         finally:
             if p.poll() is None:   # 途中でやめるときは、look.mjs がブラウザも終わらせる
                 p.terminate()
-                p.communicate()
+                try:
+                    p.communicate(timeout=15)
+                except subprocess.TimeoutExpired:
+                    p.kill()
+                    p.communicate()
     if p.returncode or not out:
         raise NoBrowser('画面を開けない: ' + (err.strip()[-600:] or f'終了コード {p.returncode}'))
     return json.loads(out)

@@ -10,7 +10,6 @@
 標準ライブラリだけで動く。bed.put に数の並びを渡せば、どんな音でも置ける。
 """
 import importlib.util
-import json
 import math
 import operator
 import random
@@ -22,6 +21,7 @@ from array import array
 from functools import lru_cache
 from pathlib import Path
 
+from . import assets
 from .cues import seconds
 
 RATE = 48000
@@ -49,6 +49,8 @@ class Film:
     def at(self, sid, phrase=0, word=None, shift=0):
         """場面 sid の phrase 番目の句で word を言う時刻（'$' は句の終わり）。"""
         ph = self._phrases(sid)
+        if not isinstance(phrase, int):
+            raise ValueError(f'sound.py: film.at("{sid}", …) の2つめは句の番号（0 から）。語は3つめに書く')
         if not -len(ph) <= phrase < len(ph):
             raise ValueError(f'sound.py: {sid} に句の番号 {phrase} がない（句は {len(ph)} 個）')
         if word not in (None, '$') and word not in ph[phrase]['text']:
@@ -207,8 +209,7 @@ def make(proj, video, timing, seg):
         sys.dont_write_bytecode = keep
     if not callable(getattr(mod, 'sound', None)):
         raise ValueError('sound.py に def sound(bed, film) を書く')
-    manifest = Path(proj) / 'assets.json'
-    bed = Bed(timing['total'], proj, json.loads(manifest.read_text(encoding='utf-8')) if manifest.exists() else {})
+    bed = Bed(timing['total'], proj, assets.load(proj))
     mod.sound(bed, Film(timing, seg))
     if not bed.used:
         return None

@@ -16,15 +16,16 @@ HTML / CSS / SVG / Canvas / WebGL のどれででも書く。部品も、置き�
 """
 import json
 import re
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from .cues import seconds
 
 KEYS = {'id', 'type', 'headline', 'shows', 'phrases', 'file', 'cues', 'images'}
 FILE = re.compile(r'scenes/[A-Za-z0-9][A-Za-z0-9_-]{0,63}\.html')
 NAME = re.compile(r'[A-Za-z][A-Za-z0-9_-]{0,63}')
-USED = re.compile(r'(?<![A-Za-z0-9_./-])(?:\.{1,2}/)*(assets/[A-Za-z0-9._/-]+)')   # scenes/*.js からは ../assets/ と書く
-TEXTS = ('.html', '.js', '.mjs', '.css', '.svg', '.json', '.glsl')   # scenes/ に置けるもの。素材は assets/ に置き、出所を書く
+USED = re.compile(r'(?<![A-Za-z0-9_./-])(?:\.{0,2}/|[A-Za-z0-9_-]+/\.\./)*(assets/[A-Za-z0-9._/-]+)')   # ../assets/x.png や /assets/x.png も
+UP = re.compile(r'(?<![A-Za-z0-9_./-])(?:\.\./)+(?=assets/)')
+TEXTS = ('.html', '.js', '.mjs', '.css', '.svg', '.json', '.glsl', '.vert', '.frag', '.txt', '.md', '.csv')   # scenes/ に置けるもの。素材は assets/ に置き、出所を書く
 # 読み込みとして効く所だけを見る（出典として書いた URL の字や、SVG の xmlns は止めない）
 OUTSIDE = re.compile(r'''(?:\b(?:src|href|poster|data)\s*=\s*["']?|url\(\s*["']?|\bfrom\s*["']|\bimport\s*\(?\s*["']|@import\s+["']|'''
                      r'''\b(?:fetch|importScripts|Worker|WebSocket|EventSource)\s*\(\s*["'`])\s*((?:https?:|wss?:)?//[^\s"'`)>]+)''', re.I)
@@ -78,11 +79,17 @@ def shape(q):
     return errs
 
 
+def _files(folder):
+    """人が置いたファイル。OS が作るもの（隠しファイルなど）は除く。"""
+    return [p for p in sorted(folder.rglob('*')) if p.is_file() and p.name not in ('Thumbs.db', 'desktop.ini')
+            and not any(x.startswith('.') for x in p.relative_to(folder).parts)]
+
+
 def sources(q, proj):
     """自由な場面と音が使う、人が書いたファイル（scenes/ の下と sound.py）。"""
     proj, out = Path(proj), []
     if any(map(is_free, q['scenes'])):
-        out += [p for p in sorted((proj / 'scenes').rglob('*')) if p.is_file() and p.suffix in TEXTS]
+        out += [p for p in _files(proj / 'scenes') if p.suffix in TEXTS]
     if (proj / 'sound.py').is_file():
         out.append(proj / 'sound.py')
     return out
@@ -98,18 +105,30 @@ def text_of(q, proj):
 
 
 def used_assets(q, proj, manifest):
-    """場面のファイルと sound.py が使う素材の (一覧の名前の集合, 一覧に無い道筋の並び)。"""
+    """場面のファイルと sound.py が使う素材の (一覧の名前の集合, 一覧に無い道筋の並び)。
+
+    プログラムで組み立てた道筋（`assets/${n}.png` など）は、字を見ても分からない。もれなく記録するために、
+    自由な場面のある動画では、assets/ に置いたものを全部、一覧と比べる。
+    """
     names, unknown = set(), []
-    by_file = {a.get('file'): n for n, a in manifest.items() if isinstance(a, dict)}
+    by_file = {a['file'].rstrip('/'): n for n, a in manifest.items() if isinstance(a, dict) and isinstance(a.get('file'), str)}
+
+    def owner(f):   # 一覧には、フォルダごとに1行で書いてもよい
+        return next((by_file[x] for x in (f, *map(str, PurePosixPath(f).parents)) if x in by_file), None)
+
     for p in sources(q, proj):
         text = _read(p)
         for f in USED.findall(text):
-            if f in by_file:
-                names.add(by_file[f])
+            if owner(f):
+                names.add(owner(f))
             elif (Path(proj) / f).is_file() or Path(f).suffix:
                 unknown.append((p.relative_to(proj).as_posix(), f))
         if p.name == 'sound.py':
             names |= {n for n in manifest if re.search(rf'''["']{re.escape(n)}["']''', text)}
+    if any(map(is_free, q['scenes'])):
+        said = {f for _, f in unknown}
+        placed = [p.relative_to(proj).as_posix() for p in _files(Path(proj) / 'assets')]
+        unknown += [('置いてある素材', f) for f in placed if not owner(f) and f not in said]
     return names, sorted(set(unknown))
 
 
@@ -127,8 +146,8 @@ def problems(q, proj):
                 if name not in sc.get('images', {}):
                     errs.append(f'{sc["id"]}: {{{{image:{name}}}}} が、台本の images に無い')
     if any(map(is_free, q['scenes'])):
-        for p in sorted((proj / 'scenes').rglob('*')):
-            if p.is_file() and p.suffix not in TEXTS and not p.name.startswith('.'):
+        for p in _files(proj / 'scenes'):
+            if p.suffix not in TEXTS:
                 errs.append(f'{p.relative_to(proj).as_posix()}: scenes/ に置くのは絵のコードだけ（{" ".join(TEXTS)}）。画像や音などの素材は assets/ に置き、出所を assets.json に書く')
     for p in sources(q, proj):
         try:
@@ -148,25 +167,33 @@ def _scripts_out(body, sc, video):
 
     HyperFrames は、ページの中のスクリプトを全部1つにつないで body の最後へ移す。そのままだと、どの場面のものか分からなくなり、
     別の場面と変数の名前がぶつかり、1つの誤りで全部が止まる。src で読むスクリプトは、書いた所にそのまま残る。
+    module は移されないが、最上位で読み込みを待てる。最後まで動いたことを cav.passed で知らせ、書き出しを待たせる。
+    (中身, module の名前の並び) を返す。
     """
-    count = 0
+    count, modules = 0, []
 
     def out(m):
         nonlocal count
-        if not m['code'].strip() or re.search(r'\bsrc\s*=', m['attr'], re.I):
-            return m.group()
+        src = re.search(r'''\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^"'\s>]+))''', m['attr'], re.I)
         kind = re.search(r'\btype\s*=\s*["\']?([^"\'\s>]+)', m['attr'], re.I)
-        if kind and kind[1].lower() not in ('text/javascript', 'application/javascript'):
-            return m.group()   # module と JSON は、移されない
+        kind = kind[1].lower() if kind else ''
+        if kind == 'module':
+            modules.append(f'{sc["id"]}-module-{len(modules) + 1}')
+            passed = f'cav.passed({json.dumps(modules[-1])});'
+            if src:   # 同じファイルは1度しか動かないので、読み直しても終わりを待つだけになる
+                return f'{m.group()}<script type="module">await import(new URL({json.dumps(src[1] or src[2] or src[3])}, document.baseURI));{passed}</script>'
+            return f'<script{m["attr"]}>{m["code"]}\n;{passed}</script>'
+        if src or not m['code'].strip() or kind not in ('', 'text/javascript', 'application/javascript'):
+            return m.group()
         count += 1
         name = f'cav/{sc["id"]}-{count}.js'
         (video / 'cav').mkdir(parents=True, exist_ok=True)
         # 誤りの行番号が、書いたファイルと同じになるように、前の行の数だけ空ける
         lines = '\n' * body.count('\n', 0, m.start('code'))
-        (video / name).write_text(f'{lines}{{{m["code"]}\n}}\n//# sourceURL={path_of(sc)}\n', encoding='utf-8')
+        (video / name).write_text(f'{lines}(() => {{{m["code"]}\n}})();\n//# sourceURL={path_of(sc)}\n', encoding='utf-8')
         return f'<script src="./{name}"></script>'
 
-    return SCRIPT.sub(out, body)
+    return SCRIPT.sub(out, body), modules
 
 
 def render(sc, seg, proj, canvas, video):
@@ -178,9 +205,9 @@ def render(sc, seg, proj, canvas, video):
     images = {k: {'src': v['src'], 'aspect': v.get('_aspect')} for k, v in sc.get('images', {}).items() if v.get('src')}
     body = (Path(proj) / path_of(sc)).read_text(encoding='utf-8').replace('{{ID}}', sid)
     body = re.sub(r'\{\{image:([^}]*)\}\}', lambda m: images[m.group(1)]['src'], body)
-    body = _scripts_out(body, sc, Path(video))
+    body, modules = _scripts_out(UP.sub('/', body), sc, Path(video))
     data = json.dumps({'id': sid, 'W': canvas['width'], 'H': canvas['height'], 'fps': canvas['fps'], 'duration': seg['slide_duration'],
-                       'phrases': ph, 'cues': cues, 'images': images}, ensure_ascii=False).replace('<', '\\u003c')
+                       'phrases': ph, 'cues': cues, 'images': images, 'modules': modules}, ensure_ascii=False).replace('<', '\\u003c')
     var = ''.join(f'--p{i}:{p["start"]}s;' for i, p in enumerate(ph)) + ''.join(f'--cue-{k}:{v}s;' for k, v in cues.items())
     return (f'<section class="slide cav-free" id="{sid}" data-composition-id="{sid}" data-no-timeline\n'
             f'         data-start="{{{{START}}}}" data-duration="{{{{DUR}}}}" data-scene-type="free"\n'

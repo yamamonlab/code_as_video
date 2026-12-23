@@ -126,6 +126,28 @@ class Files(Project):
         self.assertEqual(assets.problems(script(), self.proj)[0], [])
         self.assertIn('ねこ', assets.credits(script(), self.proj))
 
+    def test_everything_placed_needs_a_record(self):
+        """プログラムで組み立てた道筋は字から分からないので、置いたものを全部、一覧と比べる。"""
+        self.write('scenes/s01.html', '<script>for (const n of ["a", "b"]) load(`./assets/${n}.png`);</script>')
+        for name in ('ねこ.png', 'my cat.png', 'three/three.module.js', 'three/LICENSE', '.DS_Store', '.cache/x'):
+            self.write('assets/' + name, 'x')
+        errs = '\n'.join(assets.problems(script(), self.proj)[0])
+        self.assertEqual(errs.count('assets.json に無い'), 4, errs)
+        (self.proj / 'assets/ねこ.png').unlink()
+        (self.proj / 'assets/my cat.png').unlink()
+        lib = {'kind': 'code', 'what': 'three.js', 'file': 'assets/three', 'source': 'https://example.com/three', 'license': 'MIT'}
+        self.write('assets.json', {'three': lib})   # フォルダごとに1行でもよい
+        errs, warns = assets.problems(script(), self.proj)
+        self.assertEqual(errs, [])
+        self.assertIn('使っている所が見つからない', '\n'.join(warns))
+        self.assertIn('three.js', assets.credits(script(), self.proj))   # 使い方が読み取れなくても、出典は落とさない
+        for use in ('/assets/three/three.module.js', './scenes/../assets/three/three.module.js', '../assets/three/three.module.js'):
+            self.write('scenes/s01.html', f'<script type="module">import "{use}";</script>')
+            self.assertEqual(assets.problems(script(), self.proj), ([], []), use)
+        style = load(ROOT / 'styles/rakugaki/examples/dns-no-shikumi/video.json')
+        self.write('assets.json', {})
+        self.assertEqual(assets.problems(style, self.proj)[0], [])   # スタイルだけの動画は、これまでどおり
+
     def test_materials_are_found_wherever_they_are_used(self):
         self.write('scenes/s01.html', '<link rel="stylesheet" href="./scenes/look.css">')
         self.write('scenes/look.css', 'p { background: url(../assets/cat.png) }')
@@ -144,6 +166,11 @@ class Files(Project):
         rc, log = quiet(cli.main, ['check', str(self.proj)])
         self.assertEqual(rc, 1)
         self.assertIn('scenes/s01.html: 文字コードを UTF-8 にする', log)
+        for name in ('assets.json', 'video.json'):
+            for data, word in (('{"字"'.encode('cp932'), 'UTF-8'), (b'{', 'JSON として読めない')):
+                (self.proj / name).write_bytes(data)
+                rc, log = quiet(cli.main, ['check', str(self.proj)])
+                self.assertEqual((rc, f'{name}: ' in log, word in log), (1, True, True), log)
 
     def test_a_sound_cannot_be_used_as_a_picture(self):
         self.write('scenes/s01.html', '<p></p>')
@@ -179,10 +206,42 @@ class Build(Project):
         for sid in ('s01', 's02'):
             self.assertIn(f'<script src="./cav/{sid}-1.js"></script>', html)
             code = (video / f'cav/{sid}-1.js').read_text(encoding='utf-8')
-            self.assertTrue(code.startswith('\n{const pen = 1;\ncav.scene('), code)   # 行の番号は元のファイルと同じ。名前は場面の中だけ
+            self.assertTrue(code.startswith('\n(() => {const pen = 1;\ncav.scene('), code)   # 行の番号は元のファイルと同じ。名前は場面の中だけ
         q['scenes'].pop()
         self.build(q)
         self.assertEqual([p.name for p in (video / 'cav').iterdir()], ['s01-1.js'])
+
+    def test_modules_tell_when_they_are_done(self):
+        """module の最上位の await が済む前に、書き出しを始めない。"""
+        self.write('scenes/s01.html', '<script type="module">\nawait 0; // 待つ</script>\n<script type="module" src="./scenes/a.js"></script>')
+        self.write('scenes/a.js', 'cav.scene("s01", () => () => {});')
+        html = (self.build(script())[0] / 'index.html').read_text(encoding='utf-8')
+        data = json.loads(re.search(r'class="cav-data">(.*?)</script>', html)[1])
+        self.assertEqual(data['modules'], ['s01-module-1', 's01-module-2'])
+        self.assertIn('// 待つ\n;cav.passed("s01-module-1");</script>', html)
+        self.assertRegex(html, r'src="\./scenes/a\.js"></script><script type="module">await import\(.*\);cav\.passed\("s01-module-2"\);</script>')
+
+    def test_materials_can_be_named_from_a_style_sheet(self):
+        self.write('scenes/s01.html', '<link rel="stylesheet" href="./scenes/a/look.css"><img src="../assets/cat.png">')
+        self.write('scenes/a/look.css', 'p { background: url("../../assets/cat.png"), url(./my-assets/x.png) }')
+        self.write('assets/cat.png', 'x')
+        self.write('assets.json', {'cat': {'kind': 'icon', 'what': 'ねこ', 'file': 'assets/cat.png'}})
+        video, _ = self.build(script())
+        self.assertEqual((video / 'scenes/a/look.css').read_text(encoding='utf-8'), 'p { background: url("/assets/cat.png"), url(./my-assets/x.png) }')
+        self.assertIn('<img src="/assets/cat.png">', (video / 'index.html').read_text(encoding='utf-8'))
+
+    def test_no_gap_between_scenes(self):
+        """開始と長さを別々に丸めると、場面の間に何も映らないコマができる。"""
+        q = script()
+        q['scenes'] = [dict(q['scenes'][0], id=f's{n:02}', phrases=[{'text': '丸' * n}]) for n in range(1, 13)]
+        for sc in q['scenes']:
+            self.write(f'scenes/{sc["id"]}.html', '<p></p>')
+        html = (self.build(q)[0] / 'index.html').read_text(encoding='utf-8')
+        total = re.search(r'data-start="0" data-duration="([\d.]+)"', html)[1]
+        spans = re.findall(r'data-no-timeline\n\s+data-start="([\d.]+)" data-duration="([\d.]+)" data-scene-type="free"', html)
+        self.assertEqual(len(spans), 12)
+        ends = [round(float(a) + float(b), 2) for a, b in spans]
+        self.assertEqual(ends, [float(a) for a, _ in spans[1:]] + [float(total)])
 
     def test_every_font_works_in_any_style(self):
         """スタイルの動画に混ぜた自由な場面でも、docs にある書体が使える。"""
@@ -248,7 +307,7 @@ class Sound(Project):
         film = sound.Film({'total': 3, 'slides': [{'id': 's01', 'start': 0}]},
                           {'slides': [{'id': 's01', 'slide_duration': 3, 'phrases': [{'text': '丸が、右へ動きます。', 'offset': .4, 'duration': 2.2}]}]})
         for ask, word in [(lambda: film.at('s09'), '場面 s09 がない'), (lambda: film.start('s09'), 's09'), (lambda: film.end('s09'), 's09'),
-                          (lambda: film.at('s01', 4), '句の番号 4'), (lambda: film.at('s01', 0, '左'), '「左」')]:
+                          (lambda: film.at('s01', 4), '句の番号 4'), (lambda: film.at('s01', '右'), '2つめは句の番号'), (lambda: film.at('s01', 0, '左'), '「左」')]:
             with self.assertRaisesRegex(ValueError, word):
                 ask()
         self.assertEqual(film.at('s01', -1), film.at('s01', 0))
@@ -343,11 +402,13 @@ class Look(unittest.TestCase):
             chrome = Path(tmp) / 'chrome'   # 起動の知らせを出さないブラウザ
             chrome.write_text('#!/bin/sh\necho $$ > "$0.pid"\nexec sleep 60\n')
             chrome.chmod(0o755)
+            before = set(Path(tempfile.gettempdir()).glob('cav-look-*'))
             job = {'browser': str(chrome), 'dir': tmp, 'out': tmp, 'width': 10, 'height': 10, 'scenes': [], 'shots': []}
             with patch.object(look, 'LIMIT', 2), self.assertRaisesRegex(look.NoBrowser, '2 秒たっても終わらない'):
                 look._run(job)
             with self.assertRaises(ProcessLookupError):
                 os.kill(int(Path(f'{chrome}.pid').read_text()), 0)
+            self.assertEqual(set(Path(tempfile.gettempdir()).glob('cav-look-*')) - before, set())
 
 
 class Render(unittest.TestCase):

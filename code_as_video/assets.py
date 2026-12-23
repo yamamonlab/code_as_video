@@ -44,9 +44,20 @@ NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]{0,63}')   # 一覧の名前
 SAFE = re.compile(r'assets/(?:[A-Za-z0-9][A-Za-z0-9._-]{0,127}/){0,4}[A-Za-z0-9][A-Za-z0-9._-]{0,127}')   # HTML に入る道筋
 
 
+def read_json(path):
+    """人が書いた JSON を読む。読めなければ、どのファイルのどこかを言う。"""
+    path = Path(path)
+    try:
+        return json.loads(path.read_text(encoding='utf-8'))
+    except UnicodeDecodeError:
+        raise ValueError(f'{path.name}: 文字コードを UTF-8 にする') from None
+    except json.JSONDecodeError as e:
+        raise ValueError(f'{path.name}: JSON として読めない（{e}）') from None
+
+
 def load(proj):
     p = Path(proj) / 'assets.json'
-    return json.loads(p.read_text(encoding='utf-8')) if p.exists() else {}
+    return read_json(p) if p.exists() else {}
 
 
 # ---- ファイルの大きさと透明 ---------------------------------------------------------------
@@ -152,13 +163,13 @@ def problems(quote, proj, manifest=None):
             errs.append(f'assets.json の {name}: 自作でない素材には source（どこから）と license（使ってよい条件）が要る')
         if not a['file'].startswith('assets/'):
             errs.append(f'assets.json の {name}: 素材は assets/ の下に置く（Git に入れないため）')
-        elif not SAFE.fullmatch(a['file']) or '..' in a['file'].split('/'):
+        elif not SAFE.fullmatch(a['file'].rstrip('/')) or '..' in a['file'].split('/'):
             errs.append(f'assets.json の {name}: file は assets/ の下の、英数字と . - _ だけの名前にする')
     used, unknown = free.used_assets(quote, proj, {n: a for n, a in manifest.items() if isinstance(a, dict) and isinstance(a.get('file'), str)})
     for where, f in unknown:
         errs.append(f'{where}: {f} が assets.json に無い（自作でも、kind と何かを書く）')
     for name in sorted(used):
-        if not (Path(proj) / manifest[name]['file']).is_file():
+        if not (Path(proj) / manifest[name]['file']).exists():
             errs.append(f'assets.json の {name}: {manifest[name]["file"]} がまだ無い（場面のファイルか sound.py が使う）')
     for sid, v in refs(quote):
         if v not in manifest and not is_path(v):
@@ -179,7 +190,8 @@ def problems(quote, proj, manifest=None):
             errs.append(f'{sid}: 「{v}」は読めない画像（PNG / JPG / SVG / WebP にする）')
     for name in manifest:
         if name not in used:
-            warns.append(f'assets.json の {name} は、どの場面でも使っていない')
+            warns.append(f'assets.json の {name} は、使っている所が見つからない（出典の一覧には入れる。使わないなら消す）' if any(map(free.is_free, quote['scenes']))
+                         else f'assets.json の {name} は、どの場面でも使っていない')
     return errs, warns
 
 
@@ -313,7 +325,7 @@ def credits(quote, proj, manifest=None):
     """概要欄などに貼る、画像の出典の一覧（Markdown）。"""
     manifest = load(proj) if manifest is None else manifest
     used = dict.fromkeys(v for _, v in refs(quote) if v in manifest)
-    used |= dict.fromkeys(sorted(free.used_assets(quote, proj, manifest)[0]))
+    used |= dict.fromkeys(sorted(manifest if any(map(free.is_free, quote['scenes'])) else free.used_assets(quote, proj, manifest)[0]))
     lines = [f'# 素材の出典 — {quote.get("title", "")}', '']
     for v in used:
         a = manifest[v]

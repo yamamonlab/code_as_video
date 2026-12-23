@@ -207,7 +207,8 @@ def main(argv=None):
             if len(a.style) > 1:
                 raise ValueError('new は1種類だけ指定する。共通台本は --like で process / relations / feedback / network / junction / dense / weather / highlights / sequence を選んで作り、all でスタイルを選ぶ')
             return _new(proj, a.style[0] if a.style else None, a.like)
-        raw = json.loads((proj / 'video.json').read_text(encoding='utf-8'))
+        raw = assets.read_json(proj / 'video.json')
+        assets.load(proj)   # 読めるかを先に確かめる
         if isinstance(raw, dict) and 'format' in raw:
             source = story.parse(raw)
             if a.command == 'suggest':
@@ -341,8 +342,11 @@ def main(argv=None):
                 return 1
             try:
                 out = render.render(build, build / f'{q["slug"]}.mp4', lint=not a.no_lint)
-            except ValueError as e:
+            except (ValueError, FileNotFoundError) as e:
                 print(f'NG  {e}', file=sys.stderr)
+                return 1
+            except subprocess.CalledProcessError as e:
+                print(f'NG  書き出しの道具が止まった（終了コード {e.returncode}）。理由は、すぐ上の表示にある', file=sys.stderr)
                 return 1
             print(f'OK  {out}')
         if a.command in ('frames', 'all'):

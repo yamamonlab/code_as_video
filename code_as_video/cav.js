@@ -71,7 +71,18 @@
     if (made?.then) cav.ready = Promise.all([cav.ready, hold(d.id, made).then(done)]); else done(made);
   }
 
-  window.cav = { scene, seek, ready: Promise.resolve() };
+  // module が最後まで動いたか（free.py が、終わりに passed を足す）
+  const ran = new Set(), waiting = new Map();
+  const passed = name => { ran.add(name); waiting.get(name)?.(); };
+  document.addEventListener('DOMContentLoaded', () => {
+    for (const e of document.querySelectorAll('.cav-data')) {
+      for (const name of JSON.parse(e.textContent).modules) {
+        if (!ran.has(name)) cav.ready = Promise.all([cav.ready, hold(name, new Promise(ok => waiting.set(name, ok)))]);
+      }
+    }
+  });
+
+  window.cav = { scene, seek, passed, ready: Promise.resolve() };
   window.addEventListener('hf-seek', e => seek(e.detail.time));   // HyperFrames と look が、コマごとに送る
   // Canvas の字は、書体を先に読んでおかないと別の書体で描かれる
   const fonts = () => Promise.all([...document.fonts].map(f => f.load())).then(() => { for (const s of scenes) s.drawn = null; seek(last); });
