@@ -240,7 +240,7 @@ function Town({ root, W, H, phrases, rnd, ease, clamp }) {
     let s = 7;
     for (let i = 0; i < d.data.length; i += 4) {
       s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff;
-      const v = 236 + (s >> 16) % 20;
+      const v = 243 + (s >> 16) % 9;
       d.data.set([v, v - 2, v - 8, 255], i);
     }
     q.putImageData(d, 0, 0);
