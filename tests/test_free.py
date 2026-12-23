@@ -144,6 +144,12 @@ class Files(Project):
         for use in ('/assets/three/three.module.js', './scenes/../assets/three/three.module.js', '../assets/three/three.module.js'):
             self.write('scenes/s01.html', f'<script type="module">import "{use}";</script>')
             self.assertEqual(assets.problems(script(), self.proj), ([], []), use)
+        self.write('../shared/1.png', 'x')
+        (self.proj / 'assets/lib').symlink_to(self.proj.parent / 'shared', target_is_directory=True)
+        self.assertIn('assets/lib/1.png', '\n'.join(assets.problems(script(), self.proj)[0]))
+        (self.proj / 'assets/lib').unlink()
+        video, _ = self.build(script())
+        self.assertEqual(sorted(p.name for p in (video / 'assets').rglob('*')), ['LICENSE', 'three', 'three.module.js'])   # 確かめていないものは写さない
         style = load(ROOT / 'styles/rakugaki/examples/dns-no-shikumi/video.json')
         self.write('assets.json', {})
         self.assertEqual(assets.problems(style, self.proj)[0], [])   # スタイルだけの動画は、これまでどおり
@@ -213,11 +219,13 @@ class Build(Project):
 
     def test_modules_tell_when_they_are_done(self):
         """module の最上位の await が済む前に、書き出しを始めない。"""
-        self.write('scenes/s01.html', '<script type="module">\nawait 0; // 待つ</script>\n<script type="module" src="./scenes/a.js"></script>')
+        note = '<!-- <script type="module">cav.scene("s01", 0)</script> <script>x()</script> -->'   # 注釈の中は動かないので、待たない
+        self.write('scenes/s01.html', note + '<script type="module">\nawait 0; // 待つ</script>\n<script type="module" src="./scenes/a.js"></script>')
         self.write('scenes/a.js', 'cav.scene("s01", () => () => {});')
         html = (self.build(script())[0] / 'index.html').read_text(encoding='utf-8')
         data = json.loads(re.search(r'class="cav-data">(.*?)</script>', html)[1])
         self.assertEqual(data['modules'], ['s01-module-1', 's01-module-2'])
+        self.assertIn(note, html)
         self.assertIn('// 待つ\n;cav.passed("s01-module-1");</script>', html)
         self.assertRegex(html, r'src="\./scenes/a\.js"></script><script type="module">await import\(.*\);cav\.passed\("s01-module-2"\);</script>')
 
@@ -233,13 +241,21 @@ class Build(Project):
     def test_no_gap_between_scenes(self):
         """開始と長さを別々に丸めると、場面の間に何も映らないコマができる。"""
         q = script()
-        q['scenes'] = [dict(q['scenes'][0], id=f's{n:02}', phrases=[{'text': '丸' * n}]) for n in range(1, 13)]
+        q['scenes'] = [dict(q['scenes'][0], id=f's{n:03}') for n in range(50)]
         for sc in q['scenes']:
             self.write(f'scenes/{sc["id"]}.html', '<p></p>')
-        html = (self.build(q)[0] / 'index.html').read_text(encoding='utf-8')
+        self.build(q)
+        path = self.proj / 'build/segments.json'
+        seg = load(path)
+        for i, s in enumerate(seg['slides']):
+            s['slide_duration'] = round(4 + i * .005, 3)
+        path.write_text(json.dumps(seg), encoding='utf-8')
+        with patch.object(assemble, 'subset_fonts'):
+            assemble.assemble(q, self.proj / 'build')
+        html = (self.proj / 'build/video/index.html').read_text(encoding='utf-8')
         total = re.search(r'data-start="0" data-duration="([\d.]+)"', html)[1]
         spans = re.findall(r'data-no-timeline\n\s+data-start="([\d.]+)" data-duration="([\d.]+)" data-scene-type="free"', html)
-        self.assertEqual(len(spans), 12)
+        self.assertEqual(len(spans), 50)
         ends = [round(float(a) + float(b), 2) for a, b in spans]
         self.assertEqual(ends, [float(a) for a, _ in spans[1:]] + [float(total)])
 
@@ -418,6 +434,8 @@ class Render(unittest.TestCase):
         self.assertEqual(log.count('Streaming frame'), 11)
         with self.assertRaisesRegex(ValueError, 'x is not defined'):
             quiet(lambda: render._run([sys.executable, '-c', 'print("[Browser:PAGEERROR] x is not defined")']))
+        with self.assertRaisesRegex(ValueError, '済む前に'):
+            quiet(lambda: render._run([sys.executable, '-c', 'print("[WARN] sub_timeline_readiness_timeout")']))
         with self.assertRaises(render.subprocess.CalledProcessError):
             quiet(lambda: render._run([sys.executable, '-c', 'raise SystemExit(3)']))
 

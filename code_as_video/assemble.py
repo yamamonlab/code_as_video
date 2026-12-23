@@ -85,16 +85,16 @@ def assemble(quote, build_dir, font_dir=FONT_DIR, draft=False, *, recording_dir=
     for i, sc in enumerate(quote['scenes']):
         s = segs[sc['id']]
         gap = seg.get('scene_gap', 0.4) if i < len(quote['scenes']) - 1 else 0
-        shown = s['slide_duration']
+        shown, end = s['slide_duration'], t + s['slide_duration'] + gap
         if hold_gap or c.get('hold_gap') or free.is_free(sc):   # 場面の間も、前の絵を残す。丸めた時刻どうしで測り、すき間のコマを作らない
-            shown = round(t + shown + gap, 2) - round(t, 2)
+            shown = round(end, 2) - round(t, 2)
         html = (free.render(sc, s, proj, c, video) if free.is_free(sc) else render_scene(quote, sc, s, i)).replace('{{START}}', f'{t:.2f}').replace('{{DUR}}', f'{shown:.2f}')
         parts.append(f'<!-- ===== {sc["id"]} ===== -->\n{html}')
         shutil.copy(recording / s['file'], video / 'audio' / f'{sc["id"]}.wav')
         audio.append(f'<audio id="{sc["id"]}_audio" class="clip" data-composition-id="{sc["id"]}_audio" data-no-timeline '
                      f'data-start="{t:.2f}" data-duration="{s["slide_duration"]:.2f}" data-track-index="10" src="./audio/{sc["id"]}.wav"></audio>')
         timing.append({'id': sc['id'], 'start': round(t, 2), 'duration': s['slide_duration']})
-        t += s['slide_duration'] + gap
+        t = end
     total = {'total': round(t, 2), 'slides': timing}
     bed = sound.make(proj, video, total, seg)
     if bed:
@@ -125,7 +125,7 @@ def assemble(quote, build_dir, font_dir=FONT_DIR, draft=False, *, recording_dir=
         with (video / css.name).open('a', encoding='utf-8') as out:
             out.write((ROOT / 'styles/highlights.css').read_text(encoding='utf-8'))
     if (proj / 'assets').is_dir():   # 肖像などの画像
-        shutil.copytree(proj / 'assets', video / 'assets', dirs_exist_ok=True)
+        shutil.copytree(proj / 'assets', video / 'assets', dirs_exist_ok=True, ignore=free.SKIP)
     (video / 'fonts.css').write_text(fonts_css(TOKENS), encoding='utf-8')
     subset_fonts(original, video / 'fonts', font_dir, TOKENS, free.text_of(original, proj) if drawn else '')
     if any(True for _ in assets.refs(original)) or free.used_assets(original, proj, manifest)[0] or (drawn and manifest):

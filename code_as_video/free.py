@@ -15,7 +15,9 @@ HTML / CSS / SVG / Canvas / WebGL のどれででも書く。部品も、置き�
 出所の書いていない素材だけ。絵の良し悪しは look で実際の画面を見て決める。
 """
 import json
+import os
 import re
+import shutil
 from pathlib import Path, PurePosixPath
 
 from .cues import seconds
@@ -29,7 +31,7 @@ TEXTS = ('.html', '.js', '.mjs', '.css', '.svg', '.json', '.glsl', '.vert', '.fr
 # 読み込みとして効く所だけを見る（出典として書いた URL の字や、SVG の xmlns は止めない）
 OUTSIDE = re.compile(r'''(?:\b(?:src|href|poster|data)\s*=\s*["']?|url\(\s*["']?|\bfrom\s*["']|\bimport\s*\(?\s*["']|@import\s+["']|'''
                      r'''\b(?:fetch|importScripts|Worker|WebSocket|EventSource)\s*\(\s*["'`])\s*((?:https?:|wss?:)?//[^\s"'`)>]+)''', re.I)
-SCRIPT = re.compile(r'<script(?P<attr>(?:\s[^>]*)?)>(?P<code>.*?)</script\s*>', re.I | re.S)
+SCRIPT = re.compile(r'<!--.*?-->|<script(?P<attr>(?:\s[^>]*)?)>(?P<code>.*?)</script\s*>', re.I | re.S)
 WHOLE = re.compile(r'<!doctype|</?(?:html|head|body|section)\b', re.I)
 
 
@@ -79,10 +81,16 @@ def shape(q):
     return errs
 
 
+SKIP = shutil.ignore_patterns('.*', 'Thumbs.db', 'desktop.ini')
+
+
 def _files(folder):
     """人が置いたファイル。OS が作るもの（隠しファイルなど）は除く。"""
-    return [p for p in sorted(folder.rglob('*')) if p.is_file() and p.name not in ('Thumbs.db', 'desktop.ini')
-            and not any(x.startswith('.') for x in p.relative_to(folder).parts)]
+    found = []
+    for at, folders, names in os.walk(folder, followlinks=True):   # リンク先のフォルダも、組むときに写る
+        folders[:] = [x for x in folders if not x.startswith('.')]
+        found += [Path(at) / x for x in names if not SKIP(at, [x])]
+    return sorted(found)
 
 
 def sources(q, proj):
@@ -174,6 +182,8 @@ def _scripts_out(body, sc, video):
 
     def out(m):
         nonlocal count
+        if m['attr'] is None:   # 注釈の中のスクリプトは動かない
+            return m.group()
         src = re.search(r'''\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^"'\s>]+))''', m['attr'], re.I)
         kind = re.search(r'\btype\s*=\s*["\']?([^"\'\s>]+)', m['attr'], re.I)
         kind = kind[1].lower() if kind else ''

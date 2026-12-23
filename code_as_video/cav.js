@@ -15,7 +15,8 @@
 (() => {
   const scenes = [];
   let last = 0;
-  const WAIT = 40;   // 秒。HyperFrames が待つ上限（45 秒）より短くする
+  const WAIT = 40;   // ページを開いてから待つ上限（秒）。HyperFrames の上限（45 秒）より短くする
+  const late = new Promise(ok => setTimeout(ok, WAIT * 1000));
   const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 
   function draw(s) {
@@ -36,9 +37,8 @@
     mark.dataset.compositionId = `${id}_loading`;
     mark.hidden = true;
     document.body.append(mark);
-    let timer;
-    const late = new Promise((_, ng) => { timer = setTimeout(() => ng(new Error(`${id}: 読み込みが ${WAIT} 秒たっても終わらない`)), WAIT * 1000); });
-    return Promise.race([work, late]).finally(() => { clearTimeout(timer); mark.remove(); });
+    const stop = late.then(() => { throw new Error(`${id}: 読み込みが ${WAIT} 秒たっても終わらない`); });
+    return Promise.race([work, stop]).finally(() => mark.remove());
   }
 
   /** setup は1回だけ呼ばれ、描く関数を返す。module の中では cav.scene('s02', setup) と id を書く。 */
