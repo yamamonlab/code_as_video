@@ -24,8 +24,8 @@ def _run(cmd, **kw):
             frame = re.search(r'frame (\d+)/(\d+)', line)
             if 'PAGEERROR' in line:
                 broken.append(line.split('] ', 1)[-1])
-            if 'sub_timeline_readiness_timeout' in line:
-                broken.append('場面の読み込みが済む前に、撮り始めた')
+            if re.search(r'sub_timeline_(readiness_timeout|script_failure)', line):
+                broken.append('場面の読み込みが済む前に、撮り始めた（読み込めないファイルがないか、look で確かめる）')
             if re.search(r'\[INFO\]', line) or not line.strip():
                 continue
             if frame:   # コマごとの行は、1割ごとに1行だけ

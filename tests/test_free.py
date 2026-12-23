@@ -147,7 +147,12 @@ class Files(Project):
         self.write('../shared/1.png', 'x')
         (self.proj / 'assets/lib').symlink_to(self.proj.parent / 'shared', target_is_directory=True)
         self.assertIn('assets/lib/1.png', '\n'.join(assets.problems(script(), self.proj)[0]))
-        (self.proj / 'assets/lib').unlink()
+        for n in range(2):
+            (self.proj / f'assets/loop{n}').symlink_to('.', target_is_directory=True)
+        (self.proj / 'scenes/old.html').symlink_to('gone.html')   # 切れたリンク
+        self.assertEqual(len(assets.problems(script(), self.proj)[0]), 1)
+        for name in ('assets/lib', 'assets/loop0', 'assets/loop1', 'scenes/old.html'):
+            (self.proj / name).unlink()
         video, _ = self.build(script())
         self.assertEqual(sorted(p.name for p in (video / 'assets').rglob('*')), ['LICENSE', 'three', 'three.module.js'])   # 確かめていないものは写さない
         style = load(ROOT / 'styles/rakugaki/examples/dns-no-shikumi/video.json')
@@ -436,6 +441,8 @@ class Render(unittest.TestCase):
             quiet(lambda: render._run([sys.executable, '-c', 'print("[Browser:PAGEERROR] x is not defined")']))
         with self.assertRaisesRegex(ValueError, '済む前に'):
             quiet(lambda: render._run([sys.executable, '-c', 'print("[WARN] sub_timeline_readiness_timeout")']))
+        with self.assertRaisesRegex(ValueError, '済む前に'):
+            quiet(lambda: render._run([sys.executable, '-c', 'print("[WARN] sub_timeline_script_failure")']))
         with self.assertRaises(render.subprocess.CalledProcessError):
             quiet(lambda: render._run([sys.executable, '-c', 'raise SystemExit(3)']))
 

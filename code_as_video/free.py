@@ -88,8 +88,9 @@ def _files(folder):
     """人が置いたファイル。OS が作るもの（隠しファイルなど）は除く。"""
     found = []
     for at, folders, names in os.walk(folder, followlinks=True):   # リンク先のフォルダも、組むときに写る
-        folders[:] = [x for x in folders if not x.startswith('.')]
-        found += [Path(at) / x for x in names if not SKIP(at, [x])]
+        here = Path(at).resolve()
+        folders[:] = [x for x in folders if not x.startswith('.') and (here / x).resolve() not in (here, *here.parents)]   # 自分を指すリンクは回らない
+        found += [Path(at) / x for x in names if not SKIP(at, [x]) and (here / x).is_file()]
     return sorted(found)
 
 
