@@ -269,7 +269,7 @@ def check(q):
     return errs
 
 
-DENSE = 15   # 10秒あたりに出る・変わる要素の目安（手本の動画で、図を組み始める場面が約16）
+DENSE = 15   # 10秒あたりに出る・変わる要素の目安（手本の動画で、図を組み始める場面が約16）。届かなくても止めない
 
 
 def marks(sc):
@@ -306,21 +306,24 @@ def density(q, seg=None):
 BIG = 40     # いちばん濃い場面の終わりに画面にある要素の目安（手本の動画で 40〜50）
 
 
+def advice(q, seg=None):
+    """見本（図を足していく解説）と比べて、要素が少ない所。数は伝わりやすさそのものではないので、止めずに知らせるだけ。"""
+    rows = density(q, seg)
+    out = [f'{sid}: 10秒あたり {per} 個（見本は {DENSE} 個以上）。間が狙いどおりなら、そのままでよい' for sid, _, _, per in rows if per < DENSE]
+    if rows and max(m for _, m, _, _ in rows) < BIG:
+        out.append(f'いちばん濃い場面が {max(m for _, m, _, _ in rows)} 個（見本は {BIG} 個以上）。図を育てる話なら、場面をまとめると厚くなる')
+    return out
+
+
 def graph_issues(sc, slide):
     from .scenes import layout_issues
     return layout_issues({}, sc, slide)
 
 
 def quality(q, seg=None):
-    """合格の基準に届かない点を文で返す（空なら合格）。seg は声の実測。なければ見積もりで判定する。"""
+    """時刻と配置の誤りを文で返す（空なら合格）。seg は声の実測。なければ見積もりで判定する。"""
     from .scenes import layout_issues
     out = []
-    rows = density(q, seg)
-    for sid, m, d, per in rows:
-        if per < DENSE:
-            out.append(f'{sid}: 薄い。10秒あたり {per} 個（{m} 個 / {d} 秒）。{DENSE} 以上にする')
-    if rows and max(m for _, m, _, _ in rows) < BIG:
-        out.append(f'いちばん濃い場面でも要素が {max(m for _, m, _, _ in rows)} 個。同じ図を育てる場面を1つ作り、{BIG} 個以上にする')
     segs = {s['id']: s for s in (seg or estimate_segments(q))['slides']}
     for i, sc in enumerate(q['scenes']):
         slide = segs[sc['id']]

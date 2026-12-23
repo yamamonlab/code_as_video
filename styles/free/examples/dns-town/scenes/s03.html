@@ -1,0 +1,50 @@
+<canvas width="1920" height="1080"></canvas>
+<script src="./scenes/town.js"></script>
+<script>
+cav.scene(kit => {
+  const { at, phrases: P, ease, clamp, rnd } = kit, T = Town(kit), { g, GY, X } = T;
+  const gate = 1850, change = at(0, '住所'), called = [at(1, 'ルート'), at(1, 'ドットコム'), at(1, '担当')], wideOut = P[2].start, busy = at(2, '見えない');
+  const stops = [X.tree, X.com, X.exa];
+
+  function arch(t) {   // DNS の門。くぐると、名前が数字になる
+    const glow = ease(t, change - .3, change) * (1 - ease(t, change + .5, change + 1.3));
+    if (glow > 0) { g.globalAlpha = glow * .6; T.oval(gate, GY - 190, 250 + glow * 40, 300 + glow * 40, '#fff1a8', 0); g.globalAlpha = 1; }
+    for (const d of [-1, 1]) T.box(gate + d * 170 - 32, GY - 500, 64, 500, 8, '#d8573f', 6);
+    T.box(gate - 260, GY - 560, 520, 74, 12, '#d8573f', 6); T.box(gate - 290, GY - 600, 580, 48, 12, '#2b2622', 6);
+    T.plate('DNS', gate, GY - 452, T.PAPER, T.INK, 62);
+  }
+  function runner(t) {
+    const x = T.track(t, [[P[0].start - .4, 1120], [change, gate], [P[0].end + .4, 2250]]), after = t > change, bob = T.courier(t, { x, run: true });
+    T.letter(x, GY - 330 + bob, after ? '192.0.2.1' : 'example.com', { fill: after ? '#ffe48a' : T.PAPER, scale: after ? T.pop(t, change, .4) * 1.15 : 1.15, turn: -.05 });
+  }
+  function crowd(t) {   // 引いた町で、たくさんの配達員が行き来する
+    for (let i = 0; i < 16; i++) {
+      const born = busy - 1.2 + i * .12;
+      if (t < born) continue;
+      const span = X.exa - X.pc, dir = i % 2 ? 1 : -1, u = (i * .618 + (t - born) * (.1 + rnd(i + 20) * .07)) % 1, x = X.pc + 200 + (dir > 0 ? u : 1 - u) * (span - 300);
+      const y = GY + 60 + (i % 4) * 90, bob = T.courier(t, { x, y, run: true, dir, scale: 1.9, coat: ['#3f86b8', '#4f9d63', '#c8713a', '#8a6cc2'][i % 4] });
+      T.box(x - 80, y - 600 + bob, 160, 100, 8, dir > 0 ? T.PAPER : '#ffe48a', 6); T.lines([[x - 80, y - 600 + bob], [x, y - 548 + bob], [x, y - 548 + bob], [x + 80, y - 600 + bob]], 6);
+    }
+  }
+  return t => {
+    const hop = i => t > called[i] ? Math.max(0, Math.sin(clamp((t - called[i]) / .5) * Math.PI)) * 40 : 0;
+    T.frame(t, {
+      cam: T.track(t, [[0, [1500, 540, 1]], [change, [gate, 530, 1.08]], [P[0].end, [gate + 300, 530, 1.05]],
+        [called[0] - .1, [X.tree, 430, .92]], [called[1] - .45, [X.tree, 430, .92]], [called[1] + .1, [X.com, 410, .92]], [called[2] - .45, [X.com, 410, .92]],
+        [called[2] + .15, [X.exa, 480, .98]], [wideOut - .1, [X.exa, 480, .98]], [wideOut + 1.8, [2960, 180, .345]], [99, [2960, 160, .34]]]),
+      hour: T.track(t, [[0, .2], [P[1].start, .9], [wideOut, 1.7], [wideOut + 1.8, 3], [99, 3]]),
+      homes: {
+        pc: { hop: t > busy ? 1 : 0 }, tree: { talk: t > called[0] && t < called[1] - .4 }, com: { talk: t > called[1] && t < called[2] - .4 }, exa: { talk: t > called[2] && t < P[1].end + .3 },
+      },
+      back: () => arch(t),
+      front: () => {
+        if (t < P[1].start + .5) runner(t);
+        for (const [i, x] of stops.entries()) if (t > called[i] && t < wideOut + .6)
+          T.put(x - 330, GY - 560 - hop(i), T.pop(t, called[i]), () => { T.oval(0, 0, 92, 92, ['#8a5a3c', '#7562bf', '#3f9a62'][i], 8, T.PAPER); T.text(String(i + 1), 0, 6, 120, T.PAPER); });
+        crowd(t);
+      },
+      over: () => T.headline(t, '3', '名前を、住所に直す仕事', '#b2f2bb'),
+    });
+  };
+});
+</script>

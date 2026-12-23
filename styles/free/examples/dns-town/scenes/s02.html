@@ -1,0 +1,92 @@
+<canvas width="1920" height="1080"></canvas>
+<script src="./scenes/town.js"></script>
+<script>
+cav.scene(kit => {
+  const { at, phrases: P, ease, clamp } = kit, T = Town(kit), { GY, X } = T;
+  const ASK = 'example.com は？', IP = '192.0.2.1', GOLD = '#ffe48a';
+  // いつ、何が起きるか（声に合わせる）
+  const send = at(0, 'まず'), got = at(0, 'たずね'), empty = P[1].start, blank = at(1, '知り'), rest = P[1].end + .1;
+  const base = X.post + 260, stop = { tree: X.tree - 330, com: X.com - 330, exa: X.exa - 350 };
+  const legs = [   // 走る区間: 始まり、終わり、どこから、どこへ
+    [P[2].start + .1, P[3].start - .3, base, stop.tree],
+    [P[4].start, P[5].start - .5, stop.tree, stop.com],
+    [P[5].end - .1, P[6].start + .9, stop.com, stop.exa],
+    [P[7].start - .05, P[7].start + 1.5, stop.exa, base]];
+  const treeSays = at(3, 'ドットコム'), comSays = at(5, 'example.com', .4), exaSays = at(6, '住所');
+  const stamps = [at(3, '教え', .4), at(5, '教え', .3), at(6, '答え', .1)];
+  const back = legs[3][1], reply = back + .9, write = P[8].start, second = P[9].start + .35, answer = at(9, 'すぐ');
+
+  const hour = t => T.track(t, [[0, 0], [P[4].start, .9], [P[6].start, 1.2], [P[7].start, 2], [reply, 2.35], [P[9].start, 3], [99, 3]]);
+  const pose = t => {
+    let s = { x: base, run: false, dir: t < rest ? -1 : 1 };
+    for (const [a, b, from, to] of legs) if (t >= a) { const k = clamp((t - a) / (b - a)); s = { x: T.mix(from, to, k < .5 ? 2 * k * k : 1 - 2 * (1 - k) ** 2), run: t < b, dir: Math.sign(to - from) }; }
+    return s;
+  };
+  const follow = (t, y, z) => [pose(t).x, y, z];
+  const cam = t => T.track(t, [
+    [0, [700, 560, 1]], [got, [760, 560, 1]], [empty + .2, [1330, 490, 1.35]], [rest, [1330, 490, 1.35]],
+    [legs[0][0] + .7, follow(t, 520, .98)], [legs[0][1] + .2, [X.tree - 70, 415, .93]], [P[4].start, [X.tree - 70, 420, .97]],
+    [legs[1][0] + .8, follow(t, 520, .98)], [legs[1][1] + .2, [X.com - 70, 400, .93]], [legs[2][0], [X.com - 70, 405, .97]],
+    [legs[2][0] + .7, follow(t, 520, 1)], [legs[2][1] + .2, [X.exa - 130, 530, 1.12]], [P[7].start - .1, [X.exa - 130, 530, 1.17]],
+    [legs[3][0] + .5, follow(t, 540, .9)], [back, [760, 540, 1]], [reply + .3, [760, 540, 1]],
+    [write + .5, [1360, 480, 1.4]], [P[8].end - .1, [1360, 480, 1.45]], [P[9].start + .5, [820, 530, 1]], [99, [830, 520, .97]]]);
+
+  function notebook(t, x) {
+    const early = t > empty && t < rest + .1, full = t > write;
+    if (!early && !full) return;
+    const scale = early ? T.pop(t, empty + .05) * (1 - ease(t, rest - .2, rest + .1)) : T.pop(t, write);
+    T.book(x + 250, GY - 400, scale, () => {
+      T.text('覚え書き', 0, -52, 32, '#8a7b6a');
+      if (full) T.text('example.com'.slice(0, Math.floor(ease(t, write + .25, write + 1) * 11)), -100, 10, 34, T.INK, 'left');
+    }, () => {
+      if (early) T.text('からっぽ', 0, 0, 40, '#e0573f');
+      else { T.g.globalAlpha = ease(t, write + 1.7, write + 2); T.text('しばらく有効', 0, -52, 28, '#2f7a4c'); T.g.globalAlpha = 1; T.text(IP.slice(0, Math.floor(ease(t, write + 1, write + 1.7) * 9)), -90, 10, 38, '#c8432c', 'left'); }
+    });
+    for (let i = 0; early && i < 3; i++) T.put(x + 140 + i * 110, GY - 560 - Math.sin(t * 3 + i) * 8, T.pop(t, blank + i * .18), () => T.text('？', 0, 0, 84, '#e0573f', 'center', 14), (i - 1) * .2);
+  }
+  function person(t) {
+    const p = pose(t), waiting = [[legs[0][1], P[4].start], [legs[1][1], legs[2][0]], [legs[2][1], legs[3][0]], [back, reply]].some(([a, b]) => t > a && t < b);
+    const holding = t > empty && t < rest || t > write;
+    const bob = T.courier(t, { ...p, arms: holding ? 'hold' : waiting ? 'reach' : '', sad: t > blank && t < rest });
+    if (p.run) T.letter(p.x, GY - 330 + bob, t > legs[3][0] ? IP : ASK, { fill: t > legs[3][0] ? GOLD : T.PAPER, turn: -.05 * p.dir });
+    notebook(t, p.x);
+  }
+  function talk(t) {
+    T.flight(t, send, got + .3, X.pc + 40, base, ASK);
+    T.flight(t, back, reply, base, X.pc + 40, IP, GOLD);
+    T.flight(t, second, second + .75, X.pc + 40, base, ASK);
+    T.flight(t, second + .8, second + 1.5, base, X.pc + 40, IP, GOLD);
+    if (t < P[4].start) T.bubble(X.tree - 560, GY - 560, [['.com の担当は', 44], ['あちら →', 56, '#5a47a8']], T.pop(t, treeSays));
+    if (t < legs[2][0]) T.bubble(X.com - 560, GY - 545, [['example.com は', 44], ['あちら →', 56, '#2f7a4c']], T.pop(t, comSays));
+    if (t < P[7].start) T.bubble(X.exa - 540, GY - 490, [['住所は', 42], [IP, 66, '#c8432c']], T.pop(t, exaSays), '#fff3c0');
+    if (t > reply) T.put(X.pc + 250, GY - 440, T.pop(t, reply), () => {
+      T.box(-142, -70, 284, 140, 12, '#fff'); T.box(-142, -70, 284, 32, [12, 12, 0, 0], '#62b36f'); T.text('ページが開いた', 0, 18, 32);
+    }, .04);
+    T.put(X.pc + 560, GY - 555, T.pop(t, answer, .45), () => T.text('すぐ返せる！', 0, 0, 92, '#e0573f', 'center', 20), -.06);
+  }
+  function card(t) {   // たずねた順の判子
+    const k = ease(t, legs[0][0], legs[0][0] + .5) * (1 - ease(t, P[9].start - .3, P[9].start + .1));
+    if (k > 0) T.put(1560, T.mix(-120, 110, k), 1, () => {
+      T.box(-310, -78, 620, 156, 18, T.PAPER);
+      ['ルート', '.com', 'example.com'].forEach((s, i) => {
+        const x = -200 + i * 200, on = t - stamps[i];
+        T.text(s, x, 50, 32, '#6b6055'); T.oval(x, -16, 38, 38, '#f1ead9', 3, '#c9bda6');
+        if (on > 0) T.put(x, -16, 1 + 1.6 * (1 - clamp(on / .14)), () => { T.oval(0, 0, 38, 38, '#fff0ec', 6, '#d8412f'); T.text('済', 0, 2, 42, '#d8412f'); }, -.18);
+      });
+    });
+  }
+  return t => {
+    const asleep = t > P[9].start - .2;
+    T.frame(t, {
+      cam: cam(t), hour: hour(t),
+      homes: {
+        pc: { talk: t > P[0].start && t < got || t > second - .2 && t < second + .4, hop: t > reply && t < reply + 1 || t > second + 1.5 && t < second + 2.8 ? 1 : 0 },
+        tree: { talk: t > treeSays - .6 && t < P[3].end, sleep: asleep }, com: { talk: t > P[5].start && t < P[5].end, sleep: asleep },
+        exa: { talk: t > exaSays - .5 && t < P[6].end, sleep: asleep },
+      },
+      front: () => { person(t); talk(t); },
+      over: () => { T.headline(t, '2', '係が、順番にたずねて回る', '#a5d8ff'); card(t); },
+    });
+  };
+});
+</script>

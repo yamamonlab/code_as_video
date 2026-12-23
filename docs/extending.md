@@ -1,5 +1,7 @@
 # 拡張のしかた
 
+1本の動画だけで使う表現なら、足さずに[自由に描く場面](free-scenes.md)で描く。くり返し使う見た目や部品になったら、ここの形で足す。
+
 いちばん大きな足し方は、スタイル（見た目と部品のひとそろい）を足すこと（0）。いまあるスタイルの中に足すなら 1 から 5。どれも「1か所に登録する」形にしてある。足したら `tests/` に例を1つ加え、`npm test` を通す。
 
 ## 0. スタイルを足す
@@ -30,7 +32,7 @@ styles/<名前>/
   scenes.py        TOKENS、CSS、render_scene（要る）。EXAMPLES（new で写す見本。あれば）
   tokens.json      canvas（width / height / fps）と font（書体の一覧）。色や大きさもここに
   <名前>.css       動き。CSS の @keyframes と calc(var(--scene-start) + N秒) だけ
-  check.py         check(q) と shape(q)（あれば。台本の点検）、quality / density / DENSE / BIG（あれば。合格の基準）
+  check.py         check(q) と shape(q)（あれば。台本の点検）、quality（あれば。止める誤り）、advice（あれば。止めない目安）、density
   DESIGN.md        見た目の決まりと、その理由
   examples/        見本（video.json、voice.lock.json、自作の画像なら assets/）
 ```
@@ -139,7 +141,8 @@ API の鍵が要る道具は、鍵を環境変数から読む。鍵をコード�
 - 動きは CSS の `@keyframes` と `animation-delay: calc(var(--scene-start) + N秒)` だけで書く。JavaScript の時計（`setTimeout`、`requestAnimationFrame`、`Date.now`）、`Math.random`、CSS の `transition` は使わない。書き出しはコマごとに時刻を飛ばすので、これらは絵がずれる。
 - 乱数は種を固定する（`seed=`）。同じ `video.json` から同じ動画が出るようにする。
 - 秒数を `video.json` に書かせない。時刻は句と語から決める。
+- 点検で止めるのは、動画が壊れるもの、読めなくなるもの、権利に関わるものだけ。数や好みで決まる目標は `advice` に入れ、止めない。
 
 ## まだないもの
 
-縦長（1080 × 1920）、全体図に戻って章ごとにチェックを付ける場面、点のくずれで切り替える場面転換、線画のアイコン、BGM。どれも上の 1 から 3 の形で足せる。
+スタイルの部品としては、縦長（1080 × 1920）、全体図に戻って章ごとにチェックを付ける場面、点のくずれで切り替える場面転換、線画のアイコン。上の 1 から 3 の形で足せる。[自由に描く場面](free-scenes.md)なら、いまでも作れる。

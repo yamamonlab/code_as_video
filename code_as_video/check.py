@@ -1,13 +1,15 @@
 """台本の点検のうち、どのスタイルにも共通の所。スタイルの点検（styles/<名前>/check.py）があれば、それも通す。
+自由に描く場面（type: free）は、スタイルの点検には渡さない。
 
   check(q)          声を録る前に、直す所を全部ならべて返す（空なら通った）
-  quality(q, seg)   合格の基準に届かない所（基準はスタイルが決める。無いスタイルでは空）
+  quality(q, seg)   配置と時刻の誤り（重なり、はみ出し、場面外の時刻）。スタイルの部品で組んだ場面だけ
+  advice(q, seg)    見本と比べた目安。届かなくても止めない
   density(q, seg)   場面ごとの (id, 要素の数, 秒, 10秒あたり)
 """
 import math
 import re
 
-from . import highlights, styles
+from . import free, highlights, styles
 from .cues import Continuation
 
 NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]{0,63}')   # ファイル名と HTML の id に使う名前
@@ -120,7 +122,15 @@ def base(q):
             for k in ('tts', 'role'):
                 if k in p and not isinstance(p[k], str):
                     errs.append(f'{sid}.phrases[{i}]: {k} は字にする')
-    return errs
+    if 'canvas' in q:
+        c = q['canvas']
+        if not all(map(free.is_free, q['scenes'])):
+            errs.append('canvas（画面の大きさ）は、全部の場面が free のときだけ変えられる')
+        elif not (isinstance(c, dict) and c.keys() <= {'width', 'height', 'fps'} and all(
+                isinstance(v, int) and not isinstance(v, bool) and (12 <= v <= 60 if k == 'fps' else 240 <= v <= 3840 and v % 2 == 0)
+                for k, v in c.items())):
+            errs.append('canvas は { "width": 1080, "height": 1920, "fps": 30 } の形にする（大きさは 240〜3840 の偶数、fps は 12〜60）')
+    return errs or free.shape(q)
 
 
 def shape(q):
@@ -132,7 +142,8 @@ def shape(q):
         st = styles.of(q)
     except ValueError as e:
         return [str(e)]
-    return st.check.shape(q) if st.check and hasattr(st.check, 'shape') else []
+    q = free.styled(q)[0]
+    return st.check.shape(q) if q['scenes'] and st.check and hasattr(st.check, 'shape') else []
 
 
 def trial(q, render_scene):
@@ -155,6 +166,9 @@ def check(q):
         st = styles.of(q)
     except ValueError as e:
         return [str(e)]
+    q = free.styled(q)[0]
+    if not q['scenes']:
+        return []
     if st.check and hasattr(st.check, 'check'):
         return st.check.check(q)
     return trial(q, st.render_scene)
@@ -162,23 +176,25 @@ def check(q):
 
 def quality(q, seg=None):
     st = styles.of(q)
+    q, seg = free.styled(q, seg)
     if any(hasattr(sc, 'highlights') for sc in q['scenes']):
         errors = highlights.issues(q, seg or estimate_segments(q))
         if errors:
             return errors
-    return st.check.quality(q, seg) if st.check and hasattr(st.check, 'quality') else []
+    return st.check.quality(q, seg) if q['scenes'] and st.check and hasattr(st.check, 'quality') else []
+
+
+def advice(q, seg=None):
+    st = styles.of(q)
+    q, seg = free.styled(q, seg)
+    return st.check.advice(q, seg) if q['scenes'] and st.check and hasattr(st.check, 'advice') else []
 
 
 def density(q, seg=None):
     st = styles.of(q)
-    return st.check.density(q, seg) if st.check and hasattr(st.check, 'density') else []
+    q, seg = free.styled(q, seg)
+    return st.check.density(q, seg) if q['scenes'] and st.check and hasattr(st.check, 'density') else []
 
 
 def has_quality(q):
     return callable(getattr(styles.of(q).check, 'quality', None))
-
-
-def gates(q):
-    """(10秒あたりの目安, 濃い場面の目安)。スタイルに基準が無ければ None。"""
-    st = styles.of(q)
-    return (getattr(st.check, 'DENSE', None), getattr(st.check, 'BIG', None)) if st.check else (None, None)

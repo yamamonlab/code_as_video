@@ -27,7 +27,7 @@ def quiet(f, *a):
 
 class Styles(unittest.TestCase):
     def test_both_styles_are_found(self):
-        self.assertEqual(styles.available()[:2], ['fuda', 'rakugaki'])
+        self.assertEqual(styles.available()[:3], ['free', 'fuda', 'rakugaki'])
         for name in ('rakugaki', 'fuda'):
             st = styles.load(name)
             self.assertTrue(st.css.is_file(), name)
@@ -66,7 +66,7 @@ class Styles(unittest.TestCase):
                 q = {'slug': 'x', 'title': 'x', 'style': 'plain', 'scenes': [{'id': 's01', 'phrases': [{'text': 'あ'}]}]}
                 self.assertEqual(check.check(q), [])
                 self.assertEqual(check.quality(q), [])
-                self.assertEqual(check.gates(q), (None, None))
+                self.assertEqual(check.advice(q), [])
                 q['scenes'][0]['boom'] = True
                 self.assertIn('組み立てられない', '\n'.join(check.check(q)))
             finally:
@@ -144,7 +144,7 @@ class Fuda(unittest.TestCase):
 
     def test_layout_gate_without_density(self):
         self.assertTrue(check.has_quality(self.q()))
-        self.assertEqual(check.gates(self.q()), (None, None))
+        self.assertEqual(check.advice(self.q()), [])
 
 
 class Assets(unittest.TestCase):

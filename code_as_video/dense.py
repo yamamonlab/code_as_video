@@ -86,7 +86,8 @@ def _fits(pages):
         scene = tables.project(page)
         scene.update(id=f"page_{page['page']}", phrases=page['phrases'])
         scenes.append(scene)
-    return all(not check.quality(dict(style=name, scenes=scenes)) for name in ('rakugaki', 'fuda'))
+    docs = [dict(style=name, scenes=scenes) for name in ('rakugaki', 'fuda')]
+    return all(not check.quality(doc) + check.advice(doc) for doc in docs)
 
 
 def split(sc, indices, check_fit):

@@ -1,7 +1,7 @@
 """声を録る前に人が読む台本（script.md）を書く。"""
 from html import escape
 
-from . import assets, connections
+from . import assets, connections, free
 
 
 def _graph_rows(sc, table):
@@ -61,8 +61,10 @@ def write(q, path):
                 line += f'<br>（読み：{p["tts"]}）'
             lines.append(line.replace('|', r'\|').replace('\n', '<br>'))
         said = '<br>'.join(lines) or '図の続き（読み上げなし）'
-        kind = sc.get('type') or q.get('style', 'graph')
-        if kind == 'process':
+        kind = 'free' if free.is_free(sc) else sc.get('type') or q.get('style', 'graph')
+        if kind == 'free':
+            shown = sc['shows'].replace('|', r'\|').replace('\n', '<br>')
+        elif kind == 'process':
             shown = '<br>'.join(' → '.join(f'{part["label"]}（{part["detail"]}）' for part in (step['action'], step['result']))
                                 for step in sc['steps']).replace('|', r'\|')
         elif kind == 'quote' and 'author' in sc:

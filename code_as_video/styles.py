@@ -8,7 +8,8 @@
 
 あれば使うもの:
 
-    check.py      check(q) -> [直す所]、quality(q, seg) -> [基準に届かない所]、density(q, seg)、DENSE、BIG
+    check.py      check(q) -> [直す所]、quality(q, seg) -> [止める誤り]、
+                  advice(q, seg) -> [止めない目安]、density(q, seg)
     EXAMPLES      scenes.py の dict。new --like で写す見本 {"型の名前": "examples/ の下のフォルダ名"}
 
 探す場所は、リポジトリの styles/ と、環境変数 CODE_AS_VIDEO_STYLES に書いたフォルダ（: 区切り）。
