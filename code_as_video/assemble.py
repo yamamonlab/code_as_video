@@ -77,6 +77,10 @@ def assemble(quote, build_dir, font_dir=FONT_DIR, draft=False, *, recording_dir=
     shutil.rmtree(video / 'cav', ignore_errors=True)
     c = {**TOKENS['canvas'], **quote.get('canvas', {})}
     drawn = any(map(free.is_free, quote['scenes']))
+    if drawn:   # どのスタイルと混ぜても、自由な場面では同じ書体が使える
+        have = {f['family'] for f in TOKENS['font'].values()}
+        more = {f'free_{k}': f for k, f in styles.load('free').tokens['font'].items() if f['family'] not in have}
+        TOKENS = dict(TOKENS, font={**TOKENS['font'], **more})
     t, parts, audio, timing = 0.0, [], [], []
     for i, sc in enumerate(quote['scenes']):
         s = segs[sc['id']]

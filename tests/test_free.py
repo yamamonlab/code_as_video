@@ -2,7 +2,9 @@
 import contextlib
 import io
 import json
+import os
 import re
+import shutil
 import sys
 import tempfile
 import unittest
@@ -11,7 +13,7 @@ from array import array
 from pathlib import Path
 from unittest.mock import patch
 
-from code_as_video import ROOT, assemble, assets, check, cli, free, look, render, review, sound, story, tts, voice
+from code_as_video import ROOT, assemble, assets, check, cli, free, look, render, review, sound, story, styles, tts, voice
 from .test_engine import load, quiet
 
 EXAMPLES = ROOT / 'styles/free/examples'
@@ -124,6 +126,25 @@ class Files(Project):
         self.assertEqual(assets.problems(script(), self.proj)[0], [])
         self.assertIn('ねこ', assets.credits(script(), self.proj))
 
+    def test_materials_are_found_wherever_they_are_used(self):
+        self.write('scenes/s01.html', '<link rel="stylesheet" href="./scenes/look.css">')
+        self.write('scenes/look.css', 'p { background: url(../assets/cat.png) }')
+        self.write('assets/cat.png', 'x')
+        self.assertIn('assets/cat.png', '\n'.join(assets.problems(script(), self.proj)[0]))
+        self.assertEqual(free.problems(script(), self.proj), [])
+        self.write('scenes/cat.png', 'x')   # 絵のコードの所に素材を置くと、出所の確認をすり抜ける
+        self.write('scenes/.DS_Store', 'x')
+        self.assertRegex('\n'.join(free.problems(script(), self.proj)), r'^scenes/cat\.png: .*assets\.json に書く$')
+
+    def test_mistakes_do_not_become_tracebacks(self):
+        for image in ({'src': ''}, {'asset': ''}, {'src': 3}, {}):
+            self.assertIn('images', '\n'.join(check.check(script(images={'logo': image}))), image)
+        (self.proj / 'scenes/s01.html').write_bytes('<p>字</p>'.encode('cp932'))
+        self.write('video.json', script())
+        rc, log = quiet(cli.main, ['check', str(self.proj)])
+        self.assertEqual(rc, 1)
+        self.assertIn('scenes/s01.html: 文字コードを UTF-8 にする', log)
+
     def test_a_sound_cannot_be_used_as_a_picture(self):
         self.write('scenes/s01.html', '<p></p>')
         self.write('assets/a.mp3', 'x')
@@ -163,6 +184,18 @@ class Build(Project):
         self.build(q)
         self.assertEqual([p.name for p in (video / 'cav').iterdir()], ['s01-1.js'])
 
+    def test_every_font_works_in_any_style(self):
+        """スタイルの動画に混ぜた自由な場面でも、docs にある書体が使える。"""
+        self.write('scenes/s99.html', '<p></p>')
+        want = {f['family'] for f in styles.load('free').tokens['font'].values()}
+        for name, like in (('rakugaki', 'dns-no-shikumi'), ('fuda', 'asset-demo')):
+            q = load(ROOT / f'styles/{name}/examples/{like}/video.json')
+            q['scenes'] = [q['scenes'][0], script(id='s99')['scenes'][0]]
+            video, fonts = self.build(q)
+            css = (video / 'fonts.css').read_text(encoding='utf-8')
+            self.assertEqual([f for f in want if f not in css], [], name)
+            self.assertLessEqual(want, {f['family'] for f in fonts.call_args.args[3]['font'].values()})
+
     def test_styles_without_free_scenes_do_not_change(self):
         q = {'slug': 'demo', 'title': '例', 'scenes': [load(ROOT / 'styles/rakugaki/examples/dns-no-shikumi/video.json')['scenes'][0]]}
         video, _ = self.build(q)
@@ -178,6 +211,7 @@ class Sound(Project):
         self.assertIn('id="cav_bed"', (video / 'index.html').read_text(encoding='utf-8'))
         with wave.open(str(video / 'audio/bed.wav')) as w:
             self.assertEqual((w.getnchannels(), w.getframerate()), (2, sound.RATE))
+        self.assertFalse((self.proj / '__pycache__').exists())
         (self.proj / 'sound.py').unlink()
         video, _ = self.build(script())
         self.assertNotIn('cav_bed', (video / 'index.html').read_text(encoding='utf-8'))
@@ -209,6 +243,32 @@ class Sound(Project):
         self.write('sound.py', 'x = 1\n')
         with self.assertRaisesRegex(ValueError, 'def sound'):
             sound.make(self.proj, self.proj, {'total': 1, 'slides': []}, {'slides': []})
+
+    def test_mistakes_are_named(self):
+        film = sound.Film({'total': 3, 'slides': [{'id': 's01', 'start': 0}]},
+                          {'slides': [{'id': 's01', 'slide_duration': 3, 'phrases': [{'text': '丸が、右へ動きます。', 'offset': .4, 'duration': 2.2}]}]})
+        for ask, word in [(lambda: film.at('s09'), '場面 s09 がない'), (lambda: film.start('s09'), 's09'), (lambda: film.end('s09'), 's09'),
+                          (lambda: film.at('s01', 4), '句の番号 4'), (lambda: film.at('s01', 0, '左'), '「左」')]:
+            with self.assertRaisesRegex(ValueError, word):
+                ask()
+        self.assertEqual(film.at('s01', -1), film.at('s01', 0))
+
+    @unittest.skipUnless(shutil.which('ffmpeg'), 'ffmpeg がない')
+    def test_music_from_a_file(self):
+        with wave.open(str(self.proj / 'a.wav'), 'wb') as w:
+            w.setparams((2, 2, sound.RATE, 0, 'NONE', 'not compressed'))
+            w.writeframes(array('h', [16384] * 2 * sound.RATE).tobytes())
+        self.write('b.wav', 'x')
+        bed = sound.Bed(2, self.proj, {n: {'kind': 'sound', 'file': f'{n}.wav'} for n in 'ab'})
+        bed.file(5, 'a')        # 動画が終わったあと
+        self.assertFalse(bed.used)
+        bed.file(.5, 'a', volume=1, fade=.2)
+        level = [round(bed.left[int(t * sound.RATE)], 2) for t in (.4, 1, 1.4, 1.6)]
+        self.assertEqual((level[0], level[1], level[3]), (0, .5, 0))
+        self.assertLess(0, level[2])
+        self.assertLess(level[2], .3)
+        with self.assertRaisesRegex(ValueError, '「b」.*を読めない'):
+            bed.file(0, 'b')
 
 
 def text(s, x, y, w, h, order=5, **k):
@@ -272,8 +332,22 @@ class Look(unittest.TestCase):
                         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
                             self.assertEqual(look.look(script(), build), broken)
                         self.assertEqual('NG' in out.getvalue(), broken)
+                with patch.object(look, '_run', return_value={'frames': [], 'errors': ['終わらない'], 'outside': [], 'changed': [], 'stopped': True}):
+                    self.assertTrue(quiet(lambda: look.look(script(), build))[0])
                 with self.assertRaisesRegex(ValueError, '--at'):
                     look.look(script(), build, ['s09:1'])
+
+    @unittest.skipUnless(shutil.which('node'), 'node がない')
+    def test_gives_up_instead_of_waiting_forever(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            chrome = Path(tmp) / 'chrome'   # 起動の知らせを出さないブラウザ
+            chrome.write_text('#!/bin/sh\necho $$ > "$0.pid"\nexec sleep 60\n')
+            chrome.chmod(0o755)
+            job = {'browser': str(chrome), 'dir': tmp, 'out': tmp, 'width': 10, 'height': 10, 'scenes': [], 'shots': []}
+            with patch.object(look, 'LIMIT', 2), self.assertRaisesRegex(look.NoBrowser, '2 秒たっても終わらない'):
+                look._run(job)
+            with self.assertRaises(ProcessLookupError):
+                os.kill(int(Path(f'{chrome}.pid').read_text()), 0)
 
 
 class Render(unittest.TestCase):
@@ -285,6 +359,24 @@ class Render(unittest.TestCase):
             quiet(lambda: render._run([sys.executable, '-c', 'print("[Browser:PAGEERROR] x is not defined")']))
         with self.assertRaises(render.subprocess.CalledProcessError):
             quiet(lambda: render._run([sys.executable, '-c', 'raise SystemExit(3)']))
+
+    def test_a_failed_render_keeps_the_last_good_video(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / 'demo.mp4'
+            out.write_text('前の動画')
+
+            def run(cmd, fail, **_):
+                Path(cmd[-1]).write_text('新しい動画')
+                if fail:
+                    raise ValueError('途中で止まった')
+
+            with patch.object(render, '_cli', return_value=['hyperframes']), patch.object(render.shutil, 'which', return_value='ffmpeg'):
+                with patch.object(render, '_run', side_effect=lambda cmd, **k: run(cmd, True)), self.assertRaises(ValueError):
+                    render.render(tmp, out, lint=False)
+                self.assertEqual(([p.name for p in Path(tmp).iterdir()], out.read_text()), (['demo.mp4'], '前の動画'))
+                with patch.object(render, '_run', side_effect=lambda cmd, **k: run(cmd, False)):
+                    render.render(tmp, out, lint=False)
+                self.assertEqual(([p.name for p in Path(tmp).iterdir()], out.read_text()), (['demo.mp4'], '新しい動画'))
 
 
 if __name__ == '__main__':

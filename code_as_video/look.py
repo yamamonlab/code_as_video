@@ -10,12 +10,15 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 STEP = .5          # 見渡すときの刻み（秒）
 KEEP = 1.0         # これより短い重なりやはみ出し（通りすぎる途中など）は言わない
 STILL = 4.0        # これより長く絵が変わらなければ知らせる
 SMALL = 24         # 画面の短い辺が 1080 のときの、小さすぎる字（px）
+SLOW = 60          # 1コマがこれより長くかかれば（秒）、描く関数が終わっていないとみる
+LIMIT = 300        # 画面を見る命令を待つ上限（秒）。コマの数だけ延ばす
 HERE = Path(__file__).resolve().parent
 
 
@@ -147,10 +150,20 @@ def _run(job):
     node = shutil.which('node')
     if not node:
         raise NoBrowser('node がない（22 以上）')
-    r = subprocess.run([node, str(HERE / 'look.mjs')], input=json.dumps(job), capture_output=True, text=True, timeout=900)
-    if r.returncode or not r.stdout:
-        raise NoBrowser('画面を開けない: ' + (r.stderr.strip()[-600:] or f'終了コード {r.returncode}'))
-    return json.loads(r.stdout)
+    with tempfile.TemporaryDirectory(prefix='cav-look-', ignore_cleanup_errors=True) as profile:
+        p = subprocess.Popen([node, str(HERE / 'look.mjs')], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                             text=True, encoding='utf-8')
+        try:
+            out, err = p.communicate(json.dumps(dict(job, profile=profile, slow=SLOW)), timeout=LIMIT + 5 * len(job['shots']))
+        except subprocess.TimeoutExpired as e:
+            raise NoBrowser(f'画面を見る命令が {e.timeout:.0f} 秒たっても終わらない') from None
+        finally:
+            if p.poll() is None:   # 途中でやめるときは、look.mjs がブラウザも終わらせる
+                p.terminate()
+                p.communicate()
+    if p.returncode or not out:
+        raise NoBrowser('画面を開けない: ' + (err.strip()[-600:] or f'終了コード {p.returncode}'))
+    return json.loads(out)
 
 
 def _points(at, slides):
@@ -205,6 +218,8 @@ def look(q, build, at=()):
             for sid in dict.fromkeys(shots[i]['scene'] for i in sorted(got['changed']))]
     for b in bad:
         print('NG  ' + b, file=sys.stderr)
+    if got.get('stopped'):
+        return True
     if at:
         for s, f in zip(shots, got['frames']):
             print(f'OK  {out / s["file"]}')

@@ -15,6 +15,7 @@
 (() => {
   const scenes = [];
   let last = 0;
+  const WAIT = 40;   // 秒。HyperFrames が待つ上限（45 秒）より短くする
   const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 
   function draw(s) {
@@ -26,6 +27,18 @@
   function seek(time) {
     last = time;
     scenes.forEach(draw);
+  }
+
+  /** 読み込みが済むまで、書き出しを待たせる。
+   * HyperFrames は、data-composition-id のある要素に絵の準備ができるまで、最初のコマを撮らない。待つあいだだけ、その要素を置く。 */
+  function hold(id, work) {
+    const mark = document.createElement('i');
+    mark.dataset.compositionId = `${id}_loading`;
+    mark.hidden = true;
+    document.body.append(mark);
+    let timer;
+    const late = new Promise((_, ng) => { timer = setTimeout(() => ng(new Error(`${id}: 読み込みが ${WAIT} 秒たっても終わらない`)), WAIT * 1000); });
+    return Promise.race([work, late]).finally(() => { clearTimeout(timer); mark.remove(); });
   }
 
   /** setup は1回だけ呼ばれ、描く関数を返す。module の中では cav.scene('s02', setup) と id を書く。 */
@@ -55,7 +68,7 @@
     scenes.push(s);
     const done = paint => { s.paint = paint; draw(s); };
     const made = setup(kit);
-    if (made?.then) cav.ready = Promise.all([cav.ready, made.then(done)]); else done(made);
+    if (made?.then) cav.ready = Promise.all([cav.ready, hold(d.id, made).then(done)]); else done(made);
   }
 
   window.cav = { scene, seek, ready: Promise.resolve() };

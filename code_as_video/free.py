@@ -23,7 +23,8 @@ from .cues import seconds
 KEYS = {'id', 'type', 'headline', 'shows', 'phrases', 'file', 'cues', 'images'}
 FILE = re.compile(r'scenes/[A-Za-z0-9][A-Za-z0-9_-]{0,63}\.html')
 NAME = re.compile(r'[A-Za-z][A-Za-z0-9_-]{0,63}')
-USED = re.compile(r'(?<![A-Za-z0-9_./-])(?:\./)?(assets/[A-Za-z0-9._/-]+)')
+USED = re.compile(r'(?<![A-Za-z0-9_./-])(?:\.{1,2}/)*(assets/[A-Za-z0-9._/-]+)')   # scenes/*.js からは ../assets/ と書く
+TEXTS = ('.html', '.js', '.mjs', '.css', '.svg', '.json', '.glsl')   # scenes/ に置けるもの。素材は assets/ に置き、出所を書く
 # 読み込みとして効く所だけを見る（出典として書いた URL の字や、SVG の xmlns は止めない）
 OUTSIDE = re.compile(r'''(?:\b(?:src|href|poster|data)\s*=\s*["']?|url\(\s*["']?|\bfrom\s*["']|\bimport\s*\(?\s*["']|@import\s+["']|'''
                      r'''\b(?:fetch|importScripts|Worker|WebSocket|EventSource)\s*\(\s*["'`])\s*((?:https?:|wss?:)?//[^\s"'`)>]+)''', re.I)
@@ -71,7 +72,7 @@ def shape(q):
                 errs.append(f'{sid}.cues.{name}: 英数字の名前に、[句の番号, "語", ずらす秒] か秒の数を書く')
             else:
                 _at(errs, f'{sid}.cues.{name}', spec, sc['phrases'])
-        if not (isinstance(images, dict) and all(NAME.fullmatch(k) and isinstance(v, dict) and v.keys() & {'asset', 'src'}
+        if not (isinstance(images, dict) and all(NAME.fullmatch(k) and isinstance(v, dict) and any(isinstance(v.get(x), str) and v[x] for x in ('asset', 'src'))
                                                  for k, v in images.items())):
             errs.append(f'{sid}: images は {{ "名前": {{ "asset": "assets.json の名前" }} }} にする')
     return errs
@@ -81,15 +82,19 @@ def sources(q, proj):
     """自由な場面と音が使う、人が書いたファイル（scenes/ の下と sound.py）。"""
     proj, out = Path(proj), []
     if any(map(is_free, q['scenes'])):
-        out += [p for p in sorted((proj / 'scenes').rglob('*')) if p.is_file() and p.suffix in ('.html', '.js', '.mjs', '.css', '.svg', '.json')]
+        out += [p for p in sorted((proj / 'scenes').rglob('*')) if p.is_file() and p.suffix in TEXTS]
     if (proj / 'sound.py').is_file():
         out.append(proj / 'sound.py')
     return out
 
 
+def _read(p):
+    return p.read_text(encoding='utf-8', errors='replace')   # UTF-8 でない字は problems が知らせる
+
+
 def text_of(q, proj):
     """画面に出る字をもれなく含む文（書体を使う字だけに絞るため）。"""
-    return ''.join(p.read_text(encoding='utf-8') for p in sources(q, proj) if p.suffix != '.py')
+    return ''.join(_read(p) for p in sources(q, proj) if p.suffix != '.py')
 
 
 def used_assets(q, proj, manifest):
@@ -97,7 +102,7 @@ def used_assets(q, proj, manifest):
     names, unknown = set(), []
     by_file = {a.get('file'): n for n, a in manifest.items() if isinstance(a, dict)}
     for p in sources(q, proj):
-        text = p.read_text(encoding='utf-8')
+        text = _read(p)
         for f in USED.findall(text):
             if f in by_file:
                 names.add(by_file[f])
@@ -115,15 +120,24 @@ def problems(q, proj):
         p = proj / path_of(sc)
         if not p.is_file():
             errs.append(f'{sc["id"]}: 絵のファイル {path_of(sc)} がまだ無い（書き方は docs/free-scenes.md）')
-        elif WHOLE.search(p.read_text(encoding='utf-8')):
+        elif WHOLE.search(_read(p)):
             errs.append(f'{sc["id"]}: {path_of(sc)} は場面の中身だけを書く（html / head / body / section は土台が付ける）')
         else:
-            for name in re.findall(r'\{\{image:([^}]*)\}\}', p.read_text(encoding='utf-8')):
+            for name in re.findall(r'\{\{image:([^}]*)\}\}', _read(p)):
                 if name not in sc.get('images', {}):
                     errs.append(f'{sc["id"]}: {{{{image:{name}}}}} が、台本の images に無い')
+    if any(map(is_free, q['scenes'])):
+        for p in sorted((proj / 'scenes').rglob('*')):
+            if p.is_file() and p.suffix not in TEXTS and not p.name.startswith('.'):
+                errs.append(f'{p.relative_to(proj).as_posix()}: scenes/ に置くのは絵のコードだけ（{" ".join(TEXTS)}）。画像や音などの素材は assets/ に置き、出所を assets.json に書く')
     for p in sources(q, proj):
+        try:
+            text = p.read_text(encoding='utf-8')
+        except UnicodeDecodeError:
+            errs.append(f'{p.relative_to(proj).as_posix()}: 文字コードを UTF-8 にする')
+            continue
         if p.suffix != '.py':
-            for url in OUTSIDE.findall(p.read_text(encoding='utf-8')):
+            for url in OUTSIDE.findall(text):
                 errs.append(f'{p.relative_to(proj).as_posix()}: 外から読み込んでいる（{url[:80]}）。書き出すたびに絵が変わらないよう、'
                             'ファイルを assets/ に置き、出所を assets.json に書く')
     return errs

@@ -1,11 +1,14 @@
 """明示実行用。両スタイルで new → all → MP4 と確認用のコマまでを通す。"""
+import contextlib
+import io
 import json
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
-from code_as_video import cli
+from code_as_video import cli, look
 
 
 class RenderSmoke(unittest.TestCase):
@@ -63,9 +66,10 @@ class RenderSmoke(unittest.TestCase):
             q['canvas'] = {'width': 540, 'height': 960}
             q['scenes'] = [dict(q['scenes'][0], id=sid, phrases=[{'text': '左から、右へ。'}]) for sid in ('s01', 's02', 's03')]
             script.write_text(json.dumps(q, ensure_ascii=False), encoding='utf-8')
-            for sid in ('s01', 's02'):   # 同じ名前の変数を、2つの場面で使う
+            # 同じ名前の変数を2つの場面で使う。s01 は読み込みに時間がかかる（済む前に撮り始めると、始めが白くなる）
+            for sid, wait in (('s01', 'await new Promise(ok => setTimeout(ok, 4000));'), ('s02', '')):
                 (project / f'scenes/{sid}.html').write_text(
-                    '<canvas width="540" height="960"></canvas>\n<script>\nconst from = 0;\ncav.scene(({ root, W, H, at, ease }) => {\n'
+                    '<canvas width="540" height="960"></canvas>\n<script>\nconst from = 0;\ncav.scene(' + 'async ' * bool(wait) + f'({{ root, W, H, at, ease }}) => {{ {wait}\n'
                     "  const g = root.querySelector('canvas').getContext('2d'), go = at(0, '右');\n"
                     "  return t => { g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.fillStyle = '#000'; g.fillRect(from + W / 2 * ease(t, go - .1, go), 0, W / 2, H); };\n"
                     '});\n</script>\n', encoding='utf-8')
@@ -85,6 +89,33 @@ class RenderSmoke(unittest.TestCase):
                     self.assertGreater(raw[1 - dark], 190, (s['id'], t, list(raw)))
             loud = subprocess.run(['ffmpeg', '-i', str(build / 'free.mp4'), '-af', 'volumedetect', '-f', 'null', '-'], capture_output=True, text=True).stderr
             self.assertGreater(float(loud.split('max_volume:')[1].split()[0]), -40)
+
+    def test_look(self):
+        """画面を測る命令を、本物のブラウザで動かす（all の中では、動かなくても注意を出して先へ進む）。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp) / 'free'
+            self.assertEqual(cli.main(['new', str(project), '--style', 'free']), 0)
+            script, page = project / 'video.json', project / 'scenes/s01.html'
+            q = json.loads(script.read_text(encoding='utf-8'))
+            q['scenes'] = [dict(q['scenes'][0], id='s01', phrases=[{'text': '左から、右へ。'}])]
+            script.write_text(json.dumps(q, ensure_ascii=False), encoding='utf-8')
+            base = "const g = root.querySelector('canvas').getContext('2d'); return t => { g.clearRect(0, 0, W, H); g.fillRect(t * 100, 0, 50, 50); "
+            for body, rc, said in [
+                    ("g.font = '60px sans-serif'; g.fillText('はみ出す字', W - 100, 500); }", 0, '「はみ出す字」が画面の端で切れている'),
+                    ('g.fillRect(0, 200, W * Math.random(), 50); }', 1, '描き直すと絵が変わる'),
+                    ('nothing(); }', 1, 'nothing is not defined'),
+                    ('while (t > .9); }', 1, 's01 1秒の絵が、5 秒たっても終わらない')]:
+                with self.subTest(body=body):
+                    page.write_text(f'<canvas width="1920" height="1080"></canvas>\n<script>cav.scene(({{ root, W, H }}) => {{ {base}{body} }});</script>\n', encoding='utf-8')
+                    self.assertEqual(cli.main(['voice', str(project), '--tts', 'silent']), 0)
+                    self.assertEqual(cli.main(['build', str(project)]), 0)
+                    log = io.StringIO()
+                    with patch.object(look, 'SLOW', 5), contextlib.redirect_stdout(log), contextlib.redirect_stderr(log):
+                        self.assertEqual(cli.main(['look', str(project)]), rc, log.getvalue())
+                    self.assertIn(said, log.getvalue())
+                    if not rc:
+                        self.assertEqual([f['kind'] for f in json.loads((project / 'build/look/report.json').read_text(encoding='utf-8'))], ['cut'])
+                        self.assertGreater((project / 'build/look/sheet.png').stat().st_size, 0)
 
     def test_quote_and_relations(self):
         self._render_shared('relations', ['promise', 'sync'])

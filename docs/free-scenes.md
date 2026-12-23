@@ -79,17 +79,21 @@ cav.scene(({ root, W, H, at, ease }) => {
 | `ease(t, a, b)`、`clamp(x)` | a から b のあいだに 0 から 1 へなめらかに進む値、0〜1 に収めた値 |
 | `rnd(n)` | 決まった乱数。同じ n なら、いつも同じ値 |
 
-`<script type="module">` の中では `cav.scene('s02', …)` と場面の id を書く。読み込みを待つ `async` の関数も渡せる。
+`<script type="module">` の中では `cav.scene('s02', …)` と場面の id を書く。
+
+画像やデータの読み込みを待つ `async` の関数も渡せる。済むまで、書き出しは最初のコマを撮らずに待つ。40 秒たっても終わらなければ誤りとして止まる。
+
+`<script>` の中で作った名前は、その `<script>` の中だけで使える。ほかの `<script>` や場面と分け合うものは、`scenes/*.js` に置いて `<script src="./scenes/pen.js"></script>` で読む。
 
 ## 守ること
 
 書き出しが壊れるものだけを、`check`、`look`、`render` が止める。
 
 - **絵は t だけから決める。** 書き出しは、コマごとに時刻を飛ばして描く。`Date.now`、`Math.random`、`setTimeout`、`requestAnimationFrame` のくり返し、CSS の `transition`、前のコマに足していく描き方は、描くたびに絵が変わる。粒子や物理の動きは、t の式で書くか、`cav.scene` の始めに全コマ分を計算しておく。
-- **外から読み込まない。** ライブラリ、書体、画像は `assets/` に置き、`assets.json` に出所と条件を書く。
+- **外から読み込まない。** ライブラリ、書体、画像は `assets/` に置き、`assets.json` に出所と条件を書く。`scenes/` に置けるのは、自分で書いた絵のコード（`.html`、`.js`、`.mjs`、`.css`、`.svg`、`.json`、`.glsl`）だけ。
 - **場面の中身だけを書く。** `html`、`head`、`body`、`section` は土台が付ける。id は動画全体で1つなので、`{{ID}}-title` のように場面の id を付ける。
 
-書体は `Excalifont`、`Xiaolai`（手書き）、`Shippori Mincho`（明朝）、`Zen Kaku Gothic New`（太いゴシック）がそのまま使える。`video.json` と `scenes/` の中の字だけを取り出して入れるので、プログラムで作る字があれば、どこかに書いておく。
+書体は `Excalifont`、`Xiaolai`（手書き）、`Shippori Mincho`（明朝）、`Zen Kaku Gothic New`（太いゴシック）が、どのスタイルと混ぜてもそのまま使える。`video.json` と `scenes/` の中の字だけを取り出して入れるので、プログラムで作る字があれば、どこかに書いておく。
 
 Canvas で画面いっぱいの重ね塗りをするときは、`getContext('2d', { willReadFrequently: true })` にすると、GPU の無い機械では何倍も速くなる。紙の質感などを先に描いておく `OffscreenCanvas` にも同じ指定を付ける。
 

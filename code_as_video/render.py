@@ -48,6 +48,10 @@ def render(build_dir, out, lint=True):
     if lint:
         subprocess.check_call([*_cli(), 'lint'], cwd=video, env=env)
     # 並列キャプチャの区切りで、別の時刻の字幕や札が数フレーム混じるのを防ぐ。
-    out.unlink(missing_ok=True)
-    _run([*_cli(), 'render', '--workers', '1', '-o', str(out)], cwd=video, env=env)
+    part = out.with_name(f'{out.stem}.part{out.suffix}')   # 書き出せたときだけ、前の動画と入れ替える
+    try:
+        _run([*_cli(), 'render', '--workers', '1', '-o', str(part)], cwd=video, env=env)
+        part.replace(out)
+    finally:
+        part.unlink(missing_ok=True)
     return out

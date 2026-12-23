@@ -16,6 +16,7 @@ import operator
 import random
 import struct
 import subprocess
+import sys
 import wave
 from array import array
 from functools import lru_cache
@@ -39,14 +40,25 @@ class Film:
         self.scenes = list(self._start)
 
     def start(self, sid):
+        self._phrases(sid)
         return self._start[sid]
 
     def end(self, sid):
-        return self._start[sid] + self._slides[sid]['slide_duration']
+        return self.start(sid) + self._slides[sid]['slide_duration']
 
     def at(self, sid, phrase=0, word=None, shift=0):
         """場面 sid の phrase 番目の句で word を言う時刻（'$' は句の終わり）。"""
-        return self._start[sid] + seconds([phrase, word, shift], self._slides[sid]['phrases'])
+        ph = self._phrases(sid)
+        if not -len(ph) <= phrase < len(ph):
+            raise ValueError(f'sound.py: {sid} に句の番号 {phrase} がない（句は {len(ph)} 個）')
+        if word not in (None, '$') and word not in ph[phrase]['text']:
+            raise ValueError(f'sound.py: {sid} の語「{word}」が句「{ph[phrase]["text"]}」にない')
+        return self._start[sid] + seconds([phrase, word, shift], ph)
+
+    def _phrases(self, sid):
+        if sid not in self._slides:
+            raise ValueError(f'sound.py: 場面 {sid} がない（場面は {" / ".join(self.scenes)}）')
+        return self._slides[sid]['phrases']
 
 
 @lru_cache(maxsize=512)
@@ -118,13 +130,19 @@ class Bed:
         if not path.is_file():
             raise FileNotFoundError(f'音「{name}」のファイル {a["file"]} がまだ無い')
         length = min(length or self.n / RATE, self.n / RATE - t)
-        raw = subprocess.check_output(['ffmpeg', '-v', 'error', '-ss', str(start), '-t', str(length), '-i', str(path),
-                                       '-f', 'f32le', '-ac', '2', '-ar', str(RATE), '-'])
+        if length <= 0:   # 動画が終わったあと
+            return
+        got = subprocess.run(['ffmpeg', '-v', 'error', '-ss', str(start), '-t', str(length), '-i', str(path),
+                              '-f', 'f32le', '-ac', '2', '-ar', str(RATE), '-'], capture_output=True)
+        if got.returncode or not got.stdout:
+            raise ValueError(f'音「{name}」（{a["file"]}）を読めない: {got.stderr.decode(errors="replace").strip()[-300:] or "音が入っていない"}')
         x = array('f')
-        x.frombytes(raw)
+        x.frombytes(got.stdout)
         f, m = max(1, int(fade * RATE)), len(x) // 2
         for side, own in ((0, -1), (1, 1)):
-            y = array('f', [v * min(1, (m - i) / f) for i, v in enumerate(x[side::2])])
+            y = x[side::2]
+            for i in range(max(0, m - f), m):   # 終わりを消えるように下げる
+                y[i] *= (m - i) / f
             self.put(t, y, volume * min(1, 1 + pan * own), own)
 
 
@@ -182,7 +200,11 @@ def make(proj, video, timing, seg):
         return None
     spec = importlib.util.spec_from_file_location('cav_sound', src)
     mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
+    keep, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # 動画のフォルダに __pycache__ を作らない
+    try:
+        spec.loader.exec_module(mod)
+    finally:
+        sys.dont_write_bytecode = keep
     if not callable(getattr(mod, 'sound', None)):
         raise ValueError('sound.py に def sound(bed, film) を書く')
     manifest = Path(proj) / 'assets.json'
