@@ -1,7 +1,7 @@
 """共通台本を読み、読み上げ順を確定してから各スタイルに配置を任せる。"""
 from copy import deepcopy
 
-from . import check, highlights, pages, relations, styles, tables
+from . import check, free, highlights, pages, relations, styles, tables
 from .cues import Continuation
 
 FORMAT = 'story-v1'
@@ -101,13 +101,15 @@ def _scene(sc, index):
     path = f'scenes[{index}]'
     if not isinstance(sc, dict):
         raise ValueError(f'{path}: 場面は {{ }} にする')
+    if free.is_free(sc):   # 絵は scenes/ のファイルが描く。形は check.base が確かめる
+        return dict(sc)
     _text(sc, path, 'headline', 18)
     if sc.get('type') == 'quote':
         return _quote(sc, path)
     if sc.get('type') == 'graph':
         return _graph(sc, path)
     if sc.get('type') != 'process':
-        raise ValueError(f'{path}.type: process / quote / graph を指定する')
+        raise ValueError(f'{path}.type: process / quote / graph / free を指定する')
     _fields(sc, path, 'id type headline steps')
     steps = sc.get('steps')
     if not isinstance(steps, list) or not 2 <= len(steps) <= 4:
@@ -149,6 +151,9 @@ def project(story, name):
     q = {k: v for k, v in story.items() if k not in ('format', 'scenes')}
     q.update(style=st.name, scenes=[])
     for sc in story['scenes']:
+        if free.is_free(sc):   # 自由に描いた場面は、どのスタイルでも同じ絵を使う
+            q['scenes'].append(deepcopy(sc))
+            continue
         kind = 'table' if isinstance(sc, tables.Table) else sc['type']
         layout = getattr(st.scenes, 'layout_' + kind, None)
         if not callable(layout):

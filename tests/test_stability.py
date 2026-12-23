@@ -16,10 +16,10 @@ class Production(unittest.TestCase):
     def test_render_uses_one_continuous_capture(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(render, '_cli', return_value=['hf']), \
                 patch.object(render.shutil, 'which', return_value='ffmpeg'), \
-                patch.object(render.subprocess, 'check_call') as run:
+                patch.object(render.subprocess, 'check_call') as lint, patch.object(render, '_run') as run:
             out = Path(tmp) / 'video.mp4'
             render.render(tmp, out)
-            commands = [call.args[0] for call in run.call_args_list]
+            commands = [call.args[0] for call in (*lint.call_args_list, *run.call_args_list)]
             self.assertEqual(commands, [['hf', 'lint'], ['hf', 'render', '--workers', '1', '-o', str(out.resolve())]])
 
     def test_new_then_strict(self):

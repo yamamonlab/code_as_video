@@ -53,6 +53,39 @@ class RenderSmoke(unittest.TestCase):
             self.assertEqual(cli.main(args), 1)
             self.assertEqual(html.read_text(encoding='utf-8'), updated)
 
+    def test_free(self):
+        """縦長の画面で、Canvas と CSS の場面が、書き出した動画に出ている（真っ白・真っ黒でない）こと。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp) / 'free'
+            self.assertEqual(cli.main(['new', str(project), '--style', 'free']), 0)
+            script = project / 'video.json'
+            q = json.loads(script.read_text(encoding='utf-8'))
+            q['canvas'] = {'width': 540, 'height': 960}
+            q['scenes'] = [dict(q['scenes'][0], id=sid, phrases=[{'text': '左から、右へ。'}]) for sid in ('s01', 's02', 's03')]
+            script.write_text(json.dumps(q, ensure_ascii=False), encoding='utf-8')
+            for sid in ('s01', 's02'):   # 同じ名前の変数を、2つの場面で使う
+                (project / f'scenes/{sid}.html').write_text(
+                    '<canvas width="540" height="960"></canvas>\n<script>\nconst from = 0;\ncav.scene(({ root, W, H, at, ease }) => {\n'
+                    "  const g = root.querySelector('canvas').getContext('2d'), go = at(0, '右');\n"
+                    "  return t => { g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.fillStyle = '#000'; g.fillRect(from + W / 2 * ease(t, go - .1, go), 0, W / 2, H); };\n"
+                    '});\n</script>\n', encoding='utf-8')
+            (project / 'scenes/s03.html').write_text(
+                '<style>@keyframes go { from { left: 0 } to { left: 270px } }</style>\n'
+                '<div style="position:absolute;top:0;width:270px;height:960px;background:#000;animation:go .1s linear both;'
+                'animation-delay:calc(var(--scene-start) + var(--p0) + .5s)"></div>\n', encoding='utf-8')
+            (project / 'sound.py').write_text('def sound(bed, film):\n    bed.note(0, 60, length=film.total)\n', encoding='utf-8')
+            self.assertEqual(cli.main(['all', str(project), '--tts', 'silent']), 0)
+            build = project / 'build'
+            self.assert_output(build, 'free', (540, 960))
+            for s in json.loads((build / 'timing.json').read_text(encoding='utf-8'))['slides']:
+                for t, dark in ((.2, 0), (s['duration'] - .2, 1)):   # 黒い半分が、左から右へ移る
+                    raw = subprocess.check_output(['ffmpeg', '-v', 'error', '-ss', f'{s["start"] + t:.2f}', '-i', str(build / 'free.mp4'), '-frames:v', '1',
+                                                   '-vf', 'scale=2:1:flags=area', '-f', 'rawvideo', '-pix_fmt', 'gray', '-'])
+                    self.assertLess(raw[dark], 60, (s['id'], t, list(raw)))
+                    self.assertGreater(raw[1 - dark], 190, (s['id'], t, list(raw)))
+            loud = subprocess.run(['ffmpeg', '-i', str(build / 'free.mp4'), '-af', 'volumedetect', '-f', 'null', '-'], capture_output=True, text=True).stderr
+            self.assertGreater(float(loud.split('max_volume:')[1].split()[0]), -40)
+
     def test_quote_and_relations(self):
         self._render_shared('relations', ['promise', 'sync'])
 
@@ -106,14 +139,14 @@ class RenderSmoke(unittest.TestCase):
             for sid in scene_ids:
                 self.assertNotEqual(*[(build / name / f'frames/{sid}_end.png').read_bytes() for name in ('rakugaki', 'fuda')])
 
-    def assert_output(self, build, slug):
+    def assert_output(self, build, slug, size=(1920, 1080)):
         timing = json.loads((build / 'timing.json').read_text(encoding='utf-8'))
         probe = subprocess.check_output([
             'ffprobe', '-v', 'error', '-show_entries', 'stream=codec_type,width,height,duration,nb_frames',
             '-of', 'json', str(build / f'{slug}.mp4')])
         streams = {s['codec_type']: s for s in json.loads(probe)['streams']}
         video = streams['video']
-        self.assertEqual((video['width'], video['height']), (1920, 1080))
+        self.assertEqual((video['width'], video['height']), size)
         self.assertAlmostEqual(int(video['nb_frames']), timing['total'] * 30, delta=1)
         for kind in ('video', 'audio'):
             self.assertAlmostEqual(float(streams[kind]['duration']), timing['total'], delta=.05)

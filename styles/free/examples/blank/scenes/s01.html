@@ -1,0 +1,14 @@
+<!-- 場面の中身だけを書く。HTML / CSS / SVG / Canvas / WebGL のどれでもよい（docs/free-scenes.md）。これは動くことを確かめるための仮の絵。 -->
+<canvas width="1920" height="1080"></canvas>
+<script>
+cav.scene(({ root, W, H, at, ease }) => {
+  const g = root.querySelector('canvas').getContext('2d');
+  const go = at(1, '動き');   // 2つめの句で「動き」と言う時刻
+  return t => {
+    g.clearRect(0, 0, W, H);
+    g.beginPath();
+    g.arc(500 + 920 * ease(t, go, go + .8), H / 2 + Math.sin(t * 3) * 12, 120, 0, 2 * Math.PI);
+    g.fill();
+  };
+});
+</script>

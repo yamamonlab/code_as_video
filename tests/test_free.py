@@ -1,0 +1,291 @@
+"""自由に描く場面、音、画面の測り方のテスト。ブラウザ・声・書き出しは使わない。"""
+import contextlib
+import io
+import json
+import re
+import sys
+import tempfile
+import unittest
+import wave
+from array import array
+from pathlib import Path
+from unittest.mock import patch
+
+from code_as_video import ROOT, assemble, assets, check, cli, free, look, render, review, sound, story, tts, voice
+from .test_engine import load, quiet
+
+EXAMPLES = ROOT / 'styles/free/examples'
+CANVAS = {'width': 1920, 'height': 1080, 'fps': 30}
+
+
+def script(**scene):
+    return {'slug': 'demo', 'title': '例', 'style': 'free', 'scenes': [
+        {'id': 's01', 'type': 'free', 'shows': '丸が右へ動く', 'phrases': [{'text': '丸が、右へ動きます。'}], **scene}]}
+
+
+class Project(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.proj = Path(tmp.name) / 'demo'
+        (self.proj / 'scenes').mkdir(parents=True)
+
+    def write(self, name, text):
+        path = self.proj / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text if isinstance(text, str) else json.dumps(text, ensure_ascii=False), encoding='utf-8')
+        return path
+
+    def build(self, q):
+        """無音の声で、書体を使わずに組む。"""
+        with contextlib.redirect_stdout(io.StringIO()):
+            voice.record(q, self.proj / 'build', tts.get('silent'))
+        with patch.object(assemble, 'subset_fonts') as fonts:
+            assemble.assemble(q, self.proj / 'build')
+        return self.proj / 'build/video', fonts
+
+
+class Script(Project):
+    def test_examples_pass_and_can_be_copied(self):
+        for like in ('blank', 'town'):
+            with self.subTest(like=like):
+                path = self.proj.parent / like
+                self.assertEqual(quiet(cli.main, ['new', str(path), '--style', 'free', '--like', like])[0], 0)
+                rc, log = quiet(cli.main, ['check', str(path), '--strict'])
+                self.assertEqual(rc, 0, log)
+        self.assertTrue((path / 'sound.py').is_file() and (path / 'scenes/town.js').is_file())
+        self.assertTrue(voice.matches(load(path / voice.LOCK), load(path / 'video.json')))
+
+    def test_new_starts_from_the_blank_page(self):
+        path = self.proj.parent / 'fresh'
+        self.assertEqual(quiet(cli.main, ['new', str(path), '--style', 'free'])[0], 0)
+        self.assertEqual(len(load(path / 'video.json')['scenes']), 1)
+
+    def test_mistakes_are_named(self):
+        for scene, word in [({'shows': ''}, 'shows'), ({'nodes': []}, '未知の項目 nodes'), ({'file': '../x.html'}, 'file'),
+                            ({'cues': {'go': [3, '丸']}}, 'go'), ({'cues': {'go': [0, '無い語']}}, 'go'), ({'images': {'a': 'x'}}, 'images')]:
+            with self.subTest(word=word):
+                self.assertIn(word, '\n'.join(check.check(script(**scene))))
+        self.assertEqual(check.check(script(cues={'go': [0, '右'], 'end': [0, '$', -.2]})), [])
+
+    def test_canvas_size_needs_every_scene_to_be_free(self):
+        self.assertEqual(check.check(dict(script(), canvas={'width': 1080, 'height': 1920})), [])
+        for bad in ({'width': 1081}, {'height': 99999}, {'fps': 0}, {'depth': 3}, 'wide'):
+            self.assertTrue(check.check(dict(script(), canvas=bad)), bad)
+        q = load(ROOT / 'styles/rakugaki/examples/dns-no-shikumi/video.json')
+        self.assertTrue(check.check(dict(q, canvas={'width': 1080, 'height': 1920})))
+
+    def test_free_scenes_mix_with_a_style(self):
+        """スタイルの部品の場面と並べても、スタイルの点検は自由な場面を見ない。"""
+        q = load(ROOT / 'styles/rakugaki/examples/dns-no-shikumi/video.json')
+        alone = check.quality(q)
+        q['scenes'].insert(1, script(id='s99')['scenes'][0])
+        self.assertEqual((check.check(q), check.quality(q)), ([], alone))
+        self.assertNotIn('s99', [row[0] for row in check.density(q)])
+
+    def test_shared_story_accepts_free_scenes(self):
+        raw = load(ROOT / 'examples/process/video.json')
+        raw['scenes'].append(script(id='s99')['scenes'][0])
+        source = story.parse(raw)
+        for name in ('rakugaki', 'fuda'):
+            self.assertEqual(check.check(story.project(source, name)), [], name)
+
+    def test_script_for_people_shows_the_picture_in_words(self):
+        review.write(script(), self.proj / 'script.md')
+        self.assertIn('丸が右へ動く', (self.proj / 'script.md').read_text(encoding='utf-8'))
+
+
+class Files(Project):
+    def problems(self, html, **scene):
+        self.write('scenes/s01.html', html)
+        return '\n'.join(free.problems(script(**scene), self.proj))
+
+    def test_only_what_breaks_the_video_is_stopped(self):
+        self.assertIn('まだ無い', '\n'.join(free.problems(script(), self.proj)))
+        self.assertIn('中身だけ', self.problems('<html><body></body></html>'))
+        self.assertIn('images に無い', self.problems('<img src="{{image:logo}}">'))
+        for outside in ('<script src="https://cdn.example.com/x.js"></script>', '<style>@import "//example.com/a.css";</style>',
+                        '<style>a{background:url(https://example.com/a.png)}</style>', '<script type="module">import x from "https://example.com/x.js"</script>',
+                        '<script>fetch("https://example.com/data.json")</script>'):
+            self.assertIn('外から', self.problems(outside), outside)
+        # 絵の作りには口を出さない。URL の字、SVG の名前空間も止めない
+        for fine in ('<canvas></canvas><script>cav.scene(() => () => {})</script>', '<p>出典 https://example.com/</p>',
+                     '<svg xmlns="http://www.w3.org/2000/svg"></svg>', '<div class="anything" style="color:#123456">字</div>'):
+            self.assertEqual(self.problems(fine), '', fine)
+
+    def test_materials_need_a_record(self):
+        self.write('scenes/s01.html', '<img src="./assets/cat.png">')
+        self.write('assets/cat.png', 'x')
+        self.assertIn('assets.json に無い', '\n'.join(assets.problems(script(), self.proj)[0]))
+        cat = {'kind': 'photo', 'what': 'ねこ', 'file': 'assets/cat.png'}
+        self.write('assets.json', {'cat': cat})
+        self.assertIn('license', '\n'.join(assets.problems(script(), self.proj)[0]))
+        self.write('assets.json', {'cat': dict(cat, source='https://example.com/cat', license='CC0')})
+        self.assertEqual(assets.problems(script(), self.proj)[0], [])
+        self.assertIn('ねこ', assets.credits(script(), self.proj))
+
+    def test_a_sound_cannot_be_used_as_a_picture(self):
+        self.write('scenes/s01.html', '<p></p>')
+        self.write('assets/a.mp3', 'x')
+        self.write('assets.json', {'bgm': {'kind': 'sound', 'what': '曲', 'file': 'assets/a.mp3', 'source': '自作', 'license': '自作'}})
+        self.assertIn('画像ではない', '\n'.join(assets.problems(script(images={'x': {'asset': 'bgm'}}), self.proj)[0]))
+
+
+class Build(Project):
+    def test_scene_gets_the_times_of_the_voice(self):
+        self.write('scenes/s01.html', '<h1 id="{{ID}}-t">見出し</h1>\n<script>\ncav.scene(() => () => {});\n</script>\n<script type="application/json">{"a": 1}</script>')
+        self.write('scenes/lib/pen.js', 'const pen = "筆";')
+        video, fonts = self.build(dict(script(cues={'go': [0, '右']}), canvas={'width': 1080, 'height': 1920, 'fps': 24}))
+        html = (video / 'index.html').read_text(encoding='utf-8')
+        for part in ('data-width="1080" data-height="1920"', 'data-fps="24"', 'id="s01-t"', '--p0:0.45s;', '<script src="./cav.js"></script>', '{"a": 1}'):
+            self.assertIn(part, html)
+        cue = float(re.search(r'--cue-go:([\d.]+)s', html)[1])
+        self.assertGreater(cue, .45)
+        data = json.loads(re.search(r'class="cav-data">(.*?)</script>', html)[1])
+        self.assertEqual((data['W'], data['H'], data['cues']['go'], data['phrases'][0]['start']), (1080, 1920, cue, .45))
+        self.assertTrue((video / 'scenes/lib/pen.js').is_file())
+        self.assertLessEqual(set('見筆'), set(fonts.call_args.args[-1]))   # 台本の外の字も書体に入れる
+
+    def test_page_scripts_become_files(self):
+        """HyperFrames は、ページの中のスクリプトを1つにつないで移す。src で読む形にしておかないと、場面が真っ黒になる。"""
+        q = script()
+        q['scenes'].append(dict(q['scenes'][0], id='s02'))
+        for sid in ('s01', 's02'):
+            self.write(f'scenes/{sid}.html', '<canvas></canvas>\n<script>const pen = 1;\ncav.scene(() => () => {});</script>')
+        video, _ = self.build(q)
+        html = (video / 'index.html').read_text(encoding='utf-8')
+        self.assertNotIn('cav.scene', html)
+        for sid in ('s01', 's02'):
+            self.assertIn(f'<script src="./cav/{sid}-1.js"></script>', html)
+            code = (video / f'cav/{sid}-1.js').read_text(encoding='utf-8')
+            self.assertTrue(code.startswith('\n{const pen = 1;\ncav.scene('), code)   # 行の番号は元のファイルと同じ。名前は場面の中だけ
+        q['scenes'].pop()
+        self.build(q)
+        self.assertEqual([p.name for p in (video / 'cav').iterdir()], ['s01-1.js'])
+
+    def test_styles_without_free_scenes_do_not_change(self):
+        q = {'slug': 'demo', 'title': '例', 'scenes': [load(ROOT / 'styles/rakugaki/examples/dns-no-shikumi/video.json')['scenes'][0]]}
+        video, _ = self.build(q)
+        self.assertNotIn('cav', (video / 'index.html').read_text(encoding='utf-8'))
+        self.assertFalse((video / 'cav.js').exists())
+
+
+class Sound(Project):
+    def test_bed_follows_the_voice(self):
+        self.write('scenes/s01.html', '<p></p>')
+        self.write('sound.py', 'def sound(bed, film):\n    bed.note(0, 60, length=film.total, volume=.5)\n    bed.thud(film.at("s01", 0, "右"))\n')
+        video, _ = self.build(script())
+        self.assertIn('id="cav_bed"', (video / 'index.html').read_text(encoding='utf-8'))
+        with wave.open(str(video / 'audio/bed.wav')) as w:
+            self.assertEqual((w.getnchannels(), w.getframerate()), (2, sound.RATE))
+        (self.proj / 'sound.py').unlink()
+        video, _ = self.build(script())
+        self.assertNotIn('cav_bed', (video / 'index.html').read_text(encoding='utf-8'))
+        self.assertFalse((video / 'audio/bed.wav').exists())
+
+    def test_quieter_under_the_voice_and_never_clips(self):
+        n = 100
+        loud = array('f', [1.0]) * (n * sound.BLOCK)
+        voiced = [0.0] * 40 + [.6] * 20 + [0.0] * 40
+        g = sound._gains(voiced, loud, loud)
+        self.assertLess(g[50], .3)
+        self.assertGreater(g[5], .8)
+        self.assertTrue(all(v + k <= sound.CEILING + 1e-6 for v, k in zip(voiced, g)))
+        soft = array('f', [.1]) * (n * sound.BLOCK)
+        g = sound._gains(voiced, soft, soft)
+        self.assertAlmostEqual(g[50], sound.DUCK)
+        self.assertAlmostEqual(g[99], 1.0)
+
+    def test_same_script_same_sound(self):
+        a, b = sound.Bed(1), sound.Bed(1)
+        for bed in (a, b):
+            bed.noise(.1, .3)
+            bed.note(-.01, 64)   # 頭より前から始まる音は、はみ出した分を切る
+        self.assertEqual(a.left, b.left)
+
+    def test_music_needs_a_record(self):
+        with self.assertRaisesRegex(ValueError, 'assets.json'):
+            sound.Bed(1, self.proj, {}).file(0, 'bgm')
+        self.write('sound.py', 'x = 1\n')
+        with self.assertRaisesRegex(ValueError, 'def sound'):
+            sound.make(self.proj, self.proj, {'total': 1, 'slides': []}, {'slides': []})
+
+
+def text(s, x, y, w, h, order=5, **k):
+    return dict(text=s, x=x, y=y, w=w, h=h, size=k.pop('size', 40), angle=k.pop('angle', 0), order=order, canvas=True, **k)
+
+
+def box(x, y, w, h, order=1, **k):
+    return dict(x=x, y=y, w=w, h=h, angle=k.pop('angle', 0), order=order, canvas=True, **k)
+
+
+class Look(unittest.TestCase):
+    def kinds(self, texts, boxes=()):
+        return [k for k, _, _ in look.measure({'texts': texts, 'boxes': list(boxes)}, 1920, 1080)]
+
+    def test_measures_what_is_on_the_screen(self):
+        self.assertEqual(self.kinds([text('字', 500, 500, 200, 40)], [box(500, 500, 300, 80)]), [])
+        self.assertEqual(self.kinds([text('字', 1900, 500, 200, 40)]), ['cut'])
+        self.assertEqual(self.kinds([text('字', 500, 500, 90, 18, size=18)]), ['small'])
+        self.assertEqual(self.kinds([text('字', 500, 500, 340, 40)], [box(500, 500, 300, 80)]), ['over'])
+        self.assertEqual(self.kinds([text('字', 500, 500, 200, 40)], [box(560, 500, 200, 80, order=9)]), ['hidden'])
+        self.assertEqual(self.kinds([text('あ', 500, 500, 200, 40), text('い', 520, 510, 200, 40)]), ['overlap'])
+
+    def test_does_not_cry_wolf(self):
+        tilted = [text('字', 500, 500, 280, 40, angle=.4)], [box(500, 500, 300, 80, angle=.4)]
+        self.assertEqual(self.kinds(*tilted), [])                                                             # 傾いた札
+        self.assertEqual(self.kinds([text('字', 2300, 500, 200, 40)]), [])                                    # 画面の外で待つ字
+        self.assertEqual(self.kinds([text('%', 540, 500, 40, 40), text('86%', 500, 500, 120, 40)]), [])       # 同じ字を、別の色で上に重ねた
+        page = dict(text('字', 500, 500, 200, 40), canvas=None, holder=0)
+        near = [dict(box(500, 500, 300, 80, order=0), canvas=None), dict(box(500, 500, 150, 60, order=1), canvas=None)]
+        self.assertEqual(self.kinds([page], near), [])                                                       # HTML では、いちばん近い親だけを入れ物とみる
+        self.assertEqual(self.kinds([dict(page, w=700, x=700)], near), ['over'])
+
+    def test_only_lasting_trouble_is_reported(self):
+        shots = [{'scene': 's01', 't': i * .5} for i in range(12)]
+        bad, good = {'texts': [text('字', 1900, 500, 200, 40)], 'boxes': []}, {'texts': [], 'boxes': []}
+        frames = [dict(bad if i in (2, 7, 8, 9) else good, hash=str(i)) for i in range(12)]
+        self.assertEqual([(f[1], f[2], f[3]) for f in look.findings(shots, frames, 1920, 1080)], [(3.5, 4.5, 'cut')])
+        frames = [dict(good, hash='same') for _ in range(12)]
+        self.assertEqual([(f[1], f[2], f[3]) for f in look.findings(shots, frames, 1920, 1080)], [(0, 5.5, 'still')])
+
+    def test_small_words_are_one_line(self):
+        shots = [{'scene': 's01', 't': i * .5} for i in range(4)]
+        frames = [{'texts': [text(f'字{n}', 200 + n * 300, 500, 90, 18, size=18 + n) for n in range(5)], 'boxes': [], 'hash': str(i)} for i in range(4)]
+        (f,) = look.findings(shots, frames, 1920, 1080)
+        self.assertEqual((f[3], f[4]), ('small', '字が小さい（18〜22px）: 「字0」「字1」「字2」 ほか2つ'))
+
+    def test_result(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            build = Path(tmp)
+            (build / 'video').mkdir()
+            (build / 'video/index.html').write_text('<main data-width="1920" data-height="1080">', encoding='utf-8')
+            (build / 'timing.json').write_text(json.dumps({'total': 2, 'slides': [{'id': 's01', 'start': 0, 'duration': 2}]}))
+
+            def run(job, **bad):
+                return {'frames': [{'texts': [], 'boxes': [], 'hash': str(i)} for i in range(len(job['shots']))], 'errors': [], 'outside': [], 'changed': [], **bad}
+
+            with patch.object(look, 'browser', return_value='chrome'):
+                for bad, broken in [({}, False), ({'errors': ['x is not defined']}, True), ({'outside': ['https://example.com/']}, True), ({'changed': [1]}, True)]:
+                    with patch.object(look, '_run', side_effect=lambda job: run(job, **bad)):
+                        out = io.StringIO()
+                        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+                            self.assertEqual(look.look(script(), build), broken)
+                        self.assertEqual('NG' in out.getvalue(), broken)
+                with self.assertRaisesRegex(ValueError, '--at'):
+                    look.look(script(), build, ['s09:1'])
+
+
+class Render(unittest.TestCase):
+    def test_a_broken_page_is_not_a_finished_video(self):
+        ok = [sys.executable, '-c', 'print("\\r".join(f" {i}%  Streaming frame {i}/100" for i in range(101)))']
+        rc, log = quiet(lambda: render._run(ok))
+        self.assertEqual(log.count('Streaming frame'), 11)
+        with self.assertRaisesRegex(ValueError, 'x is not defined'):
+            quiet(lambda: render._run([sys.executable, '-c', 'print("[Browser:PAGEERROR] x is not defined")']))
+        with self.assertRaises(render.subprocess.CalledProcessError):
+            quiet(lambda: render._run([sys.executable, '-c', 'raise SystemExit(3)']))
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -21,6 +21,8 @@ import re
 import struct
 from pathlib import Path
 
+from . import free
+
 KINDS = {
     'logo': '会社・製品・サービスのロゴ',
     'person': '人物の写真や切り抜き',
@@ -28,8 +30,14 @@ KINDS = {
     'document': '論文・記事・資料の紙面',
     'photo': '物や場所の写真',
     'icon': '自作の小さな絵',
+    'sound': '音楽や効果音',
+    'font': '書体',
+    'code': '絵を描くライブラリ',
+    'data': '図のもとになるデータ',
+    'video': '動画の素材',
 }
-NEEDS_SOURCE = {'logo', 'person', 'screen', 'document', 'photo'}   # 自作の icon 以外は、出所と条件を書く
+PICTURES = {'logo', 'person', 'screen', 'document', 'photo', 'icon'}   # 台本から画像として呼べるもの
+NEEDS_SOURCE = set(KINDS) - {'icon'}   # 自作の icon 以外は、出所と条件を書く
 REF_KEYS = ('asset', 'img', 'src')
 EXT = ('.png', '.jpg', '.jpeg', '.svg', '.webp')
 NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]{0,63}')   # 一覧の名前
@@ -141,12 +149,17 @@ def problems(quote, proj, manifest=None):
         if a.get('kind') not in KINDS:
             errs.append(f'assets.json の {name}: kind は {" / ".join(KINDS)} のどれか')
         if a.get('kind') in NEEDS_SOURCE and not (a.get('source') and a.get('license')):
-            errs.append(f'assets.json の {name}: 実在のものの画像には source（どこから）と license（使ってよい条件）が要る')
+            errs.append(f'assets.json の {name}: 自作でない素材には source（どこから）と license（使ってよい条件）が要る')
         if not a['file'].startswith('assets/'):
-            errs.append(f'assets.json の {name}: 画像は assets/ の下に置く（Git に入れないため）')
+            errs.append(f'assets.json の {name}: 素材は assets/ の下に置く（Git に入れないため）')
         elif not SAFE.fullmatch(a['file']) or '..' in a['file'].split('/'):
             errs.append(f'assets.json の {name}: file は assets/ の下の、英数字と . - _ だけの名前にする')
-    used = set()
+    used, unknown = free.used_assets(quote, proj, {n: a for n, a in manifest.items() if isinstance(a, dict) and isinstance(a.get('file'), str)})
+    for where, f in unknown:
+        errs.append(f'{where}: {f} が assets.json に無い（自作でも、kind と何かを書く）')
+    for name in sorted(used):
+        if not (Path(proj) / manifest[name]['file']).is_file():
+            errs.append(f'assets.json の {name}: {manifest[name]["file"]} がまだ無い（場面のファイルか sound.py が使う）')
     for sid, v in refs(quote):
         if v not in manifest and not is_path(v):
             # 名前に見えない値（日本語や https: など）も黙って通さない。書き出しの時に外から読みにいくため
@@ -160,6 +173,8 @@ def problems(quote, proj, manifest=None):
         if not f.is_file():
             what = manifest.get(v, {}).get('what', '')
             warns.append(f'{sid}: 画像「{v}」（{file_of(v, manifest)}）がまだ無い' + (f'。用意するもの: {what}' if what else ''))
+        elif manifest.get(v, {}).get('kind', 'icon') not in PICTURES:
+            errs.append(f'{sid}: 「{v}」は画像ではない（kind が {manifest[v]["kind"]}）')
         elif info(f) is None:
             errs.append(f'{sid}: 「{v}」は読めない画像（PNG / JPG / SVG / WebP にする）')
     for name in manifest:
@@ -298,13 +313,14 @@ def credits(quote, proj, manifest=None):
     """概要欄などに貼る、画像の出典の一覧（Markdown）。"""
     manifest = load(proj) if manifest is None else manifest
     used = dict.fromkeys(v for _, v in refs(quote) if v in manifest)
-    lines = [f'# 画像の出典 — {quote.get("title", "")}', '']
+    used |= dict.fromkeys(sorted(free.used_assets(quote, proj, manifest)[0]))
+    lines = [f'# 素材の出典 — {quote.get("title", "")}', '']
     for v in used:
         a = manifest[v]
         if a.get('kind') in NEEDS_SOURCE:
             lines.append(f'- {a.get("what", v)}: {a.get("credit", "")} {a.get("source", "")}'.rstrip() + (f'（{a["license"]}）' if a.get('license') else ''))
     if len(lines) == 2:
-        lines.append('- 実在のものの画像は使っていない')
+        lines.append('- 他から持ってきた素材は使っていない')
     return '\n'.join(lines) + '\n'
 
 

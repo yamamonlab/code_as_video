@@ -84,12 +84,13 @@ class Story(unittest.TestCase):
         self.assertEqual(quiet(cli.main, ['check', str(path), '--style', 'fuda'])[0], 0)
 
     def test_preflight_every_style_before_voice(self):
-        self.scene['steps'].pop()
-        with tempfile.TemporaryDirectory() as tmp, patch.object(voice, 'record') as record:
+        real = check.quality
+        with tempfile.TemporaryDirectory() as tmp, patch.object(voice, 'record') as record, \
+                patch.object(check, 'quality', lambda q, seg=None: ['札が重なっている'] if q['style'] == 'rakugaki' else real(q, seg)):
             (Path(tmp) / 'video.json').write_text(json.dumps(self.raw))
             rc, log = quiet(cli.main, ['all', tmp, '--style', 'fuda', '--style', 'rakugaki'])
             self.assertEqual(rc, 1)
-            self.assertIn('40 個以上', log)
+            self.assertIn('札が重なっている', log)
             record.assert_not_called()
 
     def test_one_recording_separate_builds(self):
@@ -106,13 +107,14 @@ class Story(unittest.TestCase):
                 for file in ('video/index.html', 'demo.mp4', 'timing.json'):
                     (folder / file).touch()
             with patch.object(voice, 'record', return_value=seg) as record, patch('code_as_video.assemble.assemble', return_value=20) as build, \
-                    patch('code_as_video.render.render') as render, patch.object(cli, '_frames', return_value=('sheet', 1)):
+                    patch('code_as_video.render.render') as render, \
+                    patch('code_as_video.look.look', return_value=False) as seen, patch.object(cli, '_frames', return_value=('sheet', 1)):
                 rc, log = quiet(cli.main, ['all', str(project), '--tts', 'silent', *BOTH])
                 self.assertEqual(rc, 0, log)
                 record.assert_called_once()
                 self.assertEqual([call.args[1] for call in build.call_args_list],
                                  [project / 'build' / name for name in ('rakugaki', 'fuda')])
-                self.assertEqual(render.call_count, 2)
+                self.assertEqual((seen.call_count, render.call_count), (2, 2))
             script = (project / 'script.md').read_text()
             self.assertIn(self.scene['headline'], script)
             self.assertIn(self.scene['steps'][1]['result']['detail'], script)

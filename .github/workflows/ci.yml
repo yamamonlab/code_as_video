@@ -16,7 +16,7 @@ jobs:
       # 声・書体・書き出しは使わない。標準ライブラリだけで動く所を確かめる
       - name: テスト（部品、点検、ゴールデン比較、機密の点検）
         run: python3 -m unittest discover -s tests -t . -v
-      - name: 見本が合格の基準を満たすこと（密度・重なり・収まり）
+      - name: 見本が点検に通ること（時刻・重なり・収まり・素材の記録）
         run: |
           for d in styles/*/examples/*/; do
             python3 -m code_as_video check "$d" --strict
