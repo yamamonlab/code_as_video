@@ -1,11 +1,12 @@
 # code-as-video
 
-解説動画を、コードのように書いて作る道具。台本と図の指示を1つの JSON に書くと、声を録り、声の長さに合わせて図を1つずつ出す動画（MP4）ができる。見た目はスタイルとして選べ、フォルダ1つで足せる。
+解説動画を、コードのように書いて作る道具。台本を JSON に書くと、声を録り、声の長さに合わせて絵が動く動画（MP4）ができる。絵は場面ごとに1から描いても、用意したスタイルの部品で組んでもよい。
 
-Explainer videos as code. Write one JSON script, and the tool records narration, measures it, and renders an MP4 in which each diagram element appears on the word that names it. Looks come from plug-in styles (hand-drawn `rakugaki`, card-board `fuda`); scenes are plain HTML and CSS, rendered with HyperFrames. Documentation is in Japanese.
+Explainer videos as code. Write one JSON script, and the tool records narration, measures it, and renders an MP4 in which each diagram element appears on the word that names it. Draw any scene from scratch in HTML, SVG, Canvas or WebGL, or use the plug-in styles (hand-drawn `rakugaki`, card-board `fuda`) as ready-made samples. Rendered with HyperFrames. Documentation is in Japanese.
 
 - 図は、話に出た瞬間に1つずつ現れる。秒数を手で書く所はない
-- 見た目はスタイルで選ぶ。手描き風の **らくがき図解**（`rakugaki`）と、罫線紙に札を並べて組み替える **札ならべ図解**（`fuda`）
+- 場面ごとに、絵を1から自由に描ける（[自由に描く場面](docs/free-scenes.md)）。登場人物、カメラ、昼と夜、縦長の画面、音楽と効果音も
+- 部品で手早く作るなら、スタイルを選ぶ。手描き風の **らくがき図解**（`rakugaki`）と、罫線紙に札を並べて組み替える **札ならべ図解**（`fuda`）
 - 実在の会社・製品・人・論文が出てきたら、描かずに本物のロゴや写真を取り込める。出所と条件は一覧に残る
 - 題材は選ばない。しくみの解説、手順の説明、名言の紹介などを、同じ台本の形で書ける
 - Claude Code、Codex、Antigravity などのエージェントが、同じスキルで作れる
@@ -15,6 +16,8 @@ Explainer videos as code. Write one JSON script, and the tool records narration,
 |---|---|
 | 手書きの箱と矢印を、1つの図に足していく。カメラが少しずつ引く。引用は活字 | 生成りの罫線紙に白い札を並べ、状態を変え、札を飛ばして組み替える |
 | 見本: `styles/rakugaki/examples/`（解説 1 本、名言 2 本） | 見本: `styles/fuda/examples/`（かな漢字変換、画像の取り込み） |
+
+自由に描く場面の見本は `styles/free/examples/dns-town`。らくがき図解の `dns-no-shikumi` と同じ台本を、町をたずね回る配達員の話として描いている。スタイルも見本も、出発点として使うもので、従う決まりではない。
 
 ## 準備
 
@@ -146,17 +149,18 @@ python3 -m code_as_video all styles/rakugaki/examples/dns-no-shikumi
 
 札ならべ図解の見本は `python3 -m code_as_video all styles/fuda/examples/kana-kanji-henkan`。
 
-`all` は、合格の基準（情報量、重なり、収まり）を判定してから進み、届かなければ止まる。終わると `build/frames/sheet.png` に、場面ごとのコマが並ぶ。
+`all` は、重なりと収まり、足りない素材を点検してから進み、誤りがあれば止まる。終わると `build/frames/sheet.png` に、場面ごとのコマが並ぶ。
 
 1段ずつ進めるとき：
 
 ```bash
 python3 -m code_as_video styles                         # 使えるスタイルと見本の型
-python3 -m code_as_video new    videos/<名前>            # 合格した見本を写して始める（--style fuda で札ならべ）
-python3 -m code_as_video check  <フォルダ> --strict      # 台本の誤りと、合格の基準
+python3 -m code_as_video new    videos/<名前>            # 見本を写して始める（--style fuda で札ならべ、--style free で白紙から）
+python3 -m code_as_video check  <フォルダ> --strict      # 台本の誤り、重なり、足りない素材
 python3 -m code_as_video script <フォルダ>               # 人が読む台本 script.md
 python3 -m code_as_video voice  <フォルダ>               # 声を録る（--tts kokoro で下書きの声、silent で無音）
 python3 -m code_as_video build  <フォルダ>               # 場面を組む
+python3 -m code_as_video look   <フォルダ>               # 書き出す前に画面を見る。字のはみ出し・重なりも測る
 python3 -m code_as_video render <フォルダ>               # MP4 に書き出す
 python3 -m code_as_video frames <フォルダ>               # 場面ごとのコマを取り出す
 python3 -m code_as_video assets <フォルダ>               # 使う画像（ロゴ・写真・紙面）の一覧と、入れると伝わりやすそうな所
@@ -165,11 +169,11 @@ python3 -m code_as_video build  <フォルダ> --draft       # まだ無い画�
 
 `new` は台本に一致する見本の `voice.lock.json` と、再配布できると指定した見本素材も写す。自分の動画は、`new` で作った `videos/<名前>/video.json` を書き換える。書き方は [docs/video-json.md](docs/video-json.md)、場面の組み立て方は [docs/recipes.md](docs/recipes.md)。実在の会社・製品・人・論文・画面が出るなら、描かずに本物のロゴや写真を入れられる（[docs/assets.md](docs/assets.md)）。
 
-## 同じ水準を再現するしくみ
+## 同じ動画を再現するしくみ
 
-誰がどのエージェントで作っても見本と同じ水準になるよう、4つを入れてある。くわしくは [docs/reproducibility.md](docs/reproducibility.md)。
+同じ台本から、誰がどのエージェントで作っても同じ動画が出るよう、4つを入れてある。絵の作り方はそろえない。くわしくは [docs/reproducibility.md](docs/reproducibility.md)。
 
-- **合格の基準を機械が判定する。** 両スタイルで演出の時刻と配置を確認する。らくがきの図は10秒あたり15個以上の要素、いちばん濃い場面は40個以上。札ならべでは同じ時刻に出る部品の重なりや文字サイズを調べる
+- **壊れる所だけを機械が止める。** 演出の時刻、部品の重なり、画面からのはみ出し、素材の出所を確かめる。要素の数などは「目安」として知らせ、止めない。`look` が実際の画面で、字の切れ、はみ出し、重なりを測る
 - **声の時刻を記録する。** `voice.lock.json` を Git に入れ、再録音時に場面の長さの差を知らせる。描画は最新の録音に合わせる
 - **道具の版を固定する。** 書体、声のモデル、パッケージの版と sha256 を `versions.lock.json` に書き、取得時に照合する
 - **ゴールデン比較。** 両スタイルの見本5本で、場面のHTMLやスタイルが変わっていないかを、テストと CI が比べる
@@ -201,12 +205,13 @@ assets.json  確かめる 句ごとに録って   声の実測から、図が   
 | 場所 | 中身 |
 |---|---|
 | `code_as_video/` | 土台（Python） |
-| `styles/rakugaki/` | らくがき図解。[DESIGN.md](styles/rakugaki/DESIGN.md)、`tokens.json`、`rakugaki.css`、点検と合格の基準、見本 3 本 |
+| `styles/rakugaki/` | らくがき図解。[DESIGN.md](styles/rakugaki/DESIGN.md)、`tokens.json`、`rakugaki.css`、点検と目安、見本 3 本 |
 | `styles/fuda/` | 札ならべ図解。[DESIGN.md](styles/fuda/DESIGN.md)、`tokens.json`、`fuda.css`、点検、見本 2 本 |
-| `docs/` | [video.json の書き方](docs/video-json.md)、[場面の型](docs/recipes.md)、[本物の画像の取り込み](docs/assets.md)、[再現のしくみ](docs/reproducibility.md)、[拡張のしかた](docs/extending.md) |
+| `styles/free/` | 決まった見た目を持たないスタイル。白紙の始まりと、町の配達員で DNS を見せる見本 |
+| `docs/` | [自由に描く場面と音](docs/free-scenes.md)、[video.json の書き方](docs/video-json.md)、[場面の型](docs/recipes.md)、[本物の画像の取り込み](docs/assets.md)、[再現のしくみ](docs/reproducibility.md)、[拡張のしかた](docs/extending.md) |
 | `skills/` | エージェント用のスキル |
 
-動きは CSS の `@keyframes` だけで書いてあり、JavaScript の時計を使わない。どのコマに飛んでも同じ絵になるので、書き出しがずれない。
+スタイルの動きは CSS の `@keyframes`、自由に描く場面は時刻 t の関数で書き、実際の時計を使わない。どのコマに飛んでも同じ絵になるので、書き出しがずれない。
 
 ## 広げる
 
@@ -219,10 +224,10 @@ python3 -m code_as_video voice <フォルダ> --tts command --tts-opt cmd="mytts
 ## いまできないこと
 
 - 図が出る時刻は、句の長さを字数で割った見積もり。語と 0.2 秒ほどずれることがある
-- らくがき図解の場面の型は、図を足していく `graph` と、人物の言葉を引用する `quote` の2つ。年表や比較表などは、型を足して作る
+- らくがき図解の場面の型は、図を足していく `graph` と、人物の言葉を引用する `quote` の2つ。年表や比較表などは、型を足すか、自由に描く場面で作る
 - 札ならべの自動判定は、移動中の札やパネル内部、画像の回転、細かな文字のはみ出しを網羅しない。コマを目で見て確かめる
 - 共通台本の関係図は最大64項目。1画面に9項目、5段、各段3項目までを目安に[自動分割](docs/video-json.md#交差の削減と自動分割)する。矢印が多いときは[図の続き](docs/video-json.md#密集した関係図)を自動で挟む。場面数と動画の長さを録音前に確認する
-- 縦長（1080 × 1920）は未対応
+- 縦長（1080 × 1920）は、全部の場面を自由に描く動画だけで使える。スタイルの部品は横長だけ
 - 声は固有名詞などの読みを誤ることがあり、`tts` にかなで書いて直す。見本の `voice.lock.json` と違う声で録ると長さの違いが注意に出る（動画は録った声に合う）
 - BGM、効果音は入らない
 - 肖像やロゴは同梱しない。使うときは動画ごとに `assets/` に置き、`assets.json` に出所と条件を書く。手描き版の共通引用には文書の印が出る。人物の肖像を使う場合はスタイル固有の台本を使う
